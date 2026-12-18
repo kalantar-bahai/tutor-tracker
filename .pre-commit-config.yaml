@@ -1,0 +1,30 @@
+# Commit vetting for credentials and personal data; CI repeats it on PRs
+# (.github/workflows/vetting.yml). Once per clone:
+#   brew install gitleaks pre-commit && pre-commit install --allow-missing-config
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: secrets (gitleaks)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: pii
+        name: personal data
+        entry: python3 bin/check_pii.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: gitleaks-message
+        name: secrets in the commit message (gitleaks)
+        entry: sh -c 'gitleaks stdin --redact --no-banner < "$1"' --
+        language: system
+        stages: [commit-msg]
+      - id: pii-message
+        name: personal data in the commit message
+        entry: python3 bin/check_pii.py --message
+        language: system
+        stages: [commit-msg]
