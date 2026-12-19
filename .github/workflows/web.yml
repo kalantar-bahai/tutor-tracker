@@ -26,4 +26,9 @@ jobs:
       - name: Tests
         run: npm test
       - name: Build
+        # The switch for made-up data is on, to show that a production build ignores it.
+        env:
+          MADE_UP_DATA: "1"
         run: npm run build
+      - name: No made-up data in the build
+        run: npm run check-build

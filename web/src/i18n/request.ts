@@ -6,5 +6,7 @@ export const DEFAULT_LOCALE = 'en';
 
 export default getRequestConfig(async () => ({
   locale: DEFAULT_LOCALE,
+  // Only calendar days are shown; a fixed zone keeps server and browser text the same.
+  timeZone: 'UTC',
   messages: (await import(`../../messages/${DEFAULT_LOCALE}.json`)).default,
 }));

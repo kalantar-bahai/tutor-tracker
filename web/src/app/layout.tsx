@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { madeUpData } from '@/lib/madeUpSwitch';
 import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,13 +11,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const content = <NextIntlClientProvider>{children}</NextIntlClientProvider>;
   return (
     // suppressHydrationWarning: some mobile browsers add attributes to <html> before React hydrates.
     <html lang={await getLocale()} suppressHydrationWarning>
       <body>
-        <ClerkProvider>
-          <NextIntlClientProvider>{children}</NextIntlClientProvider>
-        </ClerkProvider>
+        {madeUpData() ? content : <ClerkProvider>{content}</ClerkProvider>}
       </body>
     </html>
   );
