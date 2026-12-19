@@ -1,0 +1,29 @@
+# The app in web/: lint, typecheck, tests and build on pull requests. Vetting: vetting.yml.
+name: web
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      # The schema check needs cluster-notebook's schema.graphql, which is private, so it is skipped here.
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build

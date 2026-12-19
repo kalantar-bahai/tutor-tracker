@@ -1,4 +1,4 @@
-# Commit vetting for credentials and personal data; CI repeats it on PRs
+# Commit vetting for credentials and personal data, and lint of web/; CI repeats it on PRs
 # (.github/workflows/vetting.yml). Once per clone:
 #   brew install gitleaks pre-commit && pre-commit install --allow-missing-config
 default_install_hook_types: [pre-commit, commit-msg]
@@ -18,6 +18,11 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: eslint
+        name: lint (eslint, web/)
+        entry: bash -c 'cd web && npx --no-install eslint --max-warnings=0 "${@#web/}"' --
+        language: system
+        files: ^web/.*\.(ts|tsx|mjs|js)$
       - id: gitleaks-message
         name: secrets in the commit message (gitleaks)
         entry: sh -c 'gitleaks stdin --redact --no-banner < "$1"' --
