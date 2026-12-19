@@ -1,0 +1,48 @@
+{
+  "app": {
+    "name": "Tutor Tracker",
+    "description": "Track and reflect on study circle progress"
+  },
+  "home": {
+    "signedInAs": "Signed in as {name}.",
+    "notLinked": "Your sign-in isn't linked to anyone in the cluster's records yet. Ask a coordinator to give you access.",
+    "loadFailed": "Couldn't reach the server. Try again later.",
+    "signOut": "Sign out"
+  },
+  "signOut": {
+    "title": "Sign out?",
+    "body": "You will need to sign in again to use Tutor Tracker.",
+    "confirm": "Sign out",
+    "cancel": "Cancel"
+  },
+  "legal": {
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "back": "← Back to Tutor Tracker",
+    "contactPending": "[contact information to be added]"
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "intro": "Tutor Tracker helps tutors of study circles record their gatherings and follow each participant's progress through the books they study. This policy explains what information it holds, where it is stored, and who can see it.",
+    "holdTitle": "What information we hold",
+    "holdNames": "People's names",
+    "holdCircles": "The study circles people facilitate or take part in",
+    "holdGatherings": "For each gathering: who came, which sections were studied, and the tutor's notes",
+    "storedTitle": "Where this information is stored",
+    "storedApi": "The underlying database and API run on Render, hosted in the United States.",
+    "storedApp": "The Tutor Tracker application itself is hosted on Vercel.",
+    "storedSignIn": "Signing in is handled by Clerk.",
+    "whoTitle": "Who can see what",
+    "who": "Access is based on each person's role. A tutor sees the participants of the study circles they facilitate.",
+    "notTitle": "What we don't do",
+    "not": "We do not sell personal information. We do not use it for advertising. We do not track visitors beyond what's needed to sign in.",
+    "rightsTitle": "Your rights",
+    "rights": "If you'd like to access, correct, or ask us to remove your information, contact:"
+  },
+  "terms": {
+    "title": "Terms of Service",
+    "asIs": "Tutor Tracker is a volunteer community tool, built to support study circles. It is provided as-is, without warranty of any kind.",
+    "use": "Please use it in a way consistent with the role you've been given.",
+    "questions": "Questions about these terms? Contact:"
+  }
+}
