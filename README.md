@@ -37,7 +37,7 @@ The check is skipped when there is no checkout (as in CI), because cluster-noteb
 ## To do: production (owner steps, not done yet)
 
 - [ ] A Vercel project for `web/`.
-- [ ] A domain under `*.kalantar.us` (the live Clerk instance only works there), e.g. `tutor.kalantar.us`.
+- [ ] A production domain that the live Clerk instance accepts.
 - [ ] That domain added to the live Clerk instance, and allowed by cluster-notebook (`CLERK_AUTHORIZED_PARTIES`).
 - [ ] Production env in Vercel: live Clerk keys and `CLUSTER_NOTEBOOK_URL`.
 - [ ] A contact for the privacy and terms pages (`legal.contactPending` in `web/messages/en.json`).
