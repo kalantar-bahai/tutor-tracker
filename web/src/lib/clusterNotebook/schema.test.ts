@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';
-import { buildSchema, parse, validate } from 'graphql';
+import { buildSchema, parse, validate, type GraphQLSchema } from 'graphql';
 import { DOCUMENTS } from './request';
 import './index';
 
@@ -12,13 +12,15 @@ const schemaPath = process.env.CLUSTER_NOTEBOOK_SCHEMA
   ?? path.resolve(import.meta.dirname, '../../../../../cluster-notebook/schema.graphql');
 
 describe.skipIf(!existsSync(schemaPath))('GraphQL documents match cluster-notebook schema.graphql', () => {
-  const schema = buildSchema(readFileSync(schemaPath, 'utf8'));
+  // Read in the tests, not here: a skipped describe's body still runs while tests are collected.
+  let schema: GraphQLSchema | undefined;
+  const loaded = () => (schema ??= buildSchema(readFileSync(schemaPath, 'utf8')));
 
   test('there are documents to check', () => {
     expect(Object.keys(DOCUMENTS).length).toBeGreaterThan(0);
   });
 
   test.each(Object.entries(DOCUMENTS))('%s', (_name, document) => {
-    expect(validate(schema, parse(document)).map(e => e.message)).toEqual([]);
+    expect(validate(loaded(), parse(document)).map(e => e.message)).toEqual([]);
   });
 });
