@@ -4,10 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:made-up": "MADE_UP_DATA=1 next dev",
     "build": "next build",
+    "check-build": "node scripts/check-build.mjs",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -21,12 +23,14 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "graphql": "^16",
+    "jsdom": "^31.3.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.1.2"

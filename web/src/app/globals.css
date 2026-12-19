@@ -27,3 +27,26 @@
 .legal-page-body ul { font-size: 14px; line-height: 1.6; margin: 0 0 10px 20px; list-style: disc; }
 .legal-back-link { margin-top: 28px; }
 .legal-back-link a { font-size: 13px; color: #2b6cb0; text-decoration: none; }
+
+/* Form fields and buttons (text at 16px, so iPhones don't zoom in on focus) */
+.field { width: 100%; border: 1px solid #cbd5e0; border-radius: 8px; padding-inline: 12px; font-size: 16px; background: white; }
+.btn-primary { border-radius: 8px; background: #2c5282; color: white; font-weight: 600; }
+.btn-secondary { border-radius: 8px; border: 1px solid #2c5282; background: white; color: #2c5282; font-size: 15px; font-weight: 600; }
+.btn-primary:disabled, .btn-secondary:disabled { opacity: 0.55; }
+:focus-visible { outline: 3px solid #ed8936; outline-offset: 2px; }
+
+/* One of several: units, books */
+.choice { border: 1px solid #cbd5e0; background: white; font-size: 14px; }
+.choice[aria-pressed="true"], .choice[aria-current] { border-color: #2c5282; background: #2c5282; color: white; font-weight: 600; }
+
+/* A section's square. Each state has its own mark as well as its colour: a tick, a bar, a corner. */
+.cell { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #cbd5e0; background: white; }
+.cell-on { border-color: #2c5282; background: #2c5282; color: white; font-weight: 700; }
+.cell-on::after { content: "✓"; position: absolute; right: 3px; bottom: 0; font-size: 9px; line-height: 12px; }
+.cell-before { border-color: #90cdf4; background: #bee3f8; color: #1a365d; }
+.cell-before::after { content: ""; position: absolute; inset: auto 20% 4px; height: 2px; background: #2c5282; }
+.cell-noted::before { content: ""; position: absolute; top: 0; right: 0; border: 6px solid; border-color: #f6ad55 #f6ad55 transparent transparent; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #4a5568; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 18px; height: 18px; border-radius: 3px; }
+.legend .cell-on::after { right: 4px; bottom: 2px; }

@@ -1,4 +1,33 @@
-// The cluster-notebook client: import from '@/lib/clusterNotebook'.
+import 'server-only';
+import { madeUpData } from '../madeUpSwitch';
+import { api } from './api';
+import type { GatheringInput, Me, NoteInput, TutorData } from './types';
+
+// The cluster-notebook client: import from '@/lib/clusterNotebook'. Screens only use these functions.
+
+async function source(): Promise<TutorData> {
+  // NODE_ENV is spelled out here so that `next build` drops the import, and with it the made-up data.
+  if (process.env.NODE_ENV !== 'production') {
+    if (madeUpData()) return (await import('./madeUp')).madeUp;
+  }
+  return api;
+}
+
+export const getMe = async () => (await source()).getMe();
+export const getMyCircles = async () => (await source()).getMyCircles();
+export const getMyParticipants = async () => (await source()).getMyParticipants();
+export const getCircle = async (id: string) => (await source()).getCircle(id);
+export const getGathering = async (id: string) => (await source()).getGathering(id);
+export const getProgress = async (personId: string) => (await source()).getProgress(personId);
+export const getSectionDetail = async (personId: string, sectionId: string) => (await source()).getSectionDetail(personId, sectionId);
+export const saveGathering = async (input: GatheringInput) => (await source()).saveGathering(input);
+export const addNote = async (input: NoteInput) => (await source()).addNote(input);
+
+/** How to address the person: nickname, else first name, else family name. */
+export function displayName(me: Me): string {
+  return me.nickname || me.firstName || me.familyName || '';
+}
+
 export { ClusterNotebookForbiddenError, ClusterNotebookCodedError } from './request';
-export { getMe, displayName } from './me';
-export type { Me } from './me';
+export { NotConnectedError } from './api';
+export type * from './types';

@@ -6,6 +6,19 @@ Clerk, the same instance nucleus-assistant uses. All data comes from cluster-not
 called only from the server, as the signed-in user. Every user-visible string is in `web/messages/en.json`
 (next-intl).
 
+## Look at the screens with made-up data
+
+`cd web && npm install && npm run dev:made-up`, then open http://localhost:3000. This needs no database, no
+cluster-notebook and no Clerk keys: you are signed in as the made-up "Sam Tutor". Saves last until the server
+restarts, and saving a text that contains `fail!` fails, to show that state.
+
+One switch (`MADE_UP_DATA=1`, `web/src/lib/madeUpSwitch.ts`) turns on both the made-up data and the sign-in
+bypass, and cluster-notebook is never called while it is on. It does nothing in a production build; CI checks
+the build output for it (`npm run check-build`). Screenshots: [docs/screens](docs/screens).
+
+Until cluster-notebook's API for circles and gatherings is connected, the screens say "This isn't available
+yet" in every other mode.
+
 ## Run locally
 
 Needs: Node 24, local Postgres, and `cluster-notebook` and `srp-client` checked out next to this repository.
@@ -30,7 +43,7 @@ Everything runs against made-up data: the local cluster-notebook database `cn_fa
 4. `cd web && npm install && npm run dev`, then open http://localhost:3000 and sign in. The home page says who
    cluster-notebook thinks you are.
 
-Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. The tests check every GraphQL document
+Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run check-build`. The tests check every GraphQL document
 the app sends against `../cluster-notebook/schema.graphql`. Set `CLUSTER_NOTEBOOK_SCHEMA` to point elsewhere.
 The check is skipped when there is no checkout (as in CI), because cluster-notebook is private.
 

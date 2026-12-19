@@ -26,3 +26,5 @@ Running the app: [README.md](README.md).
 - No user-visible text in code: add it to `web/messages/en.json` and use next-intl.
 - cluster-notebook is called only from the server, through `web/src/lib/clusterNotebook/`. Register
   each GraphQL document with `gql()` so the schema test checks it. Authorize by Clerk user id, never by email.
+- Made-up data lives only in `web/src/lib/clusterNotebook/madeUp.ts`, with every id starting `made-up-`:
+  the build check looks for that. Never loosen `web/src/lib/madeUpSwitch.ts`; it also bypasses sign-in.

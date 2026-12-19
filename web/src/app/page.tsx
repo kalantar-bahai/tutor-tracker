@@ -1,33 +1,36 @@
-import { auth } from '@clerk/nextjs/server';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { displayName, getMe, type Me } from '@/lib/clusterNotebook';
+import AppHeader from '@/components/AppHeader';
+import CircleList from '@/components/CircleList';
+import Page, { Hint } from '@/components/Page';
+import ParticipantList from '@/components/ParticipantList';
+import ProblemCard from '@/components/ProblemCard';
+import { displayName, getMe, getMyCircles, getMyParticipants } from '@/lib/clusterNotebook';
+import { load } from '@/lib/problem';
+import { requireSignedIn } from '@/lib/session';
 
-export default async function Home() {
-  const { userId } = await auth();
-  if (!userId) redirect('/sign-in');
-
-  const t = await getTranslations('home');
-  let me: Me | null;
-  try {
-    me = await getMe();
-  } catch (e) {
-    console.error('home: getMe failed', e);
-    return <Shell>{t('loadFailed')}</Shell>;
-  }
-  return <Shell>{me ? t('signedInAs', { name: displayName(me) }) : t('notLinked')}</Shell>;
-}
-
-async function Shell({ children }: { children: React.ReactNode }) {
+export default async function Home({ searchParams }: PageProps<'/'>) {
+  await requireSignedIn();
   const t = await getTranslations();
+  const [{ saved }, me, circles, people] = await Promise.all([
+    searchParams, load('getMe', getMe), load('getMyCircles', getMyCircles), load('getMyParticipants', getMyParticipants),
+  ]);
+  const notLinked = me.data === null;
   return (
-    <main className="mx-auto max-w-xl p-4">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-bold">{t('app.name')}</h1>
-        <Link href="/signout" className="text-sm text-slate-500">{t('home.signOut')}</Link>
-      </header>
-      <p>{children}</p>
-    </main>
+    <>
+      <AppHeader title={t('app.name')} subtitle={me.data ? t('home.signedInAs', { name: displayName(me.data) }) : undefined}>
+        <Link href="/signout" className="flex h-11 shrink-0 items-center text-sm">{t('home.signOut')}</Link>
+      </AppHeader>
+      <Page>
+        {saved && <p role="status" className="rounded-lg border border-[#9ae6b4] bg-[#f0fff4] px-4 py-3 text-[15px] text-[#22543d]">{t('home.saved')}</p>}
+        {notLinked ? <p>{t('home.notLinked')}</p> : circles.problem || people.problem ? <ProblemCard problem={(circles.problem ?? people.problem)!} /> : (
+          <>
+            <CircleList circles={circles.data} />
+            <ParticipantList people={people.data} />
+            <Hint>{t('home.fromSrp')}</Hint>
+          </>
+        )}
+      </Page>
+    </>
   );
 }

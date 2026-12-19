@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { displayName } from './me';
+import { displayName } from './index';
 
 describe('displayName', () => {
   const me = { id: 'p1', firstName: 'Ada', familyName: 'Example', nickname: null };

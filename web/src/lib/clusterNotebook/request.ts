@@ -1,5 +1,6 @@
 import 'server-only';
 import { auth } from '@clerk/nextjs/server';
+import { madeUpData } from '../madeUpSwitch';
 
 // Server-only client for cluster-notebook's GraphQL API, adapted from nucleus-assistant's.
 // The browser never calls cluster-notebook: pages and route handlers call the typed functions in this folder.
@@ -34,6 +35,8 @@ export function gql(name: string, document: string): string {
 
 /** Sends one GraphQL operation as the signed-in user (their Clerk session token as a Bearer header). */
 export async function request<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  // Sign-in is bypassed while made-up data is on, so nothing may reach a real cluster-notebook.
+  if (madeUpData()) throw new Error('cluster-notebook is never called while made-up data is on');
   const { getToken } = await auth();
   const token = await getToken();
   if (!token) {

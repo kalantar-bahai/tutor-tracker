@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { SignOutButton } from '@clerk/nextjs';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { madeUpData } from '@/lib/madeUpSwitch';
 
 export default async function SignOutPage() {
+  if (madeUpData()) redirect('/'); // no Clerk there
   const t = await getTranslations('signOut');
   return (
     <div className="signin-page">
