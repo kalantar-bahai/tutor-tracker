@@ -133,6 +133,7 @@
     "cancel": "Cancel",
     "saved": "Note saved.",
     "notSaved": "Not saved; your note is still here.",
+    "unsaved": "This note isn’t saved yet. Save this note or cancel it, then save the gathering.",
     "section": "{book}, Unit {unit}, Section {section}",
     "whoSees": "Notes are visible to this person’s tutors and to coordinators, with the author’s name. Participants don’t see them."
   },

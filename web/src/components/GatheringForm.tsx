@@ -34,6 +34,9 @@ export default function GatheringForm({ circle, gathering }: { circle: Circle; g
   const [note, setNote] = useState(gathering?.note ?? '');
   const [problem, setProblem] = useState<SaveResult>(null);
   const [saving, startSaving] = useTransition();
+  // A note about a participant is saved on its own, so one still open would be lost on leaving.
+  const personNote = useRef<HTMLTextAreaElement>(null);
+  const [noteUnsaved, setNoteUnsaved] = useState(false);
   // One key per gathering, kept for retries, so a retry after a lost connection can't record it twice.
   const clientKey = useRef<string | null>(null);
 
@@ -43,12 +46,17 @@ export default function GatheringForm({ circle, gathering }: { circle: Circle; g
   const missing = !date ? t('needDate') : came.length === 0 ? t('needPeople') : null;
 
   function save() {
+    setProblem(null);
+    if (personNote.current?.value.trim()) {
+      setNoteUnsaved(true);
+      personNote.current.focus();
+      return;
+    }
     clientKey.current ??= crypto.randomUUID();
     const input = {
       id: gathering?.id ?? null, version: gathering?.version ?? null,
       circleId: circle.id, date, attendeeIds: came, sectionIds: sections, note, clientKey: clientKey.current,
     };
-    setProblem(null);
     startSaving(async () => {
       const result = await saveGatheringAction(input).catch((): SaveResult => 'failed');
       if (result) setProblem(result);
@@ -117,7 +125,8 @@ export default function GatheringForm({ circle, gathering }: { circle: Circle; g
           <label htmlFor="note" className="text-[13px] text-[#4a5568]">{t('note')}</label>
           <textarea id="note" rows={3} value={note} disabled={locked} onChange={e => setNote(e.target.value)} className="field py-[10px]" />
           <div className="pt-1">
-            <AddNote people={everyone.filter(p => p.role === 'participant')} circleId={circle.id} label={t('personNote')} />
+            <AddNote people={everyone.filter(p => p.role === 'participant')} circleId={circle.id} label={t('personNote')}
+              textRef={personNote} unsaved={noteUnsaved} onClose={() => setNoteUnsaved(false)} />
           </div>
         </div>
       </Card>
