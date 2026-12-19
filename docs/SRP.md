@@ -41,7 +41,7 @@ Configuration, profile, user management, audit log, change log.
 
 ## Implementation
 
-Is an SQL database. A schema for part of it is [here](/Users/kalantar/projects/github.com/kalantar/neighborhood/docs/srp-database-schema.sql). It is the core schema. It has been extended here and there but these extensions are not included in the schema documents.
+Is an SQL database. A partial schema of it is kept in cluster-notebook's local docs (not committed). It is the core schema. It has been extended here and there but these extensions are not included in the schema documents.
 
 ## Interaction Model
 
