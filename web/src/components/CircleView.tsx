@@ -1,0 +1,131 @@
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import type { Circle } from '@/lib/clusterNotebook/types';
+import { unitsOf } from '@/lib/sections';
+import Card from './Card';
+import { useText } from './useText';
+
+const gatheringHref = (circleId: string, id: string) => `/circles/${encodeURIComponent(circleId)}/gatherings/${encodeURIComponent(id)}`;
+
+/** What the circle studies, and how many participants it has. */
+export function CircleCovers({ circle }: { circle: Circle }) {
+  const t = useTranslations('home');
+  const text = useText();
+  return <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant').length })}</p>;
+}
+
+/** The sections the circle covers, as a grid by unit: which it has studied. Retired ones only where studied. */
+export function CircleSections({ circle }: { circle: Circle }) {
+  const t = useTranslations('circle');
+  const text = useText();
+  return (
+    <Card title={circle.book ? t('done', { book: text.book(circle.book) }) : t('doneNoBook')}>
+      <SectionGrid circle={circle} />
+    </Card>
+  );
+}
+
+function SectionGrid({ circle }: { circle: Circle }) {
+  const t = useTranslations('circle');
+  const tUnit = useTranslations('progress');
+  const studied = new Set(circle.studiedSectionIds);
+  const units = unitsOf(circle.sections.filter(s => !s.retired || studied.has(s.id)));
+  if (!circle.book) return <p className="px-4 py-3 text-[15px]">{t('noBook')}</p>;
+  if (units.length === 0) return <p className="px-4 py-3 text-[15px]">{t('notSetUp')}</p>;
+  return (
+    <div className="flex flex-col gap-[14px] px-4 py-3">
+      {units.map(u => {
+        const count = u.sections.filter(s => studied.has(s.id)).length;
+        return (
+          <div key={u.number} className="flex flex-col gap-[6px]">
+            <h3 className="text-sm font-semibold">
+              {u.title ? tUnit('unitTitle', { unit: u.number, title: u.title }) : tUnit('unit', { unit: u.number })}
+              <span className="font-normal text-[#4a5568]"> · {count === u.sections.length
+                ? tUnit('all', { total: count }) : tUnit('count', { studied: count, total: u.sections.length })}</span>
+            </h3>
+            <ul className="grid grid-cols-8 gap-1">
+              {u.sections.map(s => (
+                <li key={s.id} className={`cell h-9 rounded-md text-[13px] ${studied.has(s.id) ? 'cell-on' : ''}`}>
+                  <span aria-hidden="true">{s.number}</span>
+                  <span className="sr-only">{t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)) })}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      <div className="legend" aria-hidden="true">
+        <span><i className="cell cell-on" />{t('legendStudied')}</span>
+        <span><i className="cell" />{tUnit('legendNot')}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Those on the roster now, tutors first, each with their progress in the circle's book. */
+export function CircleRoster({ circle }: { circle: Circle }) {
+  const t = useTranslations('circle');
+  const tRecord = useTranslations('record');
+  const total = circle.sections.filter(s => !s.retired).length;
+  return (
+    <ul>
+      {circle.roster.map(m => {
+        const progress = m.studiedCount !== null && total > 0 ? t('studied', { studied: m.studiedCount, total }) : null;
+        const label = (
+          <span className="flex flex-col">
+            <span>{m.displayName}{m.role === 'tutor' && <span className="text-[13px] text-[#4a5568]"> · {tRecord('tutor')}</span>}</span>
+            {m.individualId === null && <span className="text-[13px] text-[#4a5568]">{t('unheld')}</span>}
+          </span>
+        );
+        // A progress page only for those whose record the caller may read (cluster-notebook gives their count).
+        return (
+          <li key={m.attendeeKey} className="border-b border-[#edf2f7] last:border-b-0">
+            {m.individualId !== null && m.studiedCount !== null ? (
+              <Link href={`/people/${encodeURIComponent(m.individualId)}`}
+                className="flex min-h-11 items-center justify-between gap-2 px-4 py-3 text-[15px]">
+                {label}
+                <span className="shrink-0 text-[13px] text-[#4a5568]">{progress} ›</span>
+              </Link>
+            ) : (
+              <div className="flex min-h-11 items-center justify-between gap-2 px-4 py-3 text-[15px]">
+                {label}
+                {progress && <span className="shrink-0 text-[13px] text-[#4a5568]">{progress}</span>}
+              </div>
+            )}
+          </li>
+        );
+      })}
+      {circle.rosterOthers > 0 && (
+        <li className="px-4 py-3 text-[13px] text-[#4a5568]">{tRecord('othersOnRoster', { count: circle.rosterOthers })}</li>
+      )}
+      {total > 0 && circle.roster.some(m => m.studiedCount !== null) && (
+        <li className="border-t border-[#edf2f7] px-4 py-3 text-[13px] text-[#4a5568]">{t('studiedHint')}</li>
+      )}
+    </ul>
+  );
+}
+
+/** The gatherings' notes, newest first, each closed to its day and first line until tapped. */
+export function GatheringNotes({ circle }: { circle: Circle }) {
+  const t = useTranslations('circle');
+  const text = useText();
+  const noted = circle.gatherings.filter(g => g.note.trim());
+  if (noted.length === 0) return <p className="px-4 py-3 text-[15px]">{t('noNotes')}</p>;
+  return noted.map(g => (
+    <details key={g.id} className="group border-b border-[#edf2f7] last:border-b-0">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="w-3 shrink-0 text-[13px] text-[#2c5282]">
+          <span className="group-open:hidden">▶</span><span className="hidden group-open:inline">▼</span>
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-[13px] font-semibold">{text.day(g.date)}</span>
+          <span className="truncate text-[15px] group-open:hidden">{g.note.trim().split('\n')[0]}</span>
+        </span>
+      </summary>
+      <div className="flex flex-col gap-2 px-4 pb-3 pl-9">
+        <p className="whitespace-pre-wrap text-[15px] leading-[1.4]">{g.note.trim()}</p>
+        <Link href={gatheringHref(circle.id, g.id)} className="text-[13px] font-semibold text-[#2c5282]">{t('openGathering')} ›</Link>
+      </div>
+    </details>
+  ));
+}

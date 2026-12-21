@@ -20,7 +20,7 @@ const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticip
 const STUDY_CIRCLE = gql('StudyCircle', `query StudyCircle($id: String!) {
   studyCircle(id: $id) {
     id title unitNumber canRecord canAddNote rosterOthers book { ${BOOK} } sections { ${SECTION} }
-    roster { ${MEMBER} } gatherings { id date sectionIds }
+    roster { ${MEMBER} studiedCount } gatherings { id date sectionIds attendeeCount note }
   }
 }`);
 
@@ -55,6 +55,11 @@ interface ApiCircle {
   id: string; title: string; unitNumber: number | null; book: BookRef | null; sections: SectionRef[];
   roster: ApiMember[]; gatherings: { id: string; date: string; sectionIds: string[] }[];
 }
+type ApiStudyCircle = Omit<ApiCircle, 'roster' | 'gatherings'> & {
+  canRecord: boolean; canAddNote: boolean; rosterOthers: number;
+  roster: (ApiMember & { studiedCount: number | null })[];
+  gatherings: { id: string; date: string; sectionIds: string[]; attendeeCount: number; note: string | null }[];
+};
 interface ApiNote { id: string; text: string; createdAt: string; authorName: string | null; circleId: string | null; sectionId: string | null }
 interface ApiOccasion { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null }
 interface Titled { id: string; title: string }
@@ -143,9 +148,13 @@ export const api: TutorData = {
   getMyParticipants: async () => (await request<{ myParticipants: { individualId: string; displayName: string; circles: Titled[] }[] }>(MY_PARTICIPANTS)).myParticipants,
 
   getCircle: async id => {
-    const c = found((await request<{ studyCircle: (ApiCircle & { canRecord: boolean; canAddNote: boolean; rosterOthers: number }) | null }>(STUDY_CIRCLE, { id })).studyCircle);
+    const c = found((await request<{ studyCircle: ApiStudyCircle | null }>(STUDY_CIRCLE, { id })).studyCircle);
     return {
-      ...circleParts(c), sections: c.sections, roster: c.roster.map(member), rosterOthers: c.rosterOthers,
+      ...circleParts(c), sections: c.sections, rosterOthers: c.rosterOthers,
+      roster: c.roster.map(m => ({ ...member(m), studiedCount: m.studiedCount })),
+      gatherings: c.gatherings.map(g => ({
+        id: g.id, date: g.date, sections: sectionsOf(c, g.sectionIds), attendeeCount: g.attendeeCount, note: g.note ?? '',
+      })),
       canRecord: c.canRecord, canAddNote: c.canAddNote,
       studiedSectionIds: [...new Set(c.gatherings.flatMap(g => g.sectionIds))],
     } satisfies Circle;

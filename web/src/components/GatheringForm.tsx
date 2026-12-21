@@ -70,7 +70,7 @@ export default function GatheringForm({ circle, gathering }: { circle: Circle; g
     };
     startSaving(async () => {
       const result = await saveGatheringAction(input).catch((): SaveResult => 'failed');
-      if (!result) return router.push('/?saved=1');
+      if (!result) return router.push(`/circles/${encodeURIComponent(circle.id)}?saved=1`);
       setProblem(result);
       // The roster changed since the form was opened: load it again, keeping what was entered.
       if (result === 'notOnRoster') {
@@ -91,7 +91,7 @@ export default function GatheringForm({ circle, gathering }: { circle: Circle; g
     setProblem(null);
     startSaving(async () => {
       const result = await deleteGatheringAction({ id: gathering.id, version: gathering.version }).catch((): SaveResult => 'failed');
-      if (!result) return router.push('/?deleted=1');
+      if (!result) return router.push(`/circles/${encodeURIComponent(circle.id)}?deleted=1`);
       setDeleting(false);
       setProblem(result);
     });

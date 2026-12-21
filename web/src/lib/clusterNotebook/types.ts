@@ -25,6 +25,22 @@ export interface Member {
   role: 'tutor' | 'participant';
 }
 
+/** Someone on a circle's roster, with their progress in its book. */
+export interface CircleMember extends Member {
+  /** Sections of the circle's book (or its unit) they have studied anywhere, tutoring included. Null where the caller may not read their study record, or for someone not held. */
+  studiedCount: number | null;
+}
+
+export interface CircleGathering {
+  id: string;
+  date: string;
+  sections: SectionRef[];
+  /** Everyone who came, named to the caller or not. */
+  attendeeCount: number;
+  /** Empty when it has none. */
+  note: string;
+}
+
 export interface CircleSummary {
   id: string;
   title: string;
@@ -51,13 +67,13 @@ export interface Circle {
   canRecord: boolean;
   canAddNote: boolean;
   /** Tutors first, then by name. */
-  roster: Member[];
+  roster: CircleMember[];
   /** People on the roster the caller may not see by name. */
   rosterOthers: number;
   /** Sections studied in any of this circle's gatherings. */
   studiedSectionIds: string[];
   /** This circle's gatherings, newest first. */
-  gatherings: { id: string; date: string; sections: SectionRef[] }[];
+  gatherings: CircleGathering[];
 }
 
 export interface Gathering {

@@ -11,11 +11,11 @@ export default function CircleList({ circles }: { circles: CircleSummary[] }) {
     <Card title={t('circles')}>
       {circles.length === 0 && <p className="p-4 text-[15px]">{t('noCircles')}</p>}
       {circles.map(c => (
-        <Link key={c.id} href={`/circles/${encodeURIComponent(c.id)}/gatherings/new`}
+        <Link key={c.id} href={`/circles/${encodeURIComponent(c.id)}`}
           className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-[14px] last:border-b-0">
           <span className="flex justify-between gap-2">
             <span className="text-base font-semibold">{c.title}</span>
-            <span className="shrink-0 text-[13px] font-semibold text-[#2c5282]">{t('record')} ›</span>
+            <span aria-hidden="true" className="shrink-0 text-[#2c5282]">›</span>
           </span>
           <span className="text-sm text-[#4a5568]">{text.covers(c)} · {t('participantCount', { count: c.participantCount })}</span>
           <span className="text-[13px] text-[#4a5568]">
