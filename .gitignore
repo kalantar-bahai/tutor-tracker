@@ -1,2 +1,4 @@
 tmp/
 __pycache__/
+# Keys files, wherever they are put (web/.gitignore covers only web/).
+.env*
