@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock('./request', async importOriginal => ({ ...(await importOriginal<typeof import('./request')>()), request }));
+
+import { api, NotFoundError } from './api';
+
+const book = { key: '1', number: 1, title: 'Reflections' };
+const s = (unitNumber: number, number: number, retired = false) => ({ id: `s${unitNumber}-${number}`, unitNumber, unitTitle: null, number, retired });
+const member = (attendeeKey: string, individualId: string | null, role = 'participant') => ({ attendeeKey, individualId, displayName: attendeeKey, role });
+
+beforeEach(() => request.mockReset());
+
+describe('circles', () => {
+  const circle = {
+    id: 'c', title: 'Riverside', unitNumber: null, book, sections: [s(1, 1), s(1, 2)],
+    roster: [member('t', 't', 'facilitator'), member('a', 'a'), member('g', null)],
+    gatherings: [{ id: 'g2', date: '2026-12-08', sectionIds: ['s1-2'] }, { id: 'g1', date: '2026-12-01', sectionIds: ['s1-1', 's1-2'] }],
+  };
+
+  test('a summary counts participants, names those not held, and gives the last gathering', async () => {
+    request.mockResolvedValue({ myStudyCircles: [circle] });
+    const [summary] = await api.getMyCircles();
+    expect(summary.participantCount).toBe(2);
+    expect(summary.unheld.map(m => m.attendeeKey)).toEqual(['g']);
+    expect(summary.lastGathering).toEqual({ date: '2026-12-08', sections: [s(1, 2)] });
+  });
+
+  test('a facilitator is a tutor, and the sections studied are gathered', async () => {
+    request.mockResolvedValue({ studyCircle: { ...circle, canRecord: false, canAddNote: true, rosterOthers: 1 } });
+    const c = await api.getCircle('c');
+    expect(c.roster.map(m => m.role)).toEqual(['tutor', 'participant', 'participant']);
+    expect(c.studiedSectionIds).toEqual(['s1-2', 's1-1']);
+    expect([c.canRecord, c.canAddNote, c.rosterOthers]).toEqual([false, true, 1]);
+  });
+
+  test.each([
+    ['getCircle', () => api.getCircle('x'), { studyCircle: null }],
+    ['getGathering', () => api.getGathering('x'), { gathering: null }],
+    ['getProgress', () => api.getProgress('x'), { participantProgress: null, myStudyCircles: [] }],
+    ['getSectionDetail', () => api.getSectionDetail('x', 'y'), { participantSection: null, myStudyCircles: [] }],
+  ])('%s: null is not found', async (_, read, answer) => {
+    request.mockResolvedValue(answer);
+    await expect(read()).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+test('a gathering without a note has an empty one', async () => {
+  request.mockResolvedValue({ gathering: {
+    id: 'g', circleId: 'c', date: '2026-12-01', note: null, version: 4, canEdit: true, canDelete: false, attendeesOthers: 0,
+    sectionsStudiedInOtherGatherings: ['s1-1'], sections: [s(1, 2)], attendees: [member('a', 'a')],
+  } });
+  const g = await api.getGathering('g');
+  expect([g.note, g.version, g.otherStudiedSectionIds]).toEqual(['', 4, ['s1-1']]);
+});
+
+test('progress: notes are given their circle and section', async () => {
+  request.mockResolvedValue({
+    myStudyCircles: [{ id: 'mine', title: 'My circle' }],
+    participantProgress: {
+      individualId: 'a', displayName: 'Ana', canAddNote: true, contact: { address: null, phones: ['555-0100'], emails: [] },
+      books: [{ book, sectionsSetUp: true, studiedCount: 1, sections: [
+        { studied: true, section: s(1, 1), occasions: [{ circleId: 'other', circleTitle: 'Another circle' }] },
+        { studied: false, section: s(1, 2), occasions: [] },
+      ] }],
+      notes: [
+        { id: 'n1', text: 'x', createdAt: '2026-12-01T20:00:00Z', authorName: null, circleId: 'other', sectionId: 's1-1' },
+        { id: 'n2', text: 'y', createdAt: '2026-12-02T20:00:00Z', authorName: 'Sam', circleId: 'mine', sectionId: null },
+        { id: 'n3', text: 'z', createdAt: '2026-12-03T20:00:00Z', authorName: 'Sam', circleId: 'unknown', sectionId: null },
+      ],
+    },
+  });
+  const p = await api.getProgress('a');
+  expect(p.notes.map(n => [n.circleTitle, n.section?.id ?? null, n.section?.book.key ?? null]))
+    .toEqual([['Another circle', 's1-1', '1'], ['My circle', null, null], [null, null, null]]);
+  expect(p.books[0].sections).toEqual([{ section: s(1, 1), studied: true }, { section: s(1, 2), studied: false }]);
+  expect(p.contact?.phones).toEqual(['555-0100']);
+});
+
+test('a section: the times the person tutored it are marked', async () => {
+  request.mockResolvedValue({
+    myStudyCircles: [],
+    participantSection: {
+      individualId: 'a', displayName: 'Ana', canAddNote: false, book, section: s(1, 1), notes: [],
+      occasions: [
+        { date: '2026-12-01', role: 'facilitator', circleId: 'c1', circleTitle: 'Elm', tutors: ['Ana'], gatheringId: null },
+        { date: '2026-11-01', role: 'participant', circleId: 'c2', circleTitle: 'Oak', tutors: ['Sam'], gatheringId: 'g' },
+      ],
+    },
+  });
+  const d = await api.getSectionDetail('a', 's1-1');
+  expect(d.times.map(t => [t.tutored, t.circleTitle, t.gatheringId])).toEqual([[true, 'Elm', null], [false, 'Oak', 'g']]);
+  expect(d.canAddNote).toBe(false);
+});

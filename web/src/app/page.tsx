@@ -8,6 +8,14 @@ import ProblemCard from '@/components/ProblemCard';
 import { displayName, getMe, getMyCircles, getMyParticipants } from '@/lib/clusterNotebook';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
+import type { CircleSummary, Member } from '@/lib/clusterNotebook/types';
+
+/** Participants of the caller's circles whom cluster-notebook doesn't hold, by name. With no id to tell them apart, a name is listed once. */
+function unheld(circles: CircleSummary[]): Member[] {
+  const seen = new Map<string, Member>();
+  for (const m of circles.flatMap(c => c.unheld)) if (!seen.has(m.displayName)) seen.set(m.displayName, m);
+  return [...seen.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
+}
 
 export default async function Home({ searchParams }: PageProps<'/'>) {
   await requireSignedIn();
@@ -26,7 +34,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
         {notLinked ? <p>{t('home.notLinked')}</p> : circles.problem || people.problem ? <ProblemCard problem={(circles.problem ?? people.problem)!} /> : (
           <>
             <CircleList circles={circles.data} />
-            <ParticipantList people={people.data} />
+            <ParticipantList people={people.data} unheld={unheld(circles.data)} />
             <Hint>{t('home.fromSrp')}</Hint>
           </>
         )}

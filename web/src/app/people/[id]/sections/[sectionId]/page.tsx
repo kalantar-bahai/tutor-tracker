@@ -13,20 +13,22 @@ import { requireSignedIn } from '@/lib/session';
 export default async function SectionOfPerson({ params }: PageProps<'/people/[id]/sections/[sectionId]'>) {
   await requireSignedIn();
   const { id, sectionId } = await params;
-  const personId = decodeURIComponent(id);
-  const { data, problem } = await load('getSectionDetail', () => getSectionDetail(personId, decodeURIComponent(sectionId)));
+  const individualId = decodeURIComponent(id);
+  const { data, problem } = await load('getSectionDetail', () => getSectionDetail(individualId, decodeURIComponent(sectionId)));
   if (problem) return <ProblemPage problem={problem} back={`/people/${id}`} />;
   const t = await getTranslations();
-  const { section, displayName } = data;
+  const { book, section, displayName } = data;
   return (
     <>
-      <AppHeader title={displayName} back={`/people/${id}?book=${encodeURIComponent(section.bookId)}`}
-        subtitle={t('section.where', { book: section.bookName, unit: section.unitNumber, section: section.number })} />
+      <AppHeader title={displayName} back={`/people/${id}?book=${encodeURIComponent(book.key)}`}
+        subtitle={t('section.where', { book: t('text.bookTitle', { book: book.number, title: book.title }), unit: section.unitNumber, section: section.number })} />
       <Page>
         <StudyTimes times={data.times} />
         <Card title={t('section.notes')}>
           <NoteList notes={data.notes} />
-          <div className="px-4 py-3"><AddNote people={[{ id: personId, displayName }]} sectionId={section.id} label={t('note.add')} /></div>
+          {data.canAddNote && (
+            <div className="px-4 py-3"><AddNote people={[{ id: individualId, displayName }]} sectionId={section.id} label={t('note.add')} /></div>
+          )}
         </Card>
         <Hint>{t('note.whoSees')}</Hint>
       </Page>

@@ -15,18 +15,18 @@ export function isDate(value: unknown): value is string {
 /** The gathering to save, or null when it isn't one. */
 export function gatheringInput(value: unknown): GatheringInput | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { id, version, circleId, date, attendeeIds, sectionIds, note, clientKey } = value as Record<string, unknown>;
-  if (!textOrNull(id) || !textOrNull(version) || (id === null) !== (version === null)) return null;
-  if (!text(circleId) || !isDate(date) || !ids(attendeeIds) || attendeeIds.length === 0 || !ids(sectionIds)) return null;
+  const { id, version, circleId, date, attendeeKeys, sectionIds, note, clientKey } = value as Record<string, unknown>;
+  if (!textOrNull(id) || !(version === null || Number.isInteger(version)) || (id === null) !== (version === null)) return null;
+  if (!text(circleId) || !isDate(date) || !ids(attendeeKeys) || attendeeKeys.length === 0 || !ids(sectionIds)) return null;
   if (typeof note !== 'string' || !text(clientKey)) return null;
-  return { id, version, circleId, date, attendeeIds, sectionIds, note: note.trim(), clientKey };
+  return { id, version: version as number | null, circleId, date, attendeeKeys, sectionIds, note: note.trim(), clientKey };
 }
 
 /** The note to add, or null when it isn't one. */
 export function noteInput(value: unknown): NoteInput | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { personId, sectionId, circleId, text: words, clientKey } = value as Record<string, unknown>;
-  if (!text(personId) || !textOrNull(sectionId) || !textOrNull(circleId) || !text(clientKey)) return null;
+  const { individualId, sectionId, circleId, text: words, clientKey } = value as Record<string, unknown>;
+  if (!text(individualId) || !textOrNull(sectionId) || !textOrNull(circleId) || !text(clientKey)) return null;
   if (typeof words !== 'string' || !words.trim()) return null;
-  return { personId, sectionId, circleId, text: words.trim(), clientKey };
+  return { individualId, sectionId, circleId, text: words.trim(), clientKey };
 }

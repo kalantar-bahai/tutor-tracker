@@ -1,4 +1,4 @@
-import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, NotConnectedError } from './clusterNotebook';
+import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, NotConnectedError, NotFoundError } from './clusterNotebook';
 
 /** Why a load or a save didn't work, as a key of `problem` in the messages. */
 export type Problem = 'forbidden' | 'notFound' | 'notAvailable' | 'signedOut' | 'failed';
@@ -6,6 +6,7 @@ export type Problem = 'forbidden' | 'notFound' | 'notAvailable' | 'signedOut' | 
 export function problemOf(error: unknown): Problem {
   if (error instanceof ClusterNotebookForbiddenError) return 'forbidden';
   if (error instanceof NotConnectedError) return 'notAvailable';
+  if (error instanceof NotFoundError) return 'notFound';
   if (error instanceof ClusterNotebookCodedError && error.code === 'NOT_FOUND') return 'notFound';
   return 'failed';
 }

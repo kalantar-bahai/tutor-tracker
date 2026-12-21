@@ -10,12 +10,11 @@ vi.mock('@/app/actions', () => ({ saveGatheringAction, addNoteAction }));
 
 import GatheringForm from './GatheringForm';
 
+const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const });
 const circle = {
-  id: 'c', placeName: 'Riverside', book: { id: 'b', name: 'Book 10', title: 'Made up', units: [] }, studiedSectionIds: [], gatherings: [],
-  roster: [
-    { id: 'ana', displayName: 'Ana Example', role: 'participant' as const },
-    { id: 'ben', displayName: 'Ben Sample', role: 'participant' as const },
-  ],
+  id: 'c', title: 'Riverside Book 10', book: { key: '10', number: 10, title: 'Made up' }, unitNumber: null, sections: [],
+  canRecord: true, canAddNote: true, rosterOthers: 0, studiedSectionIds: [], gatherings: [],
+  roster: [member('ana', 'Ana Example'), member('ben', 'Ben Sample')],
 };
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));

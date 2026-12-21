@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 const { auth } = vi.hoisted(() => ({ auth: vi.fn() }));
 vi.mock('@clerk/nextjs/server', () => ({ auth }));
 
-import { getMyCircles, NotConnectedError } from './clusterNotebook';
+import { getMyCircles } from './clusterNotebook';
 import { request } from './clusterNotebook/request';
 import { madeUpData } from './madeUpSwitch';
 import { isSignedIn } from './session';
@@ -25,9 +25,13 @@ describe('made-up data and the sign-in bypass', () => {
     ['production', '1'], ['production', undefined], ['development', undefined], ['development', '0'], ['development', ''],
   ])('are both off with NODE_ENV=%s MADE_UP_DATA=%s', async (nodeEnv, made) => {
     given(nodeEnv, made);
+    const fetch = vi.fn(async () => Response.json({ data: { myStudyCircles: [] } }));
+    vi.stubGlobal('fetch', fetch);
     expect(madeUpData()).toBe(false);
     await expect(isSignedIn()).resolves.toBe(false);
-    await expect(getMyCircles()).rejects.toBeInstanceOf(NotConnectedError);
+    // The real cluster-notebook is asked, never the made-up data.
+    await expect(getMyCircles()).resolves.toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   test('are both on in development with MADE_UP_DATA=1, and then cluster-notebook is never called', async () => {

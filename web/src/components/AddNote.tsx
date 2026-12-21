@@ -33,7 +33,7 @@ export default function AddNote({ people, sectionId = null, circleId = null, lab
 
   function save() {
     clientKey.current ??= crypto.randomUUID();
-    const input = { personId, sectionId, circleId, text, clientKey: clientKey.current };
+    const input = { individualId: personId, sectionId, circleId, text, clientKey: clientKey.current };
     startSaving(async () => {
       const problem = await addNoteAction(input).catch((): SaveResult => 'failed');
       setResult(problem ?? 'saved');
