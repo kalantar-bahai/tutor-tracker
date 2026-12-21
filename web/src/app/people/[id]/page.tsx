@@ -3,6 +3,7 @@ import AddNote from '@/components/AddNote';
 import AppHeader from '@/components/AppHeader';
 import { BookGrid, BookTabs } from '@/components/BookProgress';
 import Card from '@/components/Card';
+import ContactDetails from '@/components/ContactDetails';
 import NoteList from '@/components/NoteList';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
@@ -16,20 +17,25 @@ export default async function Person({ params, searchParams }: PageProps<'/peopl
   const { data: person, problem } = await load('getProgress', () => getProgress(decodeURIComponent(id)));
   if (problem) return <ProblemPage problem={problem} />;
   const t = await getTranslations();
-  const chosen = person.books.find(b => b.book.id === book) ?? person.books[0];
+  const chosen = person.books.find(b => b.book.key === book) ?? person.books[0];
   return (
     <>
-      <AppHeader title={person.displayName} subtitle={t('progress.inCircles', { count: person.myCircleCount })} back="/" />
+      <AppHeader title={person.displayName} back="/" />
       <Page>
+        {person.contact && <ContactDetails contact={person.contact} />}
         {chosen ? (
           <>
-            <BookTabs personId={person.id} books={person.books} chosenId={chosen.book.id} />
-            <BookGrid personId={person.id} progress={chosen} />
+            <BookTabs individualId={person.individualId} books={person.books} chosenKey={chosen.book.key} />
+            <BookGrid individualId={person.individualId} progress={chosen} notes={person.notes} />
           </>
         ) : <Card><p className="p-4 text-[15px]">{t('progress.noBooks')}</p></Card>}
         <Card title={t('progress.notes', { name: person.displayName })}>
           <NoteList notes={person.notes} showSection />
-          <div className="px-4 py-3"><AddNote people={[person]} label={t('note.add')} /></div>
+          {person.canAddNote && (
+            <div className="px-4 py-3">
+              <AddNote people={[{ id: person.individualId, displayName: person.displayName }]} label={t('note.add')} />
+            </div>
+          )}
         </Card>
         <Hint>{t('note.whoSees')}</Hint>
       </Page>

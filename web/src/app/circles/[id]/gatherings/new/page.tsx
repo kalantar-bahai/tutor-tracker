@@ -16,7 +16,7 @@ export default async function NewGathering({ params }: PageProps<'/circles/[id]/
   const t = await getTranslations();
   return (
     <>
-      <AppHeader title={t('record.title')} subtitle={`${circle.book.name} · ${circle.placeName ?? t('text.noPlace')}`} back="/" />
+      <AppHeader title={t('record.title')} subtitle={circle.title} back="/" />
       <Page>
         <GatheringForm circle={circle} />
         <EarlierGatherings circleId={circle.id} gatherings={circle.gatherings} />

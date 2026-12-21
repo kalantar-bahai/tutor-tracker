@@ -16,8 +16,8 @@ One switch (`MADE_UP_DATA=1`, `web/src/lib/madeUpSwitch.ts`) turns on both the m
 bypass, and cluster-notebook is never called while it is on. It does nothing in a production build; CI checks
 the build output for it (`npm run check-build`). Screenshots: [docs/screens](docs/screens).
 
-Until cluster-notebook's API for circles and gatherings is connected, the screens say "This isn't available
-yet" in every other mode.
+In every other mode the app reads from and saves to cluster-notebook. With made-up data, a gathering note
+containing "stale!" shows what happens when a co-tutor saved first, and "fail!" a failed save.
 
 ## Run locally
 

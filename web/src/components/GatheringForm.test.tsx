@@ -4,20 +4,21 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
-const { push, saveGatheringAction, addNoteAction } = vi.hoisted(() => ({ push: vi.fn(), saveGatheringAction: vi.fn(), addNoteAction: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('@/app/actions', () => ({ saveGatheringAction, addNoteAction }));
+const { push, refresh, saveGatheringAction, addNoteAction } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), saveGatheringAction: vi.fn(), addNoteAction: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
+vi.mock('@/app/actions', () => ({ saveGatheringAction, addNoteAction, deleteGatheringAction: vi.fn() }));
 
 import GatheringForm from './GatheringForm';
 
+const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const });
 const circle = {
-  id: 'c', placeName: 'Riverside', book: { id: 'b', name: 'Book 10', title: 'Made up', units: [] }, studiedSectionIds: [], gatherings: [],
-  roster: [
-    { id: 'ana', displayName: 'Ana Example', role: 'participant' as const },
-    { id: 'ben', displayName: 'Ben Sample', role: 'participant' as const },
-  ],
+  id: 'c', title: 'Riverside Book 10', book: { key: '10', number: 10, title: 'Made up' }, unitNumber: null, sections: [],
+  canRecord: true, canAddNote: true, rosterOthers: 0, studiedSectionIds: [], gatherings: [],
+  roster: [member('ana', 'Ana Example'), member('ben', 'Ben Sample')],
 };
 
+let view: ReturnType<typeof render>;
+const form = (c: typeof circle) => <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><GatheringForm circle={c} /></NextIntlClientProvider>;
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const noteBox = () => screen.queryByLabelText('Note') as HTMLTextAreaElement | null;
 
@@ -25,7 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   saveGatheringAction.mockResolvedValue(null);
   addNoteAction.mockResolvedValue(null);
-  render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><GatheringForm circle={circle} /></NextIntlClientProvider>);
+  view = render(form(circle));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Ana Example' }));
 });
 afterEach(cleanup);
@@ -86,4 +87,44 @@ test('a failed gathering save says so, stays and keeps what was entered', async 
   expect((await screen.findByRole('alert')).textContent).toContain('Not saved');
   expect(note.value).toBe('Good discussion');
   expect(push).not.toHaveBeenCalled();
+});
+
+test('STALE: says a co-tutor saved first, keeps what was entered, and can load theirs to save over', async () => {
+  saveGatheringAction.mockResolvedValue('stale');
+  const note = screen.getByLabelText(/Note on the gathering/) as HTMLTextAreaElement;
+  fireEvent.change(note, { target: { value: 'Mine' } });
+  click('Save gathering');
+  expect((await screen.findByRole('alert')).textContent).toContain('A co-tutor saved changes');
+  expect(note.value).toBe('Mine');
+  click('Keep mine, then save again to replace theirs');
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(note.value).toBe('Mine');
+});
+
+test('NOT_ON_ROSTER: reloads the roster, keeps the rest, and names who needs ticking again', async () => {
+  saveGatheringAction.mockResolvedValue('notOnRoster');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Ben Sample' }));
+  click('Save gathering');
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  // The reloaded roster gives Ana a new key.
+  view.rerender(form({ ...circle, roster: [{ ...circle.roster[0], attendeeKey: 'k-ana-2' }, circle.roster[1]] }));
+  expect(screen.getByRole('alert').textContent).toContain('tick them again: Ana Example');
+  expect((screen.getByRole('checkbox', { name: 'Ana Example' }) as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByRole('checkbox', { name: 'Ben Sample' }) as HTMLInputElement).checked).toBe(true);
+  saveGatheringAction.mockResolvedValue(null);
+  click('Save gathering');
+  await waitFor(() => expect(push).toHaveBeenCalled());
+  expect(saveGatheringAction.mock.calls.at(-1)![0].attendeeKeys).toEqual(['k-ben']);
+});
+
+test('a note whose earlier text was saved: says so, keeps this text, and saves it as a new note', async () => {
+  addNoteAction.mockResolvedValueOnce('noteAlreadySaved');
+  typeNote('Second thoughts.');
+  click('Save note');
+  expect((await screen.findByRole('alert')).textContent).toContain('earlier text of this note was already saved');
+  expect(noteBox()!.value).toBe('Second thoughts.');
+  click('Save note');
+  await screen.findByText('Note saved.');
+  const [first, second] = addNoteAction.mock.calls.map(c => c[0].clientKey);
+  expect(second).not.toBe(first);
 });

@@ -1,33 +1,59 @@
-// What the screens work with. Proposed to cluster-notebook for its #502; api.ts will map its answers to these.
+// What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
 /** The signed-in person, as cluster-notebook knows them (Query.me). */
 export interface Me { id: string; firstName: string | null; familyName: string | null; nickname: string | null }
 
-export interface Section { id: string; number: number }
-export interface Unit { id: string; number: number; title: string | null; sections: Section[] }
-/** `units` is empty when the book's sections are not set up yet. */
-export interface Book { id: string; name: string; title: string; units: Unit[] }
-export type BookName = Pick<Book, 'id' | 'name' | 'title'>;
+/** A book of the book list. `key` is "1" for Book 1, "3-BR1" for Book 3's first branch course. */
+export interface BookRef { key: string; number: number; title: string }
 
-export interface SectionRef { id: string; unitNumber: number; number: number }
+export interface SectionRef {
+  id: string;
+  unitNumber: number;
+  unitTitle: string | null;
+  number: number;
+  /** No longer in the book list: kept where it was studied, not offered for new gatherings. */
+  retired: boolean;
+}
+
+/** Someone on a circle's roster, or at a gathering. */
+export interface Member {
+  /** Ticks them on the gathering form. Valid only with the answer it came in: never stored. */
+  attendeeKey: string;
+  /** Null for someone SRP has whom cluster-notebook does not hold: they have no progress page. */
+  individualId: string | null;
+  displayName: string;
+  role: 'tutor' | 'participant';
+}
 
 export interface CircleSummary {
   id: string;
-  book: BookName;
-  placeName: string | null;
+  title: string;
+  /** Null when the circle's study item matches no book. */
+  book: BookRef | null;
+  /** The one unit it covers; null for a whole book. */
+  unitNumber: number | null;
   participantCount: number;
+  /** Participants cluster-notebook doesn't hold. */
+  unheld: Member[];
   lastGathering: { date: string; sections: SectionRef[] } | null;
 }
 
-export interface MyParticipant { id: string; displayName: string; circles: { id: string; placeName: string | null }[] }
-
-export interface RosterPerson { id: string; displayName: string; role: 'participant' | 'tutor' }
+export interface MyParticipant { individualId: string; displayName: string; circles: { id: string; title: string }[] }
 
 export interface Circle {
   id: string;
-  book: Book;
-  placeName: string | null;
-  roster: RosterPerson[];
+  title: string;
+  book: BookRef | null;
+  unitNumber: number | null;
+  /** The sections it covers (one unit's, or the whole book's), retired ones included. Empty when not set up. */
+  sections: SectionRef[];
+  /** Decided by cluster-notebook, never here. */
+  canRecord: boolean;
+  canAddNote: boolean;
+  /** Tutors first, then by name. */
+  roster: Member[];
+  /** People on the roster the caller may not see by name. */
+  rosterOthers: number;
   /** Sections studied in any of this circle's gatherings. */
   studiedSectionIds: string[];
   /** This circle's gatherings, newest first. */
@@ -39,25 +65,28 @@ export interface Gathering {
   circleId: string;
   /** Dates are calendar days, YYYY-MM-DD. */
   date: string;
-  /** With names: someone who came may have left the roster since. */
-  attendees: RosterPerson[];
-  sectionIds: string[];
+  /** Someone who came may have left the roster since. */
+  attendees: Member[];
+  /** People who came whom the caller may not see by name. */
+  attendeesOthers: number;
+  sections: SectionRef[];
   /** Sections studied in this circle's other gatherings. */
   otherStudiedSectionIds: string[];
   note: string;
   /** Decided by cluster-notebook, never here. */
   canEdit: boolean;
+  canDelete: boolean;
   /** Sent back on save, so one tutor can't silently overwrite another's edit. */
-  version: string;
+  version: number;
 }
 
 export interface GatheringInput {
   /** Both null for a new gathering. */
   id: string | null;
-  version: string | null;
+  version: number | null;
   circleId: string;
   date: string;
-  attendeeIds: string[];
+  attendeeKeys: string[];
   sectionIds: string[];
   note: string;
   /** The same for every retry of one save, so a retry can't record it twice. */
@@ -66,35 +95,53 @@ export interface GatheringInput {
 
 export interface Note {
   id: string;
-  authorName: string;
-  date: string;
-  placeName: string | null;
-  section: (SectionRef & { bookName: string }) | null;
+  authorName: string | null;
+  /** When it was written, an ISO time. */
+  createdAt: string;
+  circleTitle: string | null;
+  section: (SectionRef & { book: BookRef }) | null;
   text: string;
 }
 
-export interface NoteInput { personId: string; sectionId: string | null; circleId: string | null; text: string; clientKey: string }
+export interface NoteInput { individualId: string; sectionId: string | null; circleId: string | null; text: string; clientKey: string }
+
+export interface Contact { address: string | null; phones: string[]; emails: string[] }
+
+export interface BookProgress {
+  book: BookRef;
+  sectionsSetUp: boolean;
+  studiedCount: number;
+  sections: { section: SectionRef; studied: boolean }[];
+}
 
 export interface Progress {
-  id: string;
+  individualId: string;
   displayName: string;
-  myCircleCount: number;
-  books: { book: Book; studiedSectionIds: string[]; notedSectionIds: string[] }[];
+  /** Null when the caller may not see them. */
+  contact: Contact | null;
+  canAddNote: boolean;
+  books: BookProgress[];
   notes: Note[];
 }
 
+export interface StudyTime {
+  date: string;
+  /** They tutored it then: tutoring a section counts as studying it. */
+  tutored: boolean;
+  circleTitle: string;
+  tutorNames: string[];
+  /** Null when the caller may not see that circle. */
+  gatheringId: string | null;
+}
+
 export interface SectionDetail {
+  individualId: string;
   displayName: string;
-  section: SectionRef & { bookId: string; bookName: string };
-  times: {
-    gatheringId: string;
-    date: string;
-    placeName: string | null;
-    tutorNames: string[];
-    /** Null for another tutor's circle: cluster-notebook never sends those names. */
-    withNames: string[] | null;
-  }[];
+  book: BookRef;
+  section: SectionRef;
+  times: StudyTime[];
   notes: Note[];
+  canAddNote: boolean;
 }
 
 export interface TutorData {
@@ -103,8 +150,9 @@ export interface TutorData {
   getMyParticipants(): Promise<MyParticipant[]>;
   getCircle(id: string): Promise<Circle>;
   getGathering(id: string): Promise<Gathering>;
-  getProgress(personId: string): Promise<Progress>;
-  getSectionDetail(personId: string, sectionId: string): Promise<SectionDetail>;
+  getProgress(individualId: string): Promise<Progress>;
+  getSectionDetail(individualId: string, sectionId: string): Promise<SectionDetail>;
   saveGathering(input: GatheringInput): Promise<void>;
+  deleteGathering(id: string, version: number): Promise<void>;
   addNote(input: NoteInput): Promise<void>;
 }

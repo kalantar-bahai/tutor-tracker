@@ -20,7 +20,7 @@ export default async function EditGathering({ params }: PageProps<'/circles/[id]
   return (
     <>
       <AppHeader title={t(gathering.canEdit ? 'record.editTitle' : 'record.viewTitle')}
-        subtitle={`${circle.book.name} · ${circle.placeName ?? t('text.noPlace')}`} back={back} />
+        subtitle={circle.title} back={back} />
       <Page><GatheringForm circle={circle} gathering={gathering} /></Page>
     </>
   );

@@ -18,9 +18,10 @@ export const getMyCircles = async () => (await source()).getMyCircles();
 export const getMyParticipants = async () => (await source()).getMyParticipants();
 export const getCircle = async (id: string) => (await source()).getCircle(id);
 export const getGathering = async (id: string) => (await source()).getGathering(id);
-export const getProgress = async (personId: string) => (await source()).getProgress(personId);
-export const getSectionDetail = async (personId: string, sectionId: string) => (await source()).getSectionDetail(personId, sectionId);
+export const getProgress = async (individualId: string) => (await source()).getProgress(individualId);
+export const getSectionDetail = async (individualId: string, sectionId: string) => (await source()).getSectionDetail(individualId, sectionId);
 export const saveGathering = async (input: GatheringInput) => (await source()).saveGathering(input);
+export const deleteGathering = async (id: string, version: number) => (await source()).deleteGathering(id, version);
 export const addNote = async (input: NoteInput) => (await source()).addNote(input);
 
 /** How to address the person: nickname, else first name, else family name. */
@@ -29,5 +30,5 @@ export function displayName(me: Me): string {
 }
 
 export { ClusterNotebookForbiddenError, ClusterNotebookCodedError } from './request';
-export { NotConnectedError } from './api';
+export { NotFoundError } from './api';
 export type * from './types';
