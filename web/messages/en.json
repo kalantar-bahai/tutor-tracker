@@ -49,7 +49,7 @@
     "storedApp": "The Tutor Tracker application itself is hosted on Vercel.",
     "storedSignIn": "Signing in is handled by Clerk.",
     "whoTitle": "Who can see what",
-    "who": "Access is based on each person’s role. A tutor sees the participants of the study circles they facilitate, with their contact details, and their progress. Notes about a participant can be read by their tutors and by the cluster’s coordinators.",
+    "who": "Access is based on each person’s role. A tutor sees the participants of the study circles they facilitate, with their contact details, and their progress. A participant’s progress, and notes about them, can be read by their tutors and by Administrators, CSOs, CICs and CIC collaborators. A note on a gathering can be read by anyone who can see that study circle.",
     "notTitle": "What we don’t do",
     "not": "We do not sell personal information. We do not use it for advertising. We do not track visitors beyond what’s needed to sign in.",
     "rightsTitle": "Your rights",
