@@ -153,5 +153,6 @@ export interface TutorData {
   getProgress(individualId: string): Promise<Progress>;
   getSectionDetail(individualId: string, sectionId: string): Promise<SectionDetail>;
   saveGathering(input: GatheringInput): Promise<void>;
+  deleteGathering(id: string, version: number): Promise<void>;
   addNote(input: NoteInput): Promise<void>;
 }

@@ -23,7 +23,8 @@
     "foundCount": "{count, plural, =0 {No one in your circles matches that name.} one {# person} other {# people}}",
     "circleCount": "{count, plural, one {# circle} other {# circles}}",
     "unheld": "Not in the cluster’s records yet, so they have no progress page. You can still tick them when they come:",
-    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor."
+    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor.",
+    "deleted": "Gathering deleted."
   },
   "signOut": {
     "title": "Sign out?",
@@ -99,7 +100,15 @@
     "savedHere": "Saved here only; nothing is sent to SRP. You can edit a saved gathering later.",
     "earlier": "Earlier gatherings",
     "noEarlier": "No gatherings recorded yet.",
-    "showAll": "Show all {count}"
+    "showAll": "Show all {count}",
+    "stale": "A co-tutor saved changes to this gathering after you opened it, so yours weren’t saved. What you entered is still here.",
+    "staleTheirs": "Show their version (discards yours)",
+    "staleMine": "Keep mine, then save again to replace theirs",
+    "tickAgain": "Someone you ticked has changed on the circle’s list. The list is updated; tick them again: {names}.",
+    "delete": "Delete this gathering",
+    "deleteSure": "Delete this gathering? It will no longer be shown or counted.",
+    "deleteYes": "Delete",
+    "deleteNo": "Keep it"
   },
   "progress": {
     "books": "Book",
@@ -145,9 +154,17 @@
   "problem": {
     "forbidden": "You don’t have access to this.",
     "notFound": "This wasn’t found. It may have been removed, or it isn’t in your circles.",
-    "notAvailable": "This isn’t available yet.",
     "signedOut": "You’ve been signed out. Sign in again in another tab, then save.",
-    "failed": "Couldn’t reach the server. Try again in a moment."
+    "failed": "Couldn’t reach the server. Try again in a moment.",
+    "stale": "Someone changed this after you opened it. Reload to see their version.",
+    "notOnRoster": "Someone isn’t on the circle’s list any more. Reload and try again.",
+    "badDate": "That date can’t be used: it is in the future, or before the circle began.",
+    "circleCompleted": "This circle is completed, so new gatherings can’t be added.",
+    "nothingRecorded": "Tick who came to save.",
+    "sectionsChanged": "The book’s sections have changed. Reload, choose the sections again, and save.",
+    "noteEmpty": "Write something first.",
+    "noteTooLong": "This is too long. Shorten it and save again.",
+    "noteAlreadySaved": "Your earlier text of this note was already saved. This text isn’t saved yet: save again to add it as a new note."
   },
   "text": {
     "book": "Book {book}",

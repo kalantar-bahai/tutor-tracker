@@ -1,13 +1,31 @@
-import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, NotConnectedError, NotFoundError } from './clusterNotebook';
+import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, NotFoundError } from './clusterNotebook';
 
 /** Why a load or a save didn't work, as a key of `problem` in the messages. */
-export type Problem = 'forbidden' | 'notFound' | 'notAvailable' | 'signedOut' | 'failed';
+export type Problem =
+  | 'forbidden' | 'notFound' | 'signedOut' | 'failed'
+  | 'stale' | 'notOnRoster' | 'badDate' | 'circleCompleted' | 'nothingRecorded' | 'sectionsChanged'
+  | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved';
+
+// cluster-notebook's refusal codes; nothing was written for any of them.
+const CODES: Record<string, Problem> = {
+  NOT_FOUND: 'notFound',
+  STALE: 'stale',
+  NOT_ON_ROSTER: 'notOnRoster',
+  BAD_DATE: 'badDate',
+  CIRCLE_COMPLETED: 'circleCompleted',
+  NOTHING_RECORDED: 'nothingRecorded',
+  SECTION_NOT_IN_BOOK: 'sectionsChanged',
+  SECTIONS_NOT_SET_UP: 'sectionsChanged',
+  NOTE_EMPTY: 'noteEmpty',
+  NOTE_TOO_LONG: 'noteTooLong',
+  // A gathering's is settled in api.ts, so only a note's arrives here.
+  ALREADY_SAVED: 'noteAlreadySaved',
+};
 
 export function problemOf(error: unknown): Problem {
   if (error instanceof ClusterNotebookForbiddenError) return 'forbidden';
-  if (error instanceof NotConnectedError) return 'notAvailable';
   if (error instanceof NotFoundError) return 'notFound';
-  if (error instanceof ClusterNotebookCodedError && error.code === 'NOT_FOUND') return 'notFound';
+  if (error instanceof ClusterNotebookCodedError) return CODES[error.code] ?? 'failed';
   return 'failed';
 }
 

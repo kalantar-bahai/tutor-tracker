@@ -1,11 +1,13 @@
 import { NotFoundError } from './api';
+import { ClusterNotebookCodedError } from './request';
 import type {
   BookRef, Circle, Contact, Gathering, GatheringInput, Member, Note, NoteInput, SectionRef, TutorData,
 } from './types';
 
 // Made-up people, circles and section counts for local development. Loaded only through index.ts when
 // madeUpData() is on. Every id starts with "made-up-": scripts/check-build.mjs looks for that in builds.
-// Saves live in memory until the dev server restarts. Saving a text that contains "fail!" fails, to see that state.
+// Saves live in memory until the dev server restarts. Saving a text that contains "fail!" fails, and a gathering
+// note that contains "stale!" finds a co-tutor's edit saved first, to see those states.
 
 interface StoredMember { key: string; personId: string | null; name: string; role: Member['role'] }
 interface StoredCircle { id: string; title: string; bookKey: string; unitNumber: number | null; completed: boolean; members: StoredMember[] }
@@ -154,6 +156,9 @@ function failIfAsked(text: string) {
   if (text.includes('fail!')) throw new Error('made-up: a failed save');
 }
 
+const refused = (code: string, extensions: Record<string, unknown> = {}) =>
+  new ClusterNotebookCodedError(`made-up: ${code}`, code, code, extensions);
+
 function circleSections(c: StoredCircle) {
   return sectionsOfBook(bookOf(c), c.unitNumber);
 }
@@ -200,7 +205,7 @@ export const madeUp: TutorData = {
       sections: g.sectionIds.map(sectionRef),
       otherStudiedSectionIds: unique(gatheringsOf(c.id).filter(other => other.id !== id).flatMap(other => other.sectionIds)),
       // One that can't be edited, to see that state.
-      canEdit: id !== 'made-up-g1', canDelete: false,
+      canEdit: id !== 'made-up-g1', canDelete: id !== 'made-up-g1',
     };
   },
 
@@ -242,12 +247,23 @@ export const madeUp: TutorData = {
     failIfAsked(input.note);
     const c = find(myCircles(), circle => circle.id === input.circleId);
     const { date, attendeeKeys, sectionIds, note, clientKey } = input;
-    if (input.id) {
-      const g = find(store.gatherings, gathering => gathering.id === input.id && gathering.circleId === c.id);
+    const g = input.id ? find(store.gatherings, gathering => gathering.id === input.id && gathering.circleId === c.id) : null;
+    const allowed = [...c.members.map(m => m.key), ...(g?.attendeeKeys ?? [])];
+    if (attendeeKeys.some(k => !allowed.includes(k))) throw refused('NOT_ON_ROSTER');
+    if (g && note.includes('stale!')) g.version += 1;
+    if (g && g.version !== input.version) throw refused('STALE', { version: g.version });
+    if (g) {
       Object.assign(g, { date, attendeeKeys, sectionIds, note, version: g.version + 1 });
     } else if (!store.gatherings.some(g => g.clientKey === clientKey)) {
       store.gatherings.push({ id: `made-up-g${store.gatherings.length + 1}`, circleId: c.id, date, attendeeKeys, sectionIds, note, version: 1, clientKey });
     }
+  },
+
+  deleteGathering: async (id, version) => {
+    const g = find(store.gatherings, gathering => gathering.id === id);
+    find(myCircles(), circle => circle.id === g.circleId);
+    if (g.version !== version) throw refused('STALE', { version: g.version });
+    store.gatherings.splice(store.gatherings.indexOf(g), 1);
   },
 
   addNote: async (input: NoteInput) => {

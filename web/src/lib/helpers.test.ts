@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { firstUnit, offeredUnits, people, toggled } from './gatheringForm';
-import { gatheringInput, isDate, noteInput } from './inputs';
+import { deleteInput, gatheringInput, isDate, noteInput } from './inputs';
 import { nameMatches } from './search';
 import { byUnit, ranges, unitsOf } from './sections';
 
@@ -67,4 +67,8 @@ describe('what a save accepts', () => {
     expect(noteInput({ ...note, text: '  ' })).toBeNull();
   });
   test('dates', () => expect([isDate('2028-02-29'), isDate('2026-02-29'), isDate('15 Dec')]).toEqual([true, false, false]));
+});
+
+test('a delete needs an id and a version', () => {
+  expect([deleteInput({ id: 'g', version: 2 }), deleteInput({ id: 'g' }), deleteInput({ id: '', version: 1 })]).toEqual([{ id: 'g', version: 2 }, null, null]);
 });

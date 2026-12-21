@@ -38,6 +38,8 @@ export default function AddNote({ people, sectionId = null, circleId = null, lab
       const problem = await addNoteAction(input).catch((): SaveResult => 'failed');
       setResult(problem ?? 'saved');
       if (!problem) close();
+      // An earlier try saved other text under this key: this text can be saved as a new note.
+      if (problem === 'noteAlreadySaved') clientKey.current = null;
     });
   }
 

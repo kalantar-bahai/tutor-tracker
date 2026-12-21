@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('./request', async importOriginal => ({ ...(await importOriginal<typeof import('./request')>()), request }));
 
-import { api, NotFoundError } from './api';
+import { api, editInsteadOf, NotFoundError } from './api';
+import { ClusterNotebookCodedError } from './request';
 
 const book = { key: '1', number: 1, title: 'Reflections' };
 const s = (unitNumber: number, number: number, retired = false) => ({ id: `s${unitNumber}-${number}`, unitNumber, unitTitle: null, number, retired });
@@ -91,4 +92,36 @@ test('a section: the times the person tutored it are marked', async () => {
   const d = await api.getSectionDetail('a', 's1-1');
   expect(d.times.map(t => [t.tutored, t.circleTitle, t.gatheringId])).toEqual([[true, 'Elm', null], [false, 'Oak', 'g']]);
   expect(d.canAddNote).toBe(false);
+});
+
+describe('saving a gathering', () => {
+  const input = { id: null, version: null, circleId: 'c', date: '2026-12-15', attendeeKeys: ['k'], sectionIds: [], note: 'x', clientKey: 'key' };
+  const alreadySaved = (version: number) => new ClusterNotebookCodedError('m', 'ALREADY_SAVED', 'm', { gatheringId: 'g', version });
+
+  test('sends the form as saveStudyGathering takes it', async () => {
+    request.mockResolvedValue({ saveStudyGathering: { id: 'g', version: 1 } });
+    await api.saveGathering(input);
+    expect(request.mock.calls[0][1]).toEqual({ circleId: 'c', date: '2026-12-15', attendeeKeys: ['k'], sectionIds: [], note: 'x', gatheringId: null, version: null, clientKey: 'key' });
+  });
+
+  test('ALREADY_SAVED, with nothing changed since our save landed: the changes are saved as an edit of it', async () => {
+    request.mockRejectedValueOnce(alreadySaved(1)).mockResolvedValueOnce({ saveStudyGathering: { id: 'g', version: 2 } });
+    await api.saveGathering(input);
+    expect(request.mock.calls[1][1]).toMatchObject({ gatheringId: 'g', version: 1, clientKey: 'key:v1', note: 'x' });
+  });
+
+  test('ALREADY_SAVED, when someone has edited it since: STALE, and nothing more is sent', async () => {
+    request.mockRejectedValueOnce(alreadySaved(2));
+    await expect(api.saveGathering(input)).rejects.toMatchObject({ code: 'STALE' });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  test('an edit that landed: the next version', async () => {
+    expect(editInsteadOf({ ...input, id: 'g', version: 3 }, alreadySaved(4))).toMatchObject({ id: 'g', version: 4 });
+  });
+
+  test('other refusals are passed on', async () => {
+    request.mockRejectedValueOnce(new ClusterNotebookCodedError('m', 'NOT_ON_ROSTER', 'm'));
+    await expect(api.saveGathering(input)).rejects.toMatchObject({ code: 'NOT_ON_ROSTER' });
+  });
 });

@@ -30,3 +30,11 @@ export function noteInput(value: unknown): NoteInput | null {
   if (typeof words !== 'string' || !words.trim()) return null;
   return { individualId, sectionId, circleId, text: words.trim(), clientKey };
 }
+
+/** The gathering to delete, or null when it isn't one. */
+export function deleteInput(value: unknown): { id: string; version: number } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { id, version } = value as Record<string, unknown>;
+  if (!text(id) || !Number.isInteger(version)) return null;
+  return { id, version: version as number };
+}

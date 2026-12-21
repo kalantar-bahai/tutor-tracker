@@ -1,8 +1,5 @@
-import { gql, request } from './request';
-import type { BookRef, Circle, Member, Me, Note, Progress, SectionRef, TutorData } from './types';
-
-/** The screen needs a part of cluster-notebook's API that isn't connected yet (its #502). */
-export class NotConnectedError extends Error {}
+import { ClusterNotebookCodedError, gql, request } from './request';
+import type { BookRef, Circle, GatheringInput, Member, Me, Note, Progress, SectionRef, TutorData } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
 export class NotFoundError extends Error {}
@@ -89,9 +86,46 @@ function notes(list: ApiNote[], circleTitles: Map<string, string>, sections: Map
   }));
 }
 
-const notConnected = async (): Promise<never> => {
-  throw new NotConnectedError('not connected to cluster-notebook yet');
-};
+const SAVE_GATHERING = gql('SaveStudyGathering', `mutation SaveStudyGathering(
+  $circleId: String!, $date: Date!, $attendeeKeys: [String!]!, $sectionIds: [String!], $note: String,
+  $gatheringId: String, $version: Int, $clientKey: String
+) {
+  saveStudyGathering(circleId: $circleId, date: $date, attendeeKeys: $attendeeKeys, sectionIds: $sectionIds, note: $note,
+    gatheringId: $gatheringId, version: $version, clientKey: $clientKey) { id version }
+}`);
+
+const DELETE_GATHERING = gql('DeleteStudyGathering', `mutation DeleteStudyGathering($gatheringId: String!, $version: Int) {
+  deleteStudyGathering(gatheringId: $gatheringId, version: $version)
+}`);
+
+const ADD_NOTE = gql('AddParticipantNote', `mutation AddParticipantNote(
+  $individualId: String!, $text: String!, $circleId: String, $sectionId: String, $clientKey: String
+) {
+  addParticipantNote(individualId: $individualId, text: $text, circleId: $circleId, sectionId: $sectionId, clientKey: $clientKey) { id }
+}`);
+
+async function saveGathering(input: GatheringInput) {
+  const { circleId, date, attendeeKeys, sectionIds, note, clientKey } = input;
+  await request(SAVE_GATHERING, { circleId, date, attendeeKeys, sectionIds, note, gatheringId: input.id, version: input.version, clientKey });
+}
+
+/**
+ * ALREADY_SAVED: an earlier try of this save did land (its answer was lost) and the form has changed since.
+ * When nothing else has changed the gathering since that try, the changes are saved as an edit of it;
+ * otherwise someone else has edited it too, which is STALE.
+ */
+export function editInsteadOf(input: GatheringInput, error: unknown): GatheringInput | null {
+  if (!(error instanceof ClusterNotebookCodedError) || error.code !== 'ALREADY_SAVED') return null;
+  const { gatheringId, version } = error.extensions;
+  if (typeof gatheringId !== 'string' || typeof version !== 'number') return null;
+  if (input.id !== null && input.id !== gatheringId) return null;
+  if (version !== (input.version ?? 0) + 1) {
+    throw new ClusterNotebookCodedError('changed by someone else since our save landed', 'STALE', error.upstreamMessage, { version });
+  }
+  // A key of its own, the same for every retry of this edit.
+  return { ...input, id: gatheringId, version, clientKey: `${input.clientKey}:v${version}` };
+}
+
 
 export const api: TutorData = {
   /** Null when the Clerk user isn't linked to a person in cluster-notebook. */
@@ -169,7 +203,21 @@ export const api: TutorData = {
     };
   },
 
-  // Saving comes with cluster-notebook's #502 part 3.
-  saveGathering: notConnected,
-  addNote: notConnected,
+  saveGathering: async input => {
+    try {
+      await saveGathering(input);
+    } catch (error) {
+      const edit = editInsteadOf(input, error);
+      if (!edit) throw error;
+      await saveGathering(edit);
+    }
+  },
+
+  deleteGathering: async (id, version) => {
+    await request(DELETE_GATHERING, { gatheringId: id, version });
+  },
+
+  addNote: async ({ individualId, text, circleId, sectionId, clientKey }) => {
+    await request(ADD_NOTE, { individualId, text, circleId, sectionId, clientKey });
+  },
 };

@@ -20,7 +20,7 @@ function unheld(circles: CircleSummary[]): Member[] {
 export default async function Home({ searchParams }: PageProps<'/'>) {
   await requireSignedIn();
   const t = await getTranslations();
-  const [{ saved }, me, circles, people] = await Promise.all([
+  const [{ saved, deleted }, me, circles, people] = await Promise.all([
     searchParams, load('getMe', getMe), load('getMyCircles', getMyCircles), load('getMyParticipants', getMyParticipants),
   ]);
   const notLinked = me.data === null;
@@ -30,7 +30,9 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
         <Link href="/signout" className="flex h-11 shrink-0 items-center text-sm">{t('home.signOut')}</Link>
       </AppHeader>
       <Page>
-        {saved && <p role="status" className="rounded-lg border border-[#9ae6b4] bg-[#f0fff4] px-4 py-3 text-[15px] text-[#22543d]">{t('home.saved')}</p>}
+        {(saved || deleted) && (
+          <p role="status" className="rounded-lg border border-[#9ae6b4] bg-[#f0fff4] px-4 py-3 text-[15px] text-[#22543d]">{t(saved ? 'home.saved' : 'home.deleted')}</p>
+        )}
         {notLinked ? <p>{t('home.notLinked')}</p> : circles.problem || people.problem ? <ProblemCard problem={(circles.problem ?? people.problem)!} /> : (
           <>
             <CircleList circles={circles.data} />
