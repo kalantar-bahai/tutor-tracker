@@ -25,10 +25,8 @@ jobs:
       # The schema check needs cluster-notebook's schema.graphql, which is private, so it is skipped here.
       - name: Tests
         run: npm test
-      - name: Build
+      - name: Build, then check it holds no made-up data
         # The switch for made-up data is on, to show that a production build ignores it.
         env:
           MADE_UP_DATA: "1"
         run: npm run build
-      - name: No made-up data in the build
-        run: npm run check-build

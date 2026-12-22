@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:made-up": "MADE_UP_DATA=1 next dev",
-    "build": "next build",
+    "build": "next build && npm run check-build",
     "check-build": "node scripts/check-build.mjs",
     "start": "next start",
     "lint": "eslint",
