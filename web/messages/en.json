@@ -172,6 +172,7 @@
   "problem": {
     "forbidden": "You don’t have access to this.",
     "notFound": "This wasn’t found. It may have been removed, or it isn’t in your circles.",
+    "noPage": "There is no page at this address.",
     "signedOut": "You’ve been signed out. Sign in again in another tab, then save.",
     "failed": "Couldn’t reach the server. Try again in a moment.",
     "stale": "Someone changed this after you opened it. Reload to see their version.",
@@ -191,6 +192,11 @@
     "noBook": "Book not in the book list",
     "noSections": "no sections recorded",
     "unitSections": "Unit {unit}, {count, plural, one {section} other {sections}} {sections}"
+  },
+  "error": {
+    "body": "Something went wrong on this page. Try again; if it keeps happening, tell your coordinator.",
+    "retry": "Try again",
+    "home": "Go to the home page"
   },
   "contact": {
     "title": "Contact",

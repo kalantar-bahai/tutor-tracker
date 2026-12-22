@@ -43,14 +43,33 @@ Everything runs against made-up data: the local cluster-notebook database `cn_fa
 4. `cd web && npm install && npm run dev`, then open http://localhost:3000 and sign in. The home page says who
    cluster-notebook thinks you are.
 
-Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then `npm run check-build`. The tests check every GraphQL document
+Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` (which runs `npm run check-build` after `next build`). The tests check every GraphQL document
 the app sends against `../cluster-notebook/schema.graphql`. Set `CLUSTER_NOTEBOOK_SCHEMA` to point elsewhere.
 The check is skipped when there is no checkout (as in CI), because cluster-notebook is private.
 
 ## To do: production (owner steps, not done yet)
 
-- [ ] A Vercel project for `web/`.
-- [ ] A production domain that the live Clerk instance accepts.
-- [ ] That domain added to the live Clerk instance, and allowed by cluster-notebook (`CLERK_AUTHORIZED_PARTIES`).
-- [ ] Production env in Vercel: live Clerk keys and `CLUSTER_NOTEBOOK_URL`.
-- [ ] A contact for the privacy and terms pages (`legal.contactPending` in `web/messages/en.json`).
+Vercel:
+- [ ] A Vercel project from this repository, with Root Directory `web`. The Next.js defaults are fine: `npm run build`
+  already runs the made-up-data check, so no build command needs to be set.
+- [ ] Production branch `main`. Preview deploys off, because there is no non-production cluster-notebook to point them at.
+- [ ] Production environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (the live keys of the Clerk
+  instance nucleus-assistant uses), and `CLUSTER_NOTEBOOK_URL`. Never set `MADE_UP_DATA`.
+
+Domain and Clerk:
+- [ ] A production domain: a subdomain of nucleus-assistant's domain, so that the same live Clerk instance serves it
+  (another root domain would need Clerk's satellite domains).
+- [ ] In the live Clerk instance: that origin allowed, and redirects to `/` and `/sign-in/*` if redirect URLs are restricted.
+
+cluster-notebook (on Render):
+- [ ] The exact origin (`https://` and the domain, no trailing slash) added to `CLERK_AUTHORIZED_PARTIES`. No CORS change is needed:
+  the app calls cluster-notebook only from its server.
+- [x] `admin load-study-sections` run in production. Run it again (preview, then `--apply`) when a read brings a new study item;
+  until then, that circle shows "Sections not set up".
+- [ ] Each tutor linked to their person, and the current tutor of an open circle. Anyone who uses nucleus-assistant is already
+  linked (same Clerk instance). Others get an Administrator's invitation, with `admin link-account` as the fallback.
+
+The app:
+- [ ] A contact for the privacy and terms pages (`legal.contactPending` in `web/messages/en.json`), and the privacy text approved.
+- [ ] After the first deploy: `GET /api/health` returns the deployed commit (`{"service":"tutor-tracker","commit":"..."}`).
+  Then sign in and record a gathering on a real phone, and try a screen reader.
