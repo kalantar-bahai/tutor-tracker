@@ -10,13 +10,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('name'), description: t('description') };
 }
 
+// In code rather than NEXT_PUBLIC_CLERK_SIGN_IN_URL / ..._FALLBACK_REDIRECT_URL: they never change, and those variables
+// are copied into the build, so a missing or mistyped one would only show after a redeploy. signInUrl points Clerk's own
+// links at our page and not Clerk's hosted one; "/" is where a sign-in without a redirect_url goes.
+const clerkUrls = { signInUrl: '/sign-in', signInFallbackRedirectUrl: '/' };
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const content = <NextIntlClientProvider>{children}</NextIntlClientProvider>;
   return (
     // suppressHydrationWarning: some mobile browsers add attributes to <html> before React hydrates.
     <html lang={await getLocale()} suppressHydrationWarning>
       <body>
-        {madeUpData() ? content : <ClerkProvider>{content}</ClerkProvider>}
+        {madeUpData() ? content : <ClerkProvider {...clerkUrls}>{content}</ClerkProvider>}
       </body>
     </html>
   );
