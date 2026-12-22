@@ -54,7 +54,12 @@ Vercel:
   already runs the made-up-data check, so no build command needs to be set.
 - [ ] Production branch `main`. Preview deploys off, because there is no non-production cluster-notebook to point them at.
 - [ ] Production environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (the live keys of the Clerk
-  instance nucleus-assistant uses), `CLUSTER_NOTEBOOK_URL`, and `LEGAL_CONTACT` (below). Never set `MADE_UP_DATA`.
+  instance nucleus-assistant uses), `CLUSTER_NOTEBOOK_URL`, `LEGAL_CONTACT` (below) and `CLERK_DISABLE_AUTO_PROXY=true`.
+  Never set `MADE_UP_DATA`.
+- [ ] `CLERK_DISABLE_AUTO_PROXY=true`, because @clerk/nextjs 7.15 otherwise proxies Clerk through `/__clerk` whenever Vercel's
+  production URL is a `.vercel.app` one, but serves that path only on `.vercel.app` hosts, so sign-in on the custom domain loops
+  to "no page". Without the proxy the app uses the Clerk instance's own Frontend API, shared with nucleus-assistant. Some pages
+  are built ahead, so redeploy after setting it.
 
 Domain and Clerk:
 - [ ] A production domain: a subdomain of nucleus-assistant's domain, so that the same live Clerk instance serves it
