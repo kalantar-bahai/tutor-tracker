@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import LegalContact from '@/components/LegalContact';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -20,6 +21,7 @@ export default async function PrivacyPage() {
           <li>{t('holdNames')}</li>
           <li>{t('holdCircles')}</li>
           <li>{t('holdGatherings')}</li>
+          <li>{t('holdNotes')}</li>
         </ul>
         <h2>{t('storedTitle')}</h2>
         <ul>
@@ -32,7 +34,7 @@ export default async function PrivacyPage() {
         <h2>{t('notTitle')}</h2>
         <p>{t('not')}</p>
         <h2>{t('rightsTitle')}</h2>
-        <p>{t('rights')} <em>{legal('contactPending')}</em></p>
+        <p>{t('rights')} <LegalContact /></p>
         <p className="legal-back-link"><Link href="/">{legal('back')}</Link></p>
       </div>
     </div>
