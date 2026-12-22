@@ -60,6 +60,9 @@ Vercel:
   production URL is a `.vercel.app` one, but serves that path only on `.vercel.app` hosts, so sign-in on the custom domain loops
   to "no page". Without the proxy the app uses the Clerk instance's own Frontend API, shared with nucleus-assistant. Some pages
   are built ahead, so redeploy after setting it.
+- Not needed: `NEXT_PUBLIC_CLERK_SIGN_IN_URL` and `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`. The app sets the sign-in
+  page (`/sign-in`) and where to go after sign-in (`/`) in code, on ClerkProvider, which wins over them. Setting them to those
+  values does no harm.
 
 Domain and Clerk:
 - [ ] A production domain: a subdomain of nucleus-assistant's domain, so that the same live Clerk instance serves it
