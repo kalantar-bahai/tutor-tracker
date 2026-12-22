@@ -23,6 +23,13 @@
     "unheld": "Not in the cluster’s records yet, so they have no progress page. You can still tick them when they come:",
     "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor."
   },
+  "signInFailed": {
+    "title": "Signing in didn’t work",
+    "body": "Signing in didn’t work on our side. Try again later; if it keeps happening, tell the person who set up Tutor Tracker.",
+    "retry": "Try again",
+    "signOut": "Sign out",
+    "reason": "Reason: {reason}"
+  },
   "signOut": {
     "title": "Sign out?",
     "body": "You will need to sign in again to use Tutor Tracker.",

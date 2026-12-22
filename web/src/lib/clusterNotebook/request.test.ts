@@ -5,7 +5,8 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 import { auth } from '@clerk/nextjs/server';
-import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, request } from './request';
+import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, ClusterNotebookTimeoutError, request, SLOW_MS, TIME_LIMIT_MS } from './request';
+import { problemOf } from '../problem';
 
 const mockFetch = vi.fn();
 
@@ -61,5 +62,47 @@ describe('request', () => {
   test('an HTTP failure throws', async () => {
     mockFetch.mockResolvedValue(jsonResponse({}, false, 502));
     await expect(request('query { me { id } }')).rejects.toThrow('502');
+  });
+
+  describe('time limit and timings', () => {
+    test('every request carries a time limit', async () => {
+      mockFetch.mockResolvedValue(jsonResponse({ data: { me: null } }));
+      await request('query GetMe { me { id } }');
+      expect(mockFetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    });
+
+    test('a request that outlasts the limit becomes the "try again" problem, logged by operation and time only', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      // The limit's signal, fired here: Node's AbortSignal.timeout doesn't follow fake timers.
+      const limit = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+      // Like fetch: rejects with the signal's reason when it aborts.
+      mockFetch.mockImplementation((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+      }));
+      const pending = request('query MyStudyCircles { myStudyCircles { id } }', { secret: 'Pat Example' }).catch(e => e);
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalled());
+      limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+      const failure = await pending;
+      expect(timeout).toHaveBeenCalledWith(TIME_LIMIT_MS);
+      expect(failure).toBeInstanceOf(ClusterNotebookTimeoutError);
+      expect(problemOf(failure)).toBe('failed');
+      const logged = error.mock.calls.flat().join(' ');
+      expect(logged).toMatch(/MyStudyCircles timed out after \d+ ms/);
+      expect(logged).not.toMatch(/Pat Example|test-token/);
+      timeout.mockRestore();
+      error.mockRestore();
+    });
+
+    test('a slow answer is logged with its time', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const now = vi.spyOn(performance, 'now');
+      now.mockReturnValueOnce(0).mockReturnValue(SLOW_MS + 500);
+      mockFetch.mockResolvedValue(jsonResponse({ data: { me: null } }));
+      await request('query GetMe { me { id } }');
+      expect(warn.mock.calls.flat().join(' ')).toMatch(/GetMe slow: 2500 ms/);
+      now.mockRestore();
+      warn.mockRestore();
+    });
   });
 });
