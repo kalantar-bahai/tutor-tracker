@@ -10,7 +10,7 @@ vi.mock('@/app/actions', () => ({ saveGatheringAction, addNoteAction, deleteGath
 
 import GatheringForm from './GatheringForm';
 
-const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const });
+const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const, studiedCount: null });
 const circle = {
   id: 'c', title: 'Riverside Book 10', book: { key: '10', number: 10, title: 'Made up' }, unitNumber: null, sections: [],
   canRecord: true, canAddNote: true, rosterOthers: 0, studiedSectionIds: [], gatherings: [],
@@ -55,7 +55,7 @@ describe('saving a gathering with a note about a participant still open', () => 
     await screen.findByText('Note saved.');
     expect(screen.queryByRole('alert')).toBeNull();
     click('Save gathering');
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/?saved=1'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/circles/c?saved=1'));
     expect(addNoteAction).toHaveBeenCalledTimes(1);
   });
 

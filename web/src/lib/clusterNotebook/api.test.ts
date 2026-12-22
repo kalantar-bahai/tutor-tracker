@@ -35,6 +35,20 @@ describe('circles', () => {
     expect([c.canRecord, c.canAddNote, c.rosterOthers]).toEqual([false, true, 1]);
   });
 
+  test('a circle gives each gathering its note and head count, and each member their progress', async () => {
+    request.mockResolvedValue({ studyCircle: {
+      ...circle, canRecord: true, canAddNote: true, rosterOthers: 0,
+      roster: [{ ...member('t', 't', 'facilitator'), studiedCount: null }, { ...member('a', 'a'), studiedCount: 2 }],
+      gatherings: [
+        { id: 'g2', date: '2026-12-08', sectionIds: ['s1-2'], attendeeCount: 3, note: 'Good' },
+        { id: 'g1', date: '2026-12-01', sectionIds: ['s1-1'], attendeeCount: 2, note: null },
+      ],
+    } });
+    const c = await api.getCircle('c');
+    expect(c.gatherings.map(g => [g.attendeeCount, g.note])).toEqual([[3, 'Good'], [2, '']]);
+    expect(c.roster.map(m => [m.role, m.studiedCount])).toEqual([['tutor', null], ['participant', 2]]);
+  });
+
   test.each([
     ['getCircle', () => api.getCircle('x'), { studyCircle: null }],
     ['getGathering', () => api.getGathering('x'), { gathering: null }],

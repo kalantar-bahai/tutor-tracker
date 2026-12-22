@@ -9,10 +9,8 @@
     "signedInAs": "Signed in as {name}",
     "signOut": "Sign out",
     "notLinked": "Your sign-in isn’t linked to anyone in the cluster’s records yet. Ask a coordinator to give you access.",
-    "saved": "Gathering saved.",
     "circles": "Study circles I tutor",
     "noCircles": "No study circles list you as their tutor.",
-    "record": "Record",
     "participantCount": "{count, plural, one {# participant} other {# participants}}",
     "lastGathering": "Last gathering {date} · {sections}",
     "noGatherings": "No gatherings recorded yet",
@@ -23,8 +21,7 @@
     "foundCount": "{count, plural, =0 {No one in your circles matches that name.} one {# person} other {# people}}",
     "circleCount": "{count, plural, one {# circle} other {# circles}}",
     "unheld": "Not in the cluster’s records yet, so they have no progress page. You can still tick them when they come:",
-    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor.",
-    "deleted": "Gathering deleted."
+    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor."
   },
   "signOut": {
     "title": "Sign out?",
@@ -101,6 +98,7 @@
     "earlier": "Earlier gatherings",
     "noEarlier": "No gatherings recorded yet.",
     "showAll": "Show all {count}",
+    "came": "{count, plural, one {# came} other {# came}}",
     "stale": "A co-tutor saved changes to this gathering after you opened it, so yours weren’t saved. What you entered is still here.",
     "staleTheirs": "Show their version (discards yours)",
     "staleMine": "Keep mine, then save again to replace theirs",
@@ -109,6 +107,26 @@
     "deleteSure": "Delete this gathering? It will no longer be shown or counted.",
     "deleteYes": "Delete",
     "deleteNo": "Keep it"
+  },
+  "circle": {
+    "record": "Record a gathering",
+    "saved": "Gathering saved.",
+    "deleted": "Gathering deleted.",
+    "done": "What has been done · {book}",
+    "doneNoBook": "What has been done",
+    "noBook": "This circle’s book isn’t in the book list, so there are no sections to show.",
+    "notSetUp": "Sections not set up yet for this book.",
+    "sectionLabel": "Section {section}, {studied, select, true {studied} other {not yet}}",
+    "legendStudied": "studied in this circle",
+    "gatherings": "Gatherings",
+    "participating": "Who is participating now",
+    "studied": "{studied} of {total}",
+    "unheld": "not in the cluster’s records yet",
+    "studiedHint": "Beside each name: how many sections of this book the person has studied or tutored, in any circle.",
+    "notes": "Notes on gatherings",
+    "noNotes": "No gathering has a note yet.",
+    "notesWhoSees": "Anyone who can see this circle can read these notes.",
+    "openGathering": "Open this gathering"
   },
   "progress": {
     "books": "Book",

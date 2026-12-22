@@ -10,7 +10,7 @@ import { requireSignedIn } from '@/lib/session';
 export default async function EditGathering({ params }: PageProps<'/circles/[id]/gatherings/[gatheringId]'>) {
   await requireSignedIn();
   const { id, gatheringId } = await params;
-  const back = `/circles/${id}/gatherings/new`;
+  const back = `/circles/${id}`;
   const { data, problem } = await load('getGathering', () =>
     Promise.all([getCircle(decodeURIComponent(id)), getGathering(decodeURIComponent(gatheringId))]));
   if (problem) return <ProblemPage problem={problem} back={back} />;

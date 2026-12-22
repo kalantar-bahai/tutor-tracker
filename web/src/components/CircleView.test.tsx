@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, test } from 'vitest';
+import messages from '../../messages/en.json';
+import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
+import { CircleRoster, CircleSections, GatheringNotes } from './CircleView';
+
+const s = (number: number, retired = false) => ({ id: `s${number}`, unitNumber: 1, unitTitle: null, number, retired });
+const m = (name: string, individualId: string | null, studiedCount: number | null, role: CircleMember['role'] = 'participant'): CircleMember =>
+  ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount });
+const circle: Circle = {
+  id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
+  sections: [s(1), s(2, true), s(3, true), s(4)], canRecord: true, canAddNote: true, rosterOthers: 2,
+  roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
+  studiedSectionIds: ['s1', 's2'],
+  gatherings: [
+    { id: 'g2', date: '2026-12-08', sections: [s(2)], attendeeCount: 3, note: '' },
+    { id: 'g1', date: '2026-12-01', sections: [s(1)], attendeeCount: 2, note: 'First line\nSecond line' },
+  ],
+};
+const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
+
+afterEach(cleanup);
+
+describe('circle page', () => {
+  test('the grid shows retired sections only where studied, and counts per unit', () => {
+    show(<CircleSections circle={circle} />);
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['1Section 1, studied', '2Section 2, studied', '4Section 4, not yet']);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toContain('2 of 3');
+  });
+
+  test('only those with a progress count link to a progress page; others are counted', () => {
+    show(<CircleRoster circle={circle} />);
+    const links = screen.getAllByRole('link');
+    expect(links.map(l => l.getAttribute('href'))).toEqual(['/people/a']);
+    expect(within(links[0]).getByText('1 of 2 ›')).toBeTruthy();
+    expect(screen.getByText('not in the cluster’s records yet')).toBeTruthy();
+    expect(screen.getByText('And 2 others on the circle you can’t see by name.')).toBeTruthy();
+    expect(screen.getByText(/Beside each name/)).toBeTruthy();
+  });
+
+  test('without any progress to show, the roster has no explanation of it', () => {
+    show(<CircleRoster circle={{ ...circle, roster: circle.roster.map(r => ({ ...r, studiedCount: null })) }} />);
+    expect(screen.queryByText(/Beside each name/)).toBeNull();
+  });
+
+  test('only gatherings with a note are listed, closed to their first line', () => {
+    const { container } = show(<GatheringNotes circle={circle} />);
+    const details = container.querySelectorAll('details');
+    expect(details).toHaveLength(1);
+    expect(details[0].open).toBe(false);
+    expect(within(details[0]).getByText('First line')).toBeTruthy();
+    fireEvent.click(details[0].querySelector('summary')!);
+    expect(within(details[0]).getByRole('link').getAttribute('href')).toBe('/circles/c/gatherings/g1');
+  });
+});

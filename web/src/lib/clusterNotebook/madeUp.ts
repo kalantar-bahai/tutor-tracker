@@ -89,9 +89,10 @@ function initialStore() {
     gatherings: [
       gathering(1, 'made-up-riverside', '2026-10-27', [ana, ben, cara, ME], run('1', 1, 1, 3)),
       gathering(2, 'made-up-riverside', '2026-11-03', [ana, ben, dev, ME, 'gus'], run('1', 1, 4, 6)),
-      gathering(3, 'made-up-riverside', '2026-11-10', [ana, cara, dev, ME], run('1', 1, 7, 9)),
+      gathering(3, 'made-up-riverside', '2026-11-10', [ana, cara, dev, ME], run('1', 1, 7, 9),
+        'Met at the library instead of the usual home.\nCara led the closing prayer; Dev asked to read the quotations aloud next time.'),
       gathering(4, 'made-up-riverside', '2026-11-17', [ana, ben, dev, eli, ME], run('1', 1, 10, 11)),
-      gathering(5, 'made-up-riverside', '2026-12-01', [ana, ben, cara, ME, 'gus'], run('1', 2, 1, 2)),
+      gathering(5, 'made-up-riverside', '2026-12-01', [ana, ben, cara, ME, 'gus'], run('1', 2, 1, 2), 'Started Unit 2. Gus joined for the first time.'),
       gathering(6, 'made-up-riverside', '2026-12-08', [ana, ben, dev, ME], run('1', 2, 3, 4)),
       gathering(7, 'made-up-riverside', '2026-12-15', [ana, ben, dev, ME], run('1', 2, 4, 6), 'Good discussion on prayer; reviewed section 4 again for Ben.'),
       gathering(8, 'made-up-oak-hill', '2026-12-05', [ana, cara, ME], run('3', 1, 1, 8)),
@@ -163,6 +164,13 @@ function circleSections(c: StoredCircle) {
   return sectionsOfBook(bookOf(c), c.unitNumber);
 }
 
+/** How many of the circle's sections they have studied in any circle; null for those whose record the caller can't read. */
+function studiedIn(c: StoredCircle, m: StoredMember): number | null {
+  if (m.role !== 'participant' || !m.personId) return null;
+  const studied = new Set(occasions(m.personId).flatMap(o => o.g.sectionIds));
+  return circleSections(c).filter(s => studied.has(s.id)).length;
+}
+
 export const madeUp: TutorData = {
   getMe: async () => ({ id: ME, firstName: 'Sam', familyName: 'Tutor', nickname: null }),
 
@@ -190,9 +198,12 @@ export const madeUp: TutorData = {
       id, title: c.title, book: bookRef(bookOf(c)), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
       canRecord: true, canAddNote: id !== 'made-up-online',
-      roster: c.members.map(member), rosterOthers: 0,
+      // Progress only for the caller's participants, whose study record a tutor may read.
+      roster: c.members.map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: 0,
       studiedSectionIds: unique(gatherings.flatMap(g => g.sectionIds)),
-      gatherings: gatherings.map(g => ({ id: g.id, date: g.date, sections: g.sectionIds.map(sectionRef) })),
+      gatherings: gatherings.map(g => ({
+        id: g.id, date: g.date, sections: g.sectionIds.map(sectionRef), attendeeCount: g.attendeeKeys.length, note: g.note,
+      })),
     };
   },
 
