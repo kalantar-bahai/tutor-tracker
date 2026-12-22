@@ -54,7 +54,7 @@ Vercel:
   already runs the made-up-data check, so no build command needs to be set.
 - [ ] Production branch `main`. Preview deploys off, because there is no non-production cluster-notebook to point them at.
 - [ ] Production environment variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (the live keys of the Clerk
-  instance nucleus-assistant uses), and `CLUSTER_NOTEBOOK_URL`. Never set `MADE_UP_DATA`.
+  instance nucleus-assistant uses), `CLUSTER_NOTEBOOK_URL`, and `LEGAL_CONTACT` (below). Never set `MADE_UP_DATA`.
 
 Domain and Clerk:
 - [ ] A production domain: a subdomain of nucleus-assistant's domain, so that the same live Clerk instance serves it
@@ -70,6 +70,9 @@ cluster-notebook (on Render):
   linked (same Clerk instance). Others get an Administrator's invitation, with `admin link-account` as the fallback.
 
 The app:
-- [ ] A contact for the privacy and terms pages (`legal.contactPending` in `web/messages/en.json`), and the privacy text approved.
+- [x] The privacy text approved (#17).
+- [ ] `LEGAL_CONTACT` set in Vercel: the contact for the privacy and terms pages, as free text such as a name and an email.
+  An email in it becomes a `mailto:` link. It is read when a page is requested, so it is never in the repository or the build.
+  Unset, the pages say "[contact information to be added]".
 - [ ] After the first deploy: `GET /api/health` returns the deployed commit (`{"service":"tutor-tracker","commit":"..."}`).
   Then sign in and record a gathering on a real phone, and try a screen reader.
