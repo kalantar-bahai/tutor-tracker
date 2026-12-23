@@ -12,7 +12,7 @@ import type {
 // tutors (no Accompanying tab), "accompanier" tutors none.
 
 interface StoredMember { key: string; personId: string | null; name: string; role: Member['role'] }
-interface StoredCircle { id: string; title: string; place: string; bookKey: string; unitNumber: number | null; completed: boolean; members: StoredMember[] }
+interface StoredCircle { id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean; members: StoredMember[] }
 interface StoredGathering { id: string; circleId: string; date: string; attendeeKeys: string[]; sectionIds: string[]; note: string; version: number; clientKey?: string }
 interface StoredNote { id: string; personId: string; authorId: string; createdAt: string; circleId: string | null; sectionId: string | null; text: string; clientKey?: string }
 
@@ -77,32 +77,35 @@ const person = (circleId: string, personId: string, role: Member['role'] = 'part
   ({ key: `made-up-k-${circleId}-${personId}`, personId, name: NAMES[personId], role });
 
 const CIRCLES: StoredCircle[] = [
-  { id: 'made-up-riverside', title: 'Riverside Book 1', place: 'Northside', bookKey: '1', unitNumber: null, completed: false, members: [
+  { id: 'made-up-riverside', title: 'Riverside Book 1', place: 'Northside', startedOn: '2026-10-20', bookKey: '1', unitNumber: null, completed: false, members: [
     person('riverside', ME, 'tutor'), ...['made-up-ana', 'made-up-ben', 'made-up-cara', 'made-up-dev', 'made-up-eli'].map(p => person('riverside', p)),
     // On SRP's roster, but cluster-notebook doesn't hold them: no progress page.
     { key: 'made-up-k-riverside-gus', personId: null, name: 'Gus Unheld', role: 'participant' },
   ] },
-  { id: 'made-up-oak-hill', title: 'Oak Hill Book 3 Unit 1', place: 'Northside', bookKey: '3', unitNumber: 1, completed: false,
+  { id: 'made-up-oak-hill', title: 'Oak Hill Book 3 Unit 1', place: 'Hilltop', startedOn: '2026-05-02', bookKey: '3', unitNumber: 1, completed: false,
     members: [person('oak-hill', ME, 'tutor'), ...['made-up-ana', 'made-up-cara', 'made-up-eli'].map(p => person('oak-hill', p))] },
-  { id: 'made-up-online', title: 'Online Book 10', place: 'Northside', bookKey: '10', unitNumber: null, completed: false,
+  { id: 'made-up-online', title: 'Online Book 10', place: 'Northside', startedOn: null, bookKey: '10', unitNumber: null, completed: false,
     members: [person('online', ME, 'tutor'), person('online', 'made-up-dev')] },
   // Another tutor's circle: its records show in Ana's progress, without a way to its gatherings.
-  { id: 'made-up-maple-court', title: 'Maple Court Book 1', place: 'Southside', bookKey: '1', unitNumber: null, completed: false,
+  { id: 'made-up-maple-court', title: 'Maple Court Book 1', place: 'Southside', startedOn: '2025-09-14', bookKey: '1', unitNumber: null, completed: false,
     members: [person('maple-court', 'made-up-lee', 'tutor'), person('maple-court', 'made-up-ana'), person('maple-court', 'made-up-fay')] },
   // A finished circle Ana tutored: tutoring counts as studying.
-  { id: 'made-up-elm', title: 'Elm Street Book 3', place: 'Southside', bookKey: '3', unitNumber: 2, completed: true,
+  { id: 'made-up-elm', title: 'Elm Street Book 3', place: 'Southside', startedOn: '2025-11-01', bookKey: '3', unitNumber: 2, completed: true,
     members: [person('elm', 'made-up-ana', 'tutor'), person('elm', 'made-up-fay')] },
   // Seen only through Accompanying: other tutors' circles in the viewer's areas.
   // No gathering yet, with a tutor invited but not yet signed in.
-  { id: 'made-up-birch', title: 'Birch Lane Book 1', place: 'Southside', bookKey: '1', unitNumber: null, completed: false,
+  { id: 'made-up-birch', title: 'Birch Lane Book 1', place: 'Southside', startedOn: '2026-12-01', bookKey: '1', unitNumber: null, completed: false,
     members: [person('birch', 'made-up-kim', 'tutor'), person('birch', 'made-up-lee', 'tutor'), person('birch', 'made-up-jo')] },
   // A tutor with no account, and one cluster-notebook doesn't hold.
-  { id: 'made-up-cedar', title: 'Cedar Park Book 3 Unit 1', place: 'Eastgate', bookKey: '3', unitNumber: 1, completed: false, members: [
+  { id: 'made-up-cedar', title: 'Cedar Park Book 3 Unit 1', place: 'Eastgate', startedOn: '2026-03-15', bookKey: '3', unitNumber: 1, completed: false, members: [
     person('cedar', 'made-up-ola', 'tutor'), { key: 'made-up-k-cedar-pat', personId: null, name: 'Pat Unheld', role: 'tutor' },
     person('cedar', 'made-up-hal'), person('cedar', 'made-up-ivy'),
   ] },
-  { id: 'made-up-willow', title: 'Willow Book 1', place: 'Eastgate', bookKey: '1', unitNumber: null, completed: true,
+  { id: 'made-up-willow', title: 'Willow Book 1', place: 'Eastgate', startedOn: '2025-05-01', bookKey: '1', unitNumber: null, completed: true,
     members: [person('willow', 'made-up-lee', 'tutor'), person('willow', 'made-up-hal')] },
+  // Its study item matches no book in the book list.
+  { id: 'made-up-reading', title: 'Northside Reading Group', place: 'Northside', startedOn: '2026-08-30', bookKey: 'none', unitNumber: null,
+    completed: false, members: [person('reading', 'made-up-ola', 'tutor'), person('reading', 'made-up-ivy')] },
 ];
 
 const key = (circle: string, p: string) => `made-up-k-${circle}-${p}`;
@@ -147,7 +150,9 @@ function find<T>(items: T[], match: (item: T) => boolean): T {
   return item;
 }
 
-const bookOf = (c: StoredCircle) => find(BOOKS, b => b.key === c.bookKey);
+/** Null for a circle whose study item matches no book. */
+const bookOf = (c: StoredCircle) => BOOKS.find(b => b.key === c.bookKey) ?? null;
+const circleBook = (c: StoredCircle) => { const b = bookOf(c); return b && bookRef(b); };
 const bookRef = ({ key: k, number, title }: MadeUpBook): BookRef => ({ key: k, number, title });
 const circleOf = (id: string) => find(CIRCLES, c => c.id === id);
 const tutors = (c: StoredCircle) => c.members.filter(m => m.role === 'tutor');
@@ -197,7 +202,8 @@ const refused = (code: string, extensions: Record<string, unknown> = {}) =>
   new ClusterNotebookCodedError(`made-up: ${code}`, code, code, extensions);
 
 function circleSections(c: StoredCircle) {
-  return sectionsOfBook(bookOf(c), c.unitNumber);
+  const b = bookOf(c);
+  return b ? sectionsOfBook(b, c.unitNumber) : [];
 }
 
 /** Its sections studied in its own gatherings, out of those still in the book list. */
@@ -212,7 +218,8 @@ const account = (personId: string | null): AccountState => (personId && ACCOUNTS
 
 function overview(c: StoredCircle): CircleOverview {
   return {
-    id: c.id, title: c.title, completed: c.completed, book: bookRef(bookOf(c)), unitNumber: c.unitNumber, place: c.place,
+    id: c.id, title: c.title, completed: c.completed, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
+    placeId: `made-up-place-${c.place.toLowerCase().replace(/\W+/g, '-')}`, startedOn: c.startedOn,
     tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId) })),
     participantCount: c.members.filter(m => m.role === 'participant').length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
   };
@@ -232,7 +239,7 @@ export const madeUp: TutorData = {
     const last = gatheringsOf(c.id)[0];
     const participants = c.members.filter(m => m.role === 'participant');
     return {
-      id: c.id, title: c.title, book: bookRef(bookOf(c)), unitNumber: c.unitNumber, participantCount: participants.length,
+      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, participantCount: participants.length,
       unheld: participants.filter(m => m.personId === null).map(member),
       lastGathering: last ? { date: last.date, sections: last.sectionIds.map(sectionRef) } : null,
     };
@@ -249,7 +256,7 @@ export const madeUp: TutorData = {
     const c = find(visibleCircles(), circle => circle.id === id);
     const gatherings = gatheringsOf(id);
     return {
-      id, title: c.title, book: bookRef(bookOf(c)), unitNumber: c.unitNumber, sections: circleSections(c),
+      id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
       canRecord: isMine(c) && !c.completed, canAddNote: isMine(c) && id !== 'made-up-online',
       // Progress only for the caller's participants, whose study record a tutor may read.

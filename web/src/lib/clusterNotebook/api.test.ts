@@ -142,7 +142,7 @@ describe('saving a gathering', () => {
 
 describe('accompanying', () => {
   const overview = {
-    id: 'c', title: 'Riverside', completed: false, unitNumber: null, book, place: { name: 'Northside' },
+    id: 'c', title: 'Riverside', completed: false, unitNumber: null, book, place: { id: 'p1', name: 'Northside' }, startedOn: '2026-09-07',
     tutors: [{ id: 't', name: 'Tia', accountState: 'HAS_ACCOUNT' }, { id: null, name: 'Pat', accountState: 'NO_ACCOUNT' }],
     participantCount: 4, sectionsDone: 3, sectionTotal: 33, lastGatheringOn: '2026-12-08',
   };
@@ -151,7 +151,7 @@ describe('accompanying', () => {
     request.mockResolvedValue({ studyCircles: [overview] });
     const [c] = await api.getAreaCircles(true);
     expect(request.mock.calls[0][1]).toEqual({ includeCompleted: true, tutorId: null });
-    expect(c.place).toBe('Northside');
+    expect(c).toMatchObject({ place: 'Northside', placeId: 'p1', startedOn: '2026-09-07' });
     expect(c.tutors).toEqual([
       { individualId: 't', displayName: 'Tia', account: 'hasAccount' },
       { individualId: null, displayName: 'Pat', account: 'none' },

@@ -9,7 +9,7 @@ import type { Problem } from '@/lib/problem';
 import { nameMatches } from '@/lib/search';
 import { holdScroll, useViewState } from '@/lib/viewState';
 import Card from './Card';
-import { Covers, useCircleCounts } from './CircleOverviewLines';
+import { useCircleCounts } from './CircleOverviewLines';
 import { TutorName } from './SignInIcon';
 import { useText } from './useText';
 
@@ -107,11 +107,12 @@ export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
                           <li key={c.id}>
                             <Link href={`/circles/${encodeURIComponent(c.id)}?from=accompanying`} className="flex min-h-11 flex-col justify-center gap-[2px] py-2">
                               <span className="flex justify-between gap-2">
-                                <span className="text-[15px] font-semibold">{c.title}</span>
+                                <span className="text-[15px] font-semibold">{text.heading(c)} · {c.place}</span>
                                 <span aria-hidden="true" className="shrink-0 text-[#2c5282]">›</span>
                               </span>
-                              <Covers circle={c} />
-                              {c.sectionTotal > 0 && <span className="text-[13px] text-[#4a5568]">{counts(c, false)}</span>}
+                              <span className="text-[13px] text-[#4a5568]">
+                                {[c.completed ? t('completed') : t('active'), counts(c, false)].filter(Boolean).join(' · ')}
+                              </span>
                             </Link>
                           </li>
                         ))}

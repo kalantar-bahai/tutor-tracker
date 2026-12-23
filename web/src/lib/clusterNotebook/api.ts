@@ -53,7 +53,7 @@ const PARTICIPANT_SECTION = gql('ParticipantSection', `query ParticipantSection(
 // The Accompanying lists (cluster-notebook #602).
 const CAN_ACCOMPANY = gql('CanAccompany', 'query CanAccompany { canAccompany }');
 
-const CIRCLE_OVERVIEW = `id title completed unitNumber book { ${BOOK} } place { name }
+const CIRCLE_OVERVIEW = `id title completed unitNumber book { ${BOOK} } startedOn place { id name }
     tutors { id name accountState } participantCount sectionsDone sectionTotal lastGatheringOn`;
 
 const STUDY_CIRCLES = gql('StudyCircles', `query StudyCircles($includeCompleted: Boolean!, $tutorId: String) {
@@ -66,7 +66,7 @@ const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
 
 type ApiAccountState = 'HAS_ACCOUNT' | 'INVITED' | 'NO_ACCOUNT';
 interface ApiCircleOverview {
-  id: string; title: string; completed: boolean; unitNumber: number | null; book: BookRef | null; place: { name: string };
+  id: string; title: string; completed: boolean; unitNumber: number | null; book: BookRef | null; place: { id: string; name: string }; startedOn: string | null;
   tutors: { id: string | null; name: string; accountState: ApiAccountState }[];
   participantCount: number; sectionsDone: number; sectionTotal: number; lastGatheringOn: string | null;
 }
@@ -76,7 +76,7 @@ export const accountState = (state: string): AccountState =>
   state === 'HAS_ACCOUNT' ? 'hasAccount' : state === 'INVITED' ? 'invited' : 'none';
 
 const overview = (c: ApiCircleOverview): CircleOverview => ({
-  id: c.id, title: c.title, completed: c.completed, book: c.book, unitNumber: c.unitNumber, place: c.place.name,
+  id: c.id, title: c.title, completed: c.completed, book: c.book, unitNumber: c.unitNumber, place: c.place.name, placeId: c.place.id, startedOn: c.startedOn,
   tutors: c.tutors.map(t => ({ individualId: t.id, displayName: t.name, account: accountState(t.accountState) })),
   participantCount: c.participantCount, sectionsDone: c.sectionsDone, sectionTotal: c.sectionTotal, lastGatheringOn: c.lastGatheringOn,
 });

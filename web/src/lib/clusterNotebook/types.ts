@@ -179,6 +179,9 @@ export interface CircleOverview {
   unitNumber: number | null;
   /** The nucleus or locality the circle is in: the lists group by it. */
   place: string;
+  placeId: string;
+  /** When the circle started, from SRP; null when SRP has no date. */
+  startedOn: string | null;
   tutors: CircleTutor[];
   participantCount: number;
   sectionsDone: number;

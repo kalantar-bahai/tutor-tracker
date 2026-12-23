@@ -19,6 +19,12 @@ export function useText() {
     /** What a circle studies: "Book 3 · Unit 1", "Book 1", or that its study item matches no book. */
     covers: (circle: { book: BookRef | null; unitNumber: number | null }) => !circle.book ? t('noBook')
       : circle.unitNumber === null ? full(circle.book) : t('bookUnit', { book: full(circle.book), unit: circle.unitNumber }),
+    /** A circle's heading: "Book 1: Reflections on the Life of the Spirit", "… · Unit 1"; its name when it matches no book. */
+    heading: (circle: { title: string; book: BookRef | null; unitNumber: number | null }) => {
+      if (!circle.book) return circle.title;
+      const book = t('bookHeading', { book: circle.book.number, title: circle.book.title });
+      return circle.unitNumber === null ? book : t('bookUnit', { book, unit: circle.unitNumber });
+    },
     sections: (sections: SectionRef[]) => (sections.length === 0 ? t('noSections')
       : byUnit(sections).map(u => t('unitSections', { unit: u.unit, count: u.count, sections: u.ranges })).join('; ')),
   };
