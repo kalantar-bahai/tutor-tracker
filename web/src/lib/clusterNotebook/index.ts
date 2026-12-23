@@ -23,6 +23,10 @@ export const getSectionDetail = async (individualId: string, sectionId: string) 
 export const saveGathering = async (input: GatheringInput) => (await source()).saveGathering(input);
 export const deleteGathering = async (id: string, version: number) => (await source()).deleteGathering(id, version);
 export const addNote = async (input: NoteInput) => (await source()).addNote(input);
+export const canAccompany = async () => (await source()).canAccompany();
+export const getAreaCircles = async (includeCompleted: boolean) => (await source()).getAreaCircles(includeCompleted);
+export const getStudyTutors = async () => (await source()).getStudyTutors();
+export const getTutorCircles = async (individualId: string) => (await source()).getTutorCircles(individualId);
 
 /** How to address the person: nickname, else first name, else family name. */
 export function displayName(me: Me): string {

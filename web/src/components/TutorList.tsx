@@ -1,0 +1,108 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { tutorCirclesAction } from '@/app/actions';
+import type { CircleOverview, StudyTutor } from '@/lib/clusterNotebook/types';
+import type { Problem } from '@/lib/problem';
+import { nameMatches } from '@/lib/search';
+import Card from './Card';
+import { Covers, useCircleCounts } from './CircleOverviewLines';
+import { TutorName } from './SignInIcon';
+import { useText } from './useText';
+
+/** Open circles first, then completed; each by name. */
+const inOrder = (circles: CircleOverview[]) =>
+  [...circles].sort((a, b) => Number(a.completed) - Number(b.completed) || a.title.localeCompare(b.title));
+
+type Opened = { state: 'loading' } | { state: 'loaded'; circles: CircleOverview[] } | { state: 'failed'; problem: Problem };
+
+/** The tutors of the circles in the caller's areas. A row opens in place to show that tutor's circles, loaded then. */
+export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
+  const t = useTranslations('accompanying');
+  const home = useTranslations('home');
+  const problems = useTranslations('problem');
+  const app = useTranslations('app');
+  const text = useText();
+  const counts = useCircleCounts();
+  const [search, setSearch] = useState('');
+  const [opened, setOpened] = useState<Record<string, Opened>>({});
+  const sorted = [...tutors].sort((a, b) => a.displayName.localeCompare(b.displayName));
+  const found = sorted.filter(tutor => nameMatches(tutor.displayName, search));
+
+  async function toggle(id: string) {
+    if (opened[id]) {
+      setOpened(o => Object.fromEntries(Object.entries(o).filter(([key]) => key !== id)));
+      return;
+    }
+    setOpened(o => ({ ...o, [id]: { state: 'loading' } }));
+    const result = await tutorCirclesAction(id).catch(() => ({ problem: 'failed' as const }));
+    setOpened(o => (o[id] ? { ...o, [id]: 'circles' in result ? { state: 'loaded', circles: result.circles } : { state: 'failed', problem: result.problem } } : o));
+  }
+
+  return (
+    <Card title={t('tutors')}>
+      {tutors.length === 0 ? <p className="p-4 text-[15px]">{t('noTutors')}</p> : (
+        <div className="flex flex-col gap-1 px-4 py-3">
+          <label htmlFor="find-tutor" className="text-[13px] text-[#4a5568]">{t('find')}</label>
+          <input id="find-tutor" type="search" autoComplete="off" value={search} onChange={e => setSearch(e.target.value)}
+            placeholder={home('findPlaceholder')} className="field h-11" />
+        </div>
+      )}
+      <p role="status" className={tutors.length > 0 && found.length === 0 ? 'px-4 pb-4 text-[15px]' : 'sr-only'}>
+        {search && t('foundCount', { count: found.length })}
+      </p>
+      {found.length > 0 && (
+        <ul className="max-h-[400px] overflow-y-auto border-t border-[#edf2f7]">
+          {found.map(tutor => {
+            const open = opened[tutor.individualId];
+            const panel = `tutor-circles-${tutor.individualId}`;
+            return (
+              <li key={tutor.individualId} className="border-b border-[#edf2f7] last:border-b-0">
+                <button type="button" aria-expanded={open !== undefined} aria-controls={panel} onClick={() => toggle(tutor.individualId)}
+                  className="flex min-h-11 w-full items-start gap-2 px-4 py-3 text-left">
+                  <span aria-hidden="true" className="w-3 shrink-0 pt-[3px] text-xs text-[#2c5282]">{open ? '▼' : '▶'}</span>
+                  <span className="flex flex-col gap-[2px]">
+                    <span className="text-[15px]"><TutorName name={tutor.displayName} account={tutor.account} held /></span>
+                    <span className="text-[13px] text-[#4a5568]">
+                      {[
+                        t('tutorCounts', { open: tutor.openCircles, completed: tutor.completedCircles }),
+                        tutor.lastGatheringOn ? t('lastGathering', { date: text.day(tutor.lastGatheringOn) }) : home('noGatherings'),
+                      ].join(' · ')}
+                    </span>
+                  </span>
+                </button>
+                {open && (
+                  <div id={panel} className="pb-2 pl-9 pr-4">
+                    {open.state === 'loading' && <p className="py-2 text-sm text-[#4a5568]">{app('loading')}</p>}
+                    {open.state === 'failed' && (
+                      <p role="alert" className="py-2 text-sm">{open.problem === 'failed' ? t('tutorCirclesFailed') : problems(open.problem)}</p>
+                    )}
+                    {open.state === 'loaded' && open.circles.length === 0 && <p className="py-2 text-sm">{t('noTutorCircles')}</p>}
+                    {open.state === 'loaded' && open.circles.length > 0 && (
+                      <ul>
+                        {inOrder(open.circles).map(c => (
+                          <li key={c.id}>
+                            <Link href={`/circles/${encodeURIComponent(c.id)}?from=accompanying`} className="flex min-h-11 flex-col justify-center gap-[2px] py-2">
+                              <span className="flex justify-between gap-2">
+                                <span className="text-[15px] font-semibold">{c.title}</span>
+                                <span aria-hidden="true" className="shrink-0 text-[#2c5282]">›</span>
+                              </span>
+                              <Covers circle={c} />
+                              {c.sectionTotal > 0 && <span className="text-[13px] text-[#4a5568]">{counts(c, false)}</span>}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}

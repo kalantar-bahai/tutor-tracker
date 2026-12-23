@@ -13,13 +13,14 @@ import { requireSignedIn } from '@/lib/session';
 /** A circle: what it has done, who is in it now, then the notes on its gatherings. */
 export default async function CirclePage({ params, searchParams }: PageProps<'/circles/[id]'>) {
   await requireSignedIn();
-  const [{ id }, { saved, deleted }] = await Promise.all([params, searchParams]);
+  const [{ id }, { saved, deleted, from }] = await Promise.all([params, searchParams]);
   const { data: circle, problem } = await load('getCircle', () => getCircle(decodeURIComponent(id)));
   if (problem) return <ProblemPage problem={problem} />;
   const t = await getTranslations();
   return (
     <>
-      <AppHeader title={circle.title} back="/" />
+      {/* Opened from the Accompanying lists: back goes to them. */}
+      <AppHeader title={circle.title} back={from === 'accompanying' ? '/?tab=accompanying' : '/'} />
       <Page>
         {(saved || deleted) && (
           <p role="status" className="rounded-lg border border-[#9ae6b4] bg-[#f0fff4] px-4 py-3 text-[15px] text-[#22543d]">

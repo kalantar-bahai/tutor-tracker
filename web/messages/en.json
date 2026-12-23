@@ -21,7 +21,31 @@
     "foundCount": "{count, plural, =0 {No one in your circles matches that name.} one {# person} other {# people}}",
     "circleCount": "{count, plural, one {# circle} other {# circles}}",
     "unheld": "Not in the cluster’s records yet, so they have no progress page. You can still tick them when they come:",
-    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor."
+    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor.",
+    "tabs": "Views",
+    "tabMine": "My circles",
+    "tabAccompanying": "Accompanying"
+  },
+  "accompanying": {
+    "circles": "Circles in your areas",
+    "noCircles": "No open study circles in your areas.",
+    "noCirclesAtAll": "No study circles in your areas.",
+    "showCompleted": "Show completed",
+    "hideCompleted": "Hide completed",
+    "completed": "Completed",
+    "sectionsDone": "{done} of {total} sections",
+    "lastGathering": "Last gathering {date}",
+    "quiet": "No gathering for 6 weeks or more",
+    "tutors": "Tutors",
+    "noTutors": "No tutors in your areas.",
+    "find": "Find a tutor",
+    "foundCount": "{count, plural, =0 {No tutor matches that name.} one {# tutor} other {# tutors}}",
+    "tutorCounts": "{open} open · {completed} completed",
+    "noTutorCircles": "No circles to show.",
+    "tutorCirclesFailed": "Couldn’t load these circles. Close and open the row to try again.",
+    "canSignIn": "Can sign in",
+    "invited": "Invited, not yet signed in",
+    "fromSrp": "Circles and tutors come from SRP, for the areas your role covers."
   },
   "signInFailed": {
     "title": "Signing in didn’t work",

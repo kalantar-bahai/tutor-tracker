@@ -160,6 +160,43 @@ export interface SectionDetail {
   canAddNote: boolean;
 }
 
+/** Whether a tutor can sign in: an enabled account, an invitation not yet taken up, or neither. */
+export type AccountState = 'hasAccount' | 'invited' | 'none';
+
+export interface CircleTutor {
+  /** Null for someone SRP has whom cluster-notebook does not hold: shown by name only. */
+  individualId: string | null;
+  displayName: string;
+  account: AccountState;
+}
+
+/** A circle in the Accompanying lists: counts only, no roster or gatherings. */
+export interface CircleOverview {
+  id: string;
+  title: string;
+  completed: boolean;
+  book: BookRef | null;
+  unitNumber: number | null;
+  /** The nucleus or locality the circle is in: the lists group by it. */
+  place: string;
+  tutors: CircleTutor[];
+  participantCount: number;
+  sectionsDone: number;
+  /** 0 when the book's sections aren't set up. */
+  sectionTotal: number;
+  lastGatheringOn: string | null;
+}
+
+/** A tutor of the circles in the caller's areas. */
+export interface StudyTutor {
+  individualId: string;
+  displayName: string;
+  account: AccountState;
+  openCircles: number;
+  completedCircles: number;
+  lastGatheringOn: string | null;
+}
+
 export interface TutorData {
   getMe(): Promise<Me | null>;
   getMyCircles(): Promise<CircleSummary[]>;
@@ -171,4 +208,12 @@ export interface TutorData {
   saveGathering(input: GatheringInput): Promise<void>;
   deleteGathering(id: string, version: number): Promise<void>;
   addNote(input: NoteInput): Promise<void>;
+  /** Whether the caller may read the Accompanying lists, decided by cluster-notebook; true even when they are empty. */
+  canAccompany(): Promise<boolean>;
+  /** Circles in the caller's areas. */
+  getAreaCircles(includeCompleted: boolean): Promise<CircleOverview[]>;
+  /** The tutors of those circles. */
+  getStudyTutors(): Promise<StudyTutor[]>;
+  /** One tutor's circles in the caller's areas, open and completed. */
+  getTutorCircles(individualId: string): Promise<CircleOverview[]>;
 }
