@@ -14,7 +14,7 @@ import TutorList from './TutorList';
 
 const book = { key: '1', number: 1, title: 'Reflections' };
 const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
-  id, title: id, completed: false, book, unitNumber: null, place: 'Northside',
+  id, title: id, completed: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
   tutors: [{ individualId: 't', displayName: 'Tia Tutor', account: 'hasAccount' }],
   participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: '2026-12-15', ...more,
 });
@@ -33,48 +33,119 @@ afterEach(() => {
 });
 
 describe('circles in your areas', () => {
-  test('a row: name, book, tutors with icons, counts and the last gathering; it opens the circle page', () => {
-    show(<AreaCircles circles={[circle('Riverside')]} today={TODAY} showCompleted={false} />);
-    const row = screen.getByRole('link', { name: /Riverside/ });
-    expect(row.getAttribute('href')).toBe('/circles/Riverside?from=accompanying');
-    expect(row.textContent).toContain('Book 1 · Reflections');
-    expect(within(row).getByRole('img', { name: 'Can sign in' }).getAttribute('title')).toBe('Can sign in');
-    expect(row.textContent).toContain('4 of 33 sections · 3 participants');
-    expect(row.textContent).toContain('Last gathering Tue, Dec 15, 2026');
-    expect(row.textContent).not.toContain('6 weeks');
+  const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const rows = () => screen.queryAllByRole('link').map(l => l.getAttribute('href'));
+
+  test('places start closed, with their counts; tapping one opens it, again closes it', () => {
+    show(<AreaCircles circles={[circle('a'), circle('b'), circle('c', { place: 'Southside', placeId: 'south' })]} today={TODAY} />);
+    const heads = screen.getAllByRole('button', { expanded: false }).filter(b => b.getAttribute('aria-controls'));
+    expect(heads.map(h => h.textContent)).toEqual(['▶Northside2 circles', '▶Southside1 circle']);
+    expect(rows()).toEqual([]);
+    open(/Northside/);
+    expect(rows()).toEqual(['/circles/a?from=accompanying', '/circles/b?from=accompanying']);
+    open(/Northside/);
+    expect(rows()).toEqual([]);
   });
 
-  test('6 weeks without a gathering: orange, and said for screen readers; a completed circle never is', () => {
-    show(<AreaCircles circles={[circle('Quiet', { lastGatheringOn: '2026-11-11' }), circle('Done', { completed: true, lastGatheringOn: '2026-06-01' })]}
-      today={TODAY} showCompleted />);
-    const quiet = screen.getByText('Last gathering Wed, Nov 11, 2026', { exact: false });
-    expect(quiet.className).toContain('text-[#c05621]');
-    expect(quiet.textContent).toContain('No gathering for 6 weeks or more');
-    const done = screen.getByRole('link', { name: /Done/ });
-    expect(done.textContent).toContain('Completed');
-    expect(done.textContent).not.toContain('6 weeks');
+  test('a row: the book first, then place and start, tutors, participants and progress, the last gathering', () => {
+    show(<AreaCircles circles={[circle('Riverside')]} today={TODAY} />);
+    open(/Northside/);
+    const row = screen.getByRole('link');
+    const lines = [...row.children].map(c => c.textContent);
+    expect(lines).toEqual([
+      'Book 1: Reflections›',
+      'Northside · Started Mon, Sep 7, 2026, started less than 6 months ago',
+      'Tia Tutor',
+      '3 participants · 4 of 33 sections',
+      'Last gathering Tue, Dec 15, 2026',
+    ]);
+    expect(within(row).getByRole('img', { name: 'Can sign in' })).toBeTruthy();
   });
 
-  test('no sections set up: no "n of m"; a tutor not held: the name, no icon; no gathering yet', () => {
-    show(<AreaCircles circles={[circle('Online', {
-      sectionTotal: 0, sectionsDone: 0, lastGatheringOn: null,
-      tutors: [{ individualId: null, displayName: 'Pat Unheld', account: 'hasAccount' }],
-    })]} today={TODAY} showCompleted={false} />);
-    const row = screen.getByRole('link', { name: /Online/ });
+  test('age colours an active start: green, dark yellow from 6 months, red from a year; a completed one stays grey', () => {
+    show(<AreaCircles circles={[
+      circle('young', { startedOn: '2026-07-01' }), circle('half', { startedOn: '2026-06-23' }),
+      circle('year', { startedOn: '2025-12-23' }), circle('done', { startedOn: '2025-01-01', completed: true }),
+    ]} today={TODAY} />);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    open(/Northside/);
+    const started = (id: string) => [...document.querySelectorAll(`a[href^="/circles/${id}?"] span`)]
+      .find(e => e.textContent?.startsWith('Started'))!;
+    expect(started('young').className).toContain('text-[#276749]');
+    expect(started('half').className).toContain('text-[#975a16]');
+    expect(started('year').className).toContain('text-[#c53030]');
+    expect(started('done').className).not.toMatch(/text-\[/);
+    expect(document.querySelector('a[href^="/circles/year?"]')!.textContent).toContain('started a year or more ago');
+    expect(document.querySelector('a[href^="/circles/done?"]')!.textContent).not.toContain('ago');
+    expect(document.querySelector('a[href^="/circles/done?"]')!.textContent).toContain('Completed');
+  });
+
+  test('no start date: the place alone, and last in its place; no sections set up: no "n of m"; a tutor not held: no icon', () => {
+    show(<AreaCircles circles={[
+      circle('none', { startedOn: null, sectionTotal: 0, tutors: [{ individualId: null, displayName: 'Pat Unheld', account: 'hasAccount' }] }),
+      circle('dated'),
+    ]} today={TODAY} />);
+    open(/Northside/);
+    expect(rows()).toEqual(['/circles/dated?from=accompanying', '/circles/none?from=accompanying']);
+    const row = document.querySelector('a[href^="/circles/none?"]')!;
+    expect(row.children[1].textContent).toBe('Northside');
     expect(row.textContent).not.toContain('sections');
-    expect(row.textContent).toContain('Pat Unheld');
-    expect(within(row).queryByRole('img')).toBeNull();
-    expect(row.textContent).toContain('No gatherings recorded yet');
+    expect(within(row as HTMLElement).queryByRole('img')).toBeNull();
   });
 
-  test('grouped by place, with a heading for each; the toggle switches completed circles on and off', () => {
-    const { unmount } = show(<AreaCircles circles={[circle('B', { place: 'Southside' }), circle('A')]} today={TODAY} showCompleted={false} />);
-    expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Northside', 'Southside']);
-    expect(screen.getByRole('link', { name: 'Show completed' }).getAttribute('href')).toBe('/?tab=accompanying&completed=1');
-    unmount();
-    show(<AreaCircles circles={[]} today={TODAY} showCompleted />);
-    expect(screen.getByRole('link', { name: 'Hide completed' }).getAttribute('href')).toBe('/?tab=accompanying');
+  test('status: Active to start, then Completed or All', () => {
+    show(<AreaCircles circles={[circle('a'), circle('b', { completed: true })]} today={TODAY} />);
+    expect(screen.getByRole('button', { name: 'Active' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('status').textContent).toBe('1 circle');
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    open(/Northside/);
+    expect(rows()).toEqual(['/circles/b?from=accompanying']);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(rows()).toEqual(['/circles/a?from=accompanying', '/circles/b?from=accompanying']);
+  });
+
+  test('place: type, pick a match, that place shows open; × clears it', () => {
+    show(<AreaCircles circles={[circle('a'), circle('c', { place: 'Southside', placeId: 'south' }), circle('d', { place: 'Hilltop', placeId: 'hill' })]} today={TODAY} />);
+    fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'side' } });
+    const matches = within(screen.getByRole('list', { name: 'Matching places' })).getAllByRole('button');
+    expect(matches.map(m => m.textContent)).toEqual(['Northside · 1 circle', 'Southside · 1 circle']);
+    fireEvent.click(matches[1]);
+    expect((screen.getByLabelText('Place') as HTMLInputElement).value).toBe('Southside');
+    expect(screen.queryByRole('list', { name: 'Matching places' })).toBeNull();
+    expect(rows()).toEqual(['/circles/c?from=accompanying']);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear place' }));
+    expect(screen.getByRole('status').textContent).toBe('3 circles');
+    fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'zed' } });
+    expect(screen.getByText('No place with circles matches that name.')).toBeTruthy();
+  });
+
+  test('book: All books, then those among the circles shown, and one for circles matching no book', () => {
+    show(<AreaCircles circles={[circle('a'), circle('b', { book: { key: '3', number: 3, title: 'Children' } }), circle('c', { book: null })]} today={TODAY} />);
+    const menu = screen.getByLabelText('Book') as HTMLSelectElement;
+    expect([...menu.options].map(o => o.textContent)).toEqual(['All books', 'Book 1: Reflections', 'Book 3: Children', 'Book not in the book list']);
+    fireEvent.change(menu, { target: { value: '3' } });
+    open(/Northside/);
+    expect(rows()).toEqual(['/circles/b?from=accompanying']);
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    expect(screen.getByText('No circles match.')).toBeTruthy();
+    expect(menu.value).toBe('3');
+  });
+
+  test('coming back: the filters and the open places are as they were', () => {
+    const circles = [circle('a'), circle('b', { completed: true }), circle('c', { place: 'Southside', placeId: 'south' })];
+    const first = show(<AreaCircles circles={circles} today={TODAY} />);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    open(/Southside/);
+    first.unmount();
+    show(<AreaCircles circles={circles} today={TODAY} />);
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+    expect(rows()).toEqual(['/circles/c?from=accompanying']);
+  });
+
+  test('no circles at all: says so, without filters', () => {
+    show(<AreaCircles circles={[]} today={TODAY} />);
     expect(screen.getByText('No study circles in your areas.')).toBeTruthy();
+    expect(screen.queryByLabelText('Place')).toBeNull();
   });
 });
 
@@ -88,8 +159,8 @@ describe('tutors', () => {
     show(<TutorList tutors={tutors} />);
     const rows = screen.getAllByRole('button');
     expect(rows.map(r => r.textContent)).toEqual([
-      '▶Ana Example1 open · 0 completed · No gatherings recorded yet',
-      '▶Ben Invited2 open · 1 completed · Last gathering Tue, Dec 15, 2026',
+      '▶Ana Example1 active · 0 completed · No gatherings recorded yet',
+      '▶Ben Invited2 active · 1 completed · Last gathering Tue, Dec 15, 2026',
     ]);
     expect(within(rows[1]).getByRole('img', { name: 'Invited, not yet signed in' })).toBeTruthy();
   });
@@ -111,12 +182,13 @@ describe('tutors', () => {
     expect(row.getAttribute('aria-expanded')).toBe('true');
     const links = within(document.getElementById(row.getAttribute('aria-controls')!)!).getAllByRole('link');
     expect(links.map(l => l.getAttribute('href'))).toEqual(['/circles/Birch?from=accompanying', '/circles/Willow?from=accompanying']);
-    expect(links[0].textContent).toContain('4 of 33 sections');
-    expect(links[0].textContent).not.toContain('participants');
-    expect(links[1].textContent).toContain('Completed');
+    expect(links.map(l => l.textContent)).toEqual([
+      'Book 1: Reflections · Northside›Active · 4 of 33 sections',
+      'Book 1: Reflections · Northside›Completed · 4 of 33 sections',
+    ]);
     fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('link', { name: /Birch/ })).toBeNull();
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
   test('a failed load says so, and opening again retries', async () => {
@@ -141,7 +213,7 @@ describe('tutors', () => {
     expect((screen.getByLabelText('Find a tutor') as HTMLInputElement).value).toBe('ben');
     expect(screen.getByRole('button', { name: /Ben Invited/ }).getAttribute('aria-expanded')).toBe('true');
     expect(tutorCirclesAction).toHaveBeenCalledWith('b');
-    expect(screen.getByRole('link', { name: /Birch/ })).toBeTruthy();
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/circles/Birch?from=accompanying');
   });
 
   test('no tutors: says so, without a search', () => {

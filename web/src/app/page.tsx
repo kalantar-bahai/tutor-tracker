@@ -38,16 +38,16 @@ async function MyCircles({ circles }: { circles: CircleSummary[] }) {
   );
 }
 
-async function Accompanying({ showCompleted }: { showCompleted: boolean }) {
+async function Accompanying() {
   const t = await getTranslations('accompanying');
   const [circles, tutors] = await Promise.all([
-    load('getAreaCircles', () => getAreaCircles(showCompleted)), load('getStudyTutors', getStudyTutors),
+    load('getAreaCircles', () => getAreaCircles(true)), load('getStudyTutors', getStudyTutors),
   ]);
   if (circles.problem || tutors.problem) return <ProblemCard problem={(circles.problem ?? tutors.problem)!} />;
   await connection();
   return (
     <>
-      <AreaCircles circles={circles.data} today={todayOf(new Date())} showCompleted={showCompleted} />
+      <AreaCircles circles={circles.data} today={todayOf(new Date())} />
       <TutorList tutors={tutors.data} />
       <Hint>{t('fromSrp')}</Hint>
     </>
@@ -57,7 +57,7 @@ async function Accompanying({ showCompleted }: { showCompleted: boolean }) {
 export default async function Home({ searchParams }: PageProps<'/'>) {
   await requireSignedIn();
   const t = await getTranslations();
-  const [{ tab: asked, completed }, me, circles, accompany] = await Promise.all([
+  const [{ tab: asked }, me, circles, accompany] = await Promise.all([
     searchParams, load('getMe', getMe), load('getMyCircles', getMyCircles), load('canAccompany', canAccompany),
   ]);
   // A failed check hides the tab; My circles still works.
@@ -70,9 +70,9 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
         <Link href="/signout" className="flex h-11 shrink-0 items-center text-sm">{t('home.signOut')}</Link>
       </AppHeader>
       <Page>
-        <KeepScrollPosition key={`${tab}:${completed}`} />
+        <KeepScrollPosition key={tab} />
         {accompanies && <HomeTabs current={tab} />}
-        {tab === 'accompanying' ? <Accompanying showCompleted={completed === '1'} />
+        {tab === 'accompanying' ? <Accompanying />
           : notLinked ? <p>{t('home.notLinked')}</p>
           : circles.problem ? <ProblemCard problem={circles.problem} />
           : <MyCircles circles={circles.data} />}

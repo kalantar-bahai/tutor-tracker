@@ -1,21 +1,11 @@
 import { expect, test } from 'vitest';
-import { byPlace, isQuiet, tabOf, todayOf } from './accompanying';
-import type { CircleOverview } from './clusterNotebook/types';
+import { ageOf, ALL_BOOKS, bookOptions, byPlace, filterCircles, monthsBetween, NO_BOOK, placeMatches, tabOf, todayOf } from './accompanying';
+import type { BookRef, CircleOverview } from './clusterNotebook/types';
 
-const circle = (id: string, place: string, lastGatheringOn: string | null, title = id): CircleOverview => ({
-  id, title, place, lastGatheringOn, completed: false, book: null, unitNumber: null, tutors: [],
-  participantCount: 0, sectionsDone: 0, sectionTotal: 0,
-});
-
-test('6 weeks or more without a gathering is quiet; no gathering at all is not', () => {
-  expect(isQuiet('2026-11-11', '2026-12-23')).toBe(true); // 42 days
-  expect(isQuiet('2026-11-12', '2026-12-23')).toBe(false); // 41 days
-  expect(isQuiet('2026-03-01', '2026-12-23')).toBe(true);
-  expect(isQuiet(null, '2026-12-23')).toBe(false);
-});
-
-test('counting days is not moved by a change of clocks', () => {
-  expect(isQuiet('2026-02-20', '2026-04-03')).toBe(true); // 42 days across a DST change in many zones
+const book = (n: number, key = String(n)): BookRef => ({ key, number: n, title: `Title ${key}` });
+const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
+  id, title: id, place: 'Northside', placeId: 'north', startedOn: null, lastGatheringOn: null, completed: false,
+  book: book(1), unitNumber: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, ...more,
 });
 
 test("today is the cluster's calendar day, not UTC's", () => {
@@ -24,23 +14,63 @@ test("today is the cluster's calendar day, not UTC's", () => {
   expect(todayOf(new Date('2026-07-04T03:59:00Z'))).toBe('2026-07-03'); // 11:59 pm, summer time
 });
 
-test('a gathering 6 weeks ago turns quiet at midnight in the cluster, not at 7 pm', () => {
-  expect(isQuiet('2026-11-12', todayOf(new Date('2026-12-24T00:30:00Z')))).toBe(false);
-  expect(isQuiet('2026-11-12', todayOf(new Date('2026-12-24T05:00:00Z')))).toBe(true);
+test('months are whole calendar months', () => {
+  expect(monthsBetween('2026-09-07', '2027-03-07')).toBe(6);
+  expect(monthsBetween('2026-09-07', '2027-03-06')).toBe(5);
+  expect(monthsBetween('2025-12-23', '2026-12-23')).toBe(12);
+  expect(monthsBetween('2025-12-24', '2026-12-23')).toBe(11);
 });
 
-test('places alphabetical; in each, open before completed, no gathering first, then oldest last gathering, ties by name', () => {
+test('age: under 6 months, from 6 months, from a year', () => {
+  expect(ageOf('2026-06-24', '2026-12-23')).toBe('young');
+  expect(ageOf('2026-06-23', '2026-12-23')).toBe('halfYear');
+  expect(ageOf('2025-12-24', '2026-12-23')).toBe('halfYear');
+  expect(ageOf('2025-12-23', '2026-12-23')).toBe('year');
+});
+
+test('a circle turns a year old at midnight in the cluster, not at 7 pm', () => {
+  expect(ageOf('2025-12-24', todayOf(new Date('2026-12-24T00:30:00Z')))).toBe('halfYear');
+  expect(ageOf('2025-12-24', todayOf(new Date('2026-12-24T05:00:00Z')))).toBe('year');
+});
+
+test('filters: status, an exact place (not its neighborhoods), and a book, or one matching none', () => {
+  const circles = [
+    circle('a'), circle('b', { completed: true }), circle('c', { place: 'Brookside', placeId: 'brook' }),
+    circle('d', { book: book(2) }), circle('e', { book: null }),
+  ];
+  const ids = (f: Parameters<typeof filterCircles>[1]) => filterCircles(circles, f).map(c => c.id);
+  expect(ids({ status: 'active', placeId: null, book: ALL_BOOKS })).toEqual(['a', 'c', 'd', 'e']);
+  expect(ids({ status: 'completed', placeId: null, book: ALL_BOOKS })).toEqual(['b']);
+  expect(ids({ status: 'all', placeId: 'north', book: ALL_BOOKS })).toEqual(['a', 'b', 'd', 'e']);
+  expect(ids({ status: 'active', placeId: null, book: '2' })).toEqual(['d']);
+  expect(ids({ status: 'active', placeId: null, book: NO_BOOK })).toEqual(['e']);
+});
+
+test('place matches: the places circles are grouped under, by every word typed, with their counts', () => {
+  const circles = [circle('a'), circle('b'), circle('c', { place: 'Southside', placeId: 'south' }), circle('d', { place: 'Hilltop', placeId: 'hill' })];
+  expect(placeMatches(circles, 'side')).toEqual([{ id: 'north', name: 'Northside', count: 2 }, { id: 'south', name: 'Southside', count: 1 }]);
+  expect(placeMatches(circles, 'HILL')).toEqual([{ id: 'hill', name: 'Hilltop', count: 1 }]);
+  expect(placeMatches(circles, '  ')).toEqual([]);
+});
+
+test('book menu: books among the circles in book order, then none; the book chosen stays listed', () => {
+  const shown = [circle('a', { book: book(3) }), circle('b', { book: null }), circle('c', { book: book(1) }), circle('d', { book: book(3, '3-BR1') })];
+  expect(bookOptions(shown, ALL_BOOKS, shown).map(o => o.value)).toEqual(['1', '3', '3-BR1', NO_BOOK]);
+  const all = [...shown, circle('e', { book: book(7) })];
+  expect(bookOptions(shown, '7', all).map(o => o.value)).toEqual(['1', '3', '3-BR1', '7', NO_BOOK]);
+});
+
+test('places alphabetical; in each, the oldest start first, no start date last, ties by name', () => {
   const groups = byPlace([
-    circle('a', 'Southside', '2026-12-01'),
-    circle('b', 'Northside', '2026-12-15'),
-    circle('c', 'Southside', null),
-    circle('d', 'Southside', '2026-10-01'),
-    circle('e', 'Northside', '2026-12-15', 'Aspen'),
-    { ...circle('f', 'Southside', '2026-01-01'), completed: true },
+    circle('a', { place: 'Southside', placeId: 'south', startedOn: '2026-01-01' }),
+    circle('b', { startedOn: null }),
+    circle('c', { startedOn: '2025-05-01' }),
+    circle('d', { startedOn: '2026-02-01' }),
+    circle('e', { startedOn: '2025-05-01', title: 'Aspen' }),
   ]);
   expect(groups.map(g => [g.place, g.circles.map(c => c.id)])).toEqual([
-    ['Northside', ['e', 'b']],
-    ['Southside', ['c', 'd', 'a', 'f']],
+    ['Northside', ['e', 'c', 'd', 'b']],
+    ['Southside', ['a']],
   ]);
 });
 
