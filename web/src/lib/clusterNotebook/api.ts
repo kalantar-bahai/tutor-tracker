@@ -1,5 +1,5 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
-import type { BookRef, Circle, GatheringInput, Member, Me, Note, Progress, SectionRef, TutorData } from './types';
+import type { AccountState, BookRef, Circle, CircleOverview, GatheringInput, Member, Me, Note, Progress, SectionRef, TutorData } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
 export class NotFoundError extends Error {}
@@ -49,6 +49,40 @@ const PARTICIPANT_SECTION = gql('ParticipantSection', `query ParticipantSection(
   }
   myStudyCircles { id title }
 }`);
+
+// The Accompanying lists (cluster-notebook #602).
+const CAN_ACCOMPANY = gql('CanAccompany', 'query CanAccompany { canAccompany }');
+
+const CIRCLE_OVERVIEW = `id title completed unitNumber book { ${BOOK} } place { name }
+    tutors { id name accountState } participantCount sectionsDone sectionTotal lastGatheringOn`;
+
+const STUDY_CIRCLES = gql('StudyCircles', `query StudyCircles($includeCompleted: Boolean!, $tutorId: String) {
+  studyCircles(includeCompleted: $includeCompleted, tutorId: $tutorId) { ${CIRCLE_OVERVIEW} }
+}`);
+
+const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
+  studyTutors { id name accountState openCircles completedCircles lastGatheringOn }
+}`);
+
+type ApiAccountState = 'HAS_ACCOUNT' | 'INVITED' | 'NO_ACCOUNT';
+interface ApiCircleOverview {
+  id: string; title: string; completed: boolean; unitNumber: number | null; book: BookRef | null; place: { name: string };
+  tutors: { id: string | null; name: string; accountState: ApiAccountState }[];
+  participantCount: number; sectionsDone: number; sectionTotal: number; lastGatheringOn: string | null;
+}
+
+/** An unknown state shows no icon, rather than claiming an account. */
+export const accountState = (state: string): AccountState =>
+  state === 'HAS_ACCOUNT' ? 'hasAccount' : state === 'INVITED' ? 'invited' : 'none';
+
+const overview = (c: ApiCircleOverview): CircleOverview => ({
+  id: c.id, title: c.title, completed: c.completed, book: c.book, unitNumber: c.unitNumber, place: c.place.name,
+  tutors: c.tutors.map(t => ({ individualId: t.id, displayName: t.name, account: accountState(t.accountState) })),
+  participantCount: c.participantCount, sectionsDone: c.sectionsDone, sectionTotal: c.sectionTotal, lastGatheringOn: c.lastGatheringOn,
+});
+
+const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>
+  (await request<{ studyCircles: ApiCircleOverview[] }>(STUDY_CIRCLES, { includeCompleted, tutorId })).studyCircles.map(overview);
 
 interface ApiMember { attendeeKey: string; individualId: string | null; displayName: string; role: string }
 interface ApiCircle {
@@ -133,6 +167,16 @@ export function editInsteadOf(input: GatheringInput, error: unknown): GatheringI
 
 
 export const api: TutorData = {
+  canAccompany: async () => (await request<{ canAccompany: boolean }>(CAN_ACCOMPANY)).canAccompany,
+  getAreaCircles: includeCompleted => studyCircles(includeCompleted, null),
+  getTutorCircles: individualId => studyCircles(true, individualId),
+  getStudyTutors: async () => (await request<{ studyTutors: {
+    id: string; name: string; accountState: ApiAccountState; openCircles: number; completedCircles: number; lastGatheringOn: string | null;
+  }[] }>(STUDY_TUTORS)).studyTutors.map(t => ({
+    individualId: t.id, displayName: t.name, account: accountState(t.accountState),
+    openCircles: t.openCircles, completedCircles: t.completedCircles, lastGatheringOn: t.lastGatheringOn,
+  })),
+
   /** Null when the Clerk user isn't linked to a person in cluster-notebook. */
   getMe: async () => (await request<{ me: Me | null }>(GET_ME)).me,
 

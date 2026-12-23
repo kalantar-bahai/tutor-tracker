@@ -18,6 +18,8 @@ the build output for it (`npm run check-build`). Screenshots: [docs/screens](doc
 
 In every other mode the app reads from and saves to cluster-notebook. With made-up data, a gathering note
 containing "stale!" shows what happens when a co-tutor saved first, and "fail!" a failed save.
+`MADE_UP_VIEWER` picks who is signed in: unset, Sam tutors circles and also has the Accompanying tab (every made-up
+circle is in their areas); `tutor` has no Accompanying tab; `accompanier` tutors no circle, so home opens on Accompanying.
 
 ## Run locally
 

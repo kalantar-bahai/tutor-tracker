@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { addNote, deleteGathering, saveGathering, type GatheringInput, type NoteInput } from '@/lib/clusterNotebook';
+import {
+  addNote, deleteGathering, getTutorCircles, saveGathering, type CircleOverview, type GatheringInput, type NoteInput,
+} from '@/lib/clusterNotebook';
 import { deleteInput, gatheringInput, noteInput } from '@/lib/inputs';
 import { load, type Problem } from '@/lib/problem';
 import { isSignedIn } from '@/lib/session';
@@ -28,4 +30,12 @@ export async function addNoteAction(input: NoteInput): Promise<SaveResult> {
 
 export async function deleteGatheringAction(input: { id: string; version: number }): Promise<SaveResult> {
   return save('deleteGathering', deleteInput(input), ({ id, version }) => deleteGathering(id, version));
+}
+
+/** One tutor's circles, for a Tutors row that opens: what cluster-notebook lets the caller see. */
+export async function tutorCirclesAction(individualId: string): Promise<{ circles: CircleOverview[] } | { problem: Problem }> {
+  if (!(await isSignedIn())) return { problem: 'signedOut' };
+  if (typeof individualId !== 'string' || individualId === '' || individualId.length > 200) return { problem: 'failed' };
+  const { data, problem } = await load('getTutorCircles', () => getTutorCircles(individualId));
+  return problem ? { problem } : { circles: data };
 }

@@ -139,3 +139,45 @@ describe('saving a gathering', () => {
     await expect(api.saveGathering(input)).rejects.toMatchObject({ code: 'NOT_ON_ROSTER' });
   });
 });
+
+describe('accompanying', () => {
+  const overview = {
+    id: 'c', title: 'Riverside', completed: false, unitNumber: null, book, place: { name: 'Northside' },
+    tutors: [{ id: 't', name: 'Tia', accountState: 'HAS_ACCOUNT' }, { id: null, name: 'Pat', accountState: 'NO_ACCOUNT' }],
+    participantCount: 4, sectionsDone: 3, sectionTotal: 33, lastGatheringOn: '2026-12-08',
+  };
+
+  test('circles: place by name, tutors with their account state', async () => {
+    request.mockResolvedValue({ studyCircles: [overview] });
+    const [c] = await api.getAreaCircles(true);
+    expect(request.mock.calls[0][1]).toEqual({ includeCompleted: true, tutorId: null });
+    expect(c.place).toBe('Northside');
+    expect(c.tutors).toEqual([
+      { individualId: 't', displayName: 'Tia', account: 'hasAccount' },
+      { individualId: null, displayName: 'Pat', account: 'none' },
+    ]);
+    expect(c).toMatchObject({ participantCount: 4, sectionsDone: 3, sectionTotal: 33, lastGatheringOn: '2026-12-08' });
+  });
+
+  test("a tutor's circles: open and completed, for that tutor", async () => {
+    request.mockResolvedValue({ studyCircles: [] });
+    await api.getTutorCircles('t');
+    expect(request.mock.calls[0][1]).toEqual({ includeCompleted: true, tutorId: 't' });
+  });
+
+  test('tutors: counts, last gathering, and an invitation; an unknown state shows no icon', async () => {
+    request.mockResolvedValue({ studyTutors: [
+      { id: 't', name: 'Tia', accountState: 'INVITED', openCircles: 2, completedCircles: 1, lastGatheringOn: null },
+      { id: 'u', name: 'Uma', accountState: 'SOMETHING_NEW', openCircles: 0, completedCircles: 0, lastGatheringOn: null },
+    ] });
+    expect(await api.getStudyTutors()).toEqual([
+      { individualId: 't', displayName: 'Tia', account: 'invited', openCircles: 2, completedCircles: 1, lastGatheringOn: null },
+      { individualId: 'u', displayName: 'Uma', account: 'none', openCircles: 0, completedCircles: 0, lastGatheringOn: null },
+    ]);
+  });
+
+  test('canAccompany is passed on', async () => {
+    request.mockResolvedValue({ canAccompany: true });
+    expect(await api.canAccompany()).toBe(true);
+  });
+});
