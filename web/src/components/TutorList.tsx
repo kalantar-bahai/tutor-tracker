@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { tutorCirclesAction } from '@/app/actions';
 import type { CircleOverview, StudyTutor } from '@/lib/clusterNotebook/types';
 import type { Problem } from '@/lib/problem';
 import { nameMatches } from '@/lib/search';
+import { holdScroll, useViewState } from '@/lib/viewState';
 import Card from './Card';
 import { Covers, useCircleCounts } from './CircleOverviewLines';
 import { TutorName } from './SignInIcon';
@@ -26,19 +27,39 @@ export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
   const app = useTranslations('app');
   const text = useText();
   const counts = useCircleCounts();
-  const [search, setSearch] = useState('');
-  const [opened, setOpened] = useState<Record<string, Opened>>({});
+  // Kept for coming back: what was searched and which rows were open. Their circles are loaded again.
+  const [search, setSearch] = useViewState('accompanying.tutorSearch', '');
+  const [openIds, setOpenIds] = useViewState<string[]>('accompanying.openTutors', []);
+  const [loads, setLoads] = useState<Record<string, Opened>>({});
+  const asked = useRef(new Set<string>());
   const sorted = [...tutors].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const found = sorted.filter(tutor => nameMatches(tutor.displayName, search));
 
-  async function toggle(id: string) {
-    if (opened[id]) {
-      setOpened(o => Object.fromEntries(Object.entries(o).filter(([key]) => key !== id)));
-      return;
+  // Loads the circles of each open row not loaded yet: one just opened, or each reopened on coming back.
+  useEffect(() => {
+    for (const id of openIds) {
+      if (asked.current.has(id)) continue;
+      asked.current.add(id);
+      const release = holdScroll();
+      tutorCirclesAction(id)
+        .catch(() => ({ problem: 'failed' as const }))
+        .then(result => {
+          if (!asked.current.has(id)) return;
+          setLoads(l => ({ ...l, [id]: 'circles' in result ? { state: 'loaded', circles: result.circles } : { state: 'failed', problem: result.problem } }));
+        })
+        .finally(release);
     }
-    setOpened(o => ({ ...o, [id]: { state: 'loading' } }));
-    const result = await tutorCirclesAction(id).catch(() => ({ problem: 'failed' as const }));
-    setOpened(o => (o[id] ? { ...o, [id]: 'circles' in result ? { state: 'loaded', circles: result.circles } : { state: 'failed', problem: result.problem } } : o));
+  }, [openIds]);
+
+  function toggle(id: string) {
+    if (openIds.includes(id)) {
+      // Closed: opening it again loads it afresh, so a failed load can be retried.
+      asked.current.delete(id);
+      setLoads(l => Object.fromEntries(Object.entries(l).filter(([key]) => key !== id)));
+      setOpenIds(ids => ids.filter(other => other !== id));
+    } else {
+      setOpenIds(ids => [...ids, id]);
+    }
   }
 
   return (
@@ -56,7 +77,7 @@ export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
       {found.length > 0 && (
         <ul className="max-h-[400px] overflow-y-auto border-t border-[#edf2f7]">
           {found.map(tutor => {
-            const open = opened[tutor.individualId];
+            const open = openIds.includes(tutor.individualId) ? loads[tutor.individualId] ?? { state: 'loading' as const } : undefined;
             const panel = `tutor-circles-${tutor.individualId}`;
             return (
               <li key={tutor.individualId} className="border-b border-[#edf2f7] last:border-b-0">

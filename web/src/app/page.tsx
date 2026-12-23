@@ -15,6 +15,7 @@ import {
 } from '@/lib/clusterNotebook';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
+import { KeepScrollPosition } from '@/lib/viewState';
 import type { CircleSummary, Member } from '@/lib/clusterNotebook/types';
 
 /** Participants of the caller's circles whom cluster-notebook doesn't hold, by name. With no id to tell them apart, a name is listed once. */
@@ -69,6 +70,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
         <Link href="/signout" className="flex h-11 shrink-0 items-center text-sm">{t('home.signOut')}</Link>
       </AppHeader>
       <Page>
+        <KeepScrollPosition key={`${tab}:${completed}`} />
         {accompanies && <HomeTabs current={tab} />}
         {tab === 'accompanying' ? <Accompanying showCompleted={completed === '1'} />
           : notLinked ? <p>{t('home.notLinked')}</p>
