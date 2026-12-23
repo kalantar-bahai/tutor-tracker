@@ -19,7 +19,13 @@ const circle = {
 
 let view: ReturnType<typeof render>;
 const form = (c: typeof circle) => <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><GatheringForm circle={c} /></NextIntlClientProvider>;
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+// Waits for the button to be there and enabled first. A save's message can show one render before its transition
+// ends, while the button still reads "Saving…" and is disabled; clicking in that gap misses (#32).
+async function click(name: string) {
+  const button = await screen.findByRole('button', { name });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+}
 const noteBox = () => screen.queryByLabelText('Note') as HTMLTextAreaElement | null;
 
 beforeEach(() => {
@@ -31,16 +37,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function typeNote(text: string) {
-  click('Note about one participant');
+async function typeNote(text: string) {
+  await click('Note about one participant');
   fireEvent.change(screen.getByLabelText('About'), { target: { value: 'ben' } });
   fireEvent.change(noteBox()!, { target: { value: text } });
 }
 
 describe('saving a gathering with a note about a participant still open', () => {
   test('an unsaved note stops the save, is pointed to and is kept', async () => {
-    typeNote('Led the prayers.');
-    click('Save gathering');
+    await typeNote('Led the prayers.');
+    await click('Save gathering');
     expect(screen.getByRole('alert').textContent).toContain('Save this note or cancel it');
     expect(document.activeElement).toBe(noteBox());
     expect(noteBox()!.value).toBe('Led the prayers.');
@@ -49,32 +55,32 @@ describe('saving a gathering with a note about a participant still open', () => 
   });
 
   test('once the note is saved, the gathering saves', async () => {
-    typeNote('Led the prayers.');
-    click('Save gathering');
-    click('Save note');
+    await typeNote('Led the prayers.');
+    await click('Save gathering');
+    await click('Save note');
     await screen.findByText('Note saved.');
     expect(screen.queryByRole('alert')).toBeNull();
-    click('Save gathering');
+    await click('Save gathering');
     await waitFor(() => expect(push).toHaveBeenCalledWith('/circles/c?saved=1'));
     expect(addNoteAction).toHaveBeenCalledTimes(1);
   });
 
   test('a failed note save still stops the gathering', async () => {
     addNoteAction.mockResolvedValue('failed');
-    typeNote('Led the prayers.');
-    click('Save note');
+    await typeNote('Led the prayers.');
+    await click('Save note');
     await screen.findByText(/your note is still here/);
-    click('Save gathering');
+    await click('Save gathering');
     expect(saveGatheringAction).not.toHaveBeenCalled();
     expect(noteBox()!.value).toBe('Led the prayers.');
   });
 
   test('cancelling discards the note, and the gathering saves', async () => {
-    typeNote('Led the prayers.');
-    click('Cancel');
-    click('Note about one participant');
+    await typeNote('Led the prayers.');
+    await click('Cancel');
+    await click('Note about one participant');
     expect(noteBox()!.value).toBe('');
-    click('Save gathering');
+    await click('Save gathering');
     await waitFor(() => expect(push).toHaveBeenCalled());
   });
 });
@@ -83,7 +89,7 @@ test('a failed gathering save says so, stays and keeps what was entered', async 
   saveGatheringAction.mockRejectedValue(new Error('offline'));
   const note = screen.getByLabelText(/Note on the gathering/) as HTMLTextAreaElement;
   fireEvent.change(note, { target: { value: 'Good discussion' } });
-  click('Save gathering');
+  await click('Save gathering');
   expect((await screen.findByRole('alert')).textContent).toContain('Not saved');
   expect(note.value).toBe('Good discussion');
   expect(push).not.toHaveBeenCalled();
@@ -93,10 +99,10 @@ test('STALE: says a co-tutor saved first, keeps what was entered, and can load t
   saveGatheringAction.mockResolvedValue('stale');
   const note = screen.getByLabelText(/Note on the gathering/) as HTMLTextAreaElement;
   fireEvent.change(note, { target: { value: 'Mine' } });
-  click('Save gathering');
+  await click('Save gathering');
   expect((await screen.findByRole('alert')).textContent).toContain('A co-tutor saved changes');
   expect(note.value).toBe('Mine');
-  click('Keep mine, then save again to replace theirs');
+  await click('Keep mine, then save again to replace theirs');
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(note.value).toBe('Mine');
 });
@@ -104,7 +110,7 @@ test('STALE: says a co-tutor saved first, keeps what was entered, and can load t
 test('NOT_ON_ROSTER: reloads the roster, keeps the rest, and names who needs ticking again', async () => {
   saveGatheringAction.mockResolvedValue('notOnRoster');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Ben Sample' }));
-  click('Save gathering');
+  await click('Save gathering');
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   // The reloaded roster gives Ana a new key.
   view.rerender(form({ ...circle, roster: [{ ...circle.roster[0], attendeeKey: 'k-ana-2' }, circle.roster[1]] }));
@@ -112,18 +118,18 @@ test('NOT_ON_ROSTER: reloads the roster, keeps the rest, and names who needs tic
   expect((screen.getByRole('checkbox', { name: 'Ana Example' }) as HTMLInputElement).checked).toBe(false);
   expect((screen.getByRole('checkbox', { name: 'Ben Sample' }) as HTMLInputElement).checked).toBe(true);
   saveGatheringAction.mockResolvedValue(null);
-  click('Save gathering');
+  await click('Save gathering');
   await waitFor(() => expect(push).toHaveBeenCalled());
   expect(saveGatheringAction.mock.calls.at(-1)![0].attendeeKeys).toEqual(['k-ben']);
 });
 
 test('a note whose earlier text was saved: says so, keeps this text, and saves it as a new note', async () => {
   addNoteAction.mockResolvedValueOnce('noteAlreadySaved');
-  typeNote('Second thoughts.');
-  click('Save note');
+  await typeNote('Second thoughts.');
+  await click('Save note');
   expect((await screen.findByRole('alert')).textContent).toContain('earlier text of this note was already saved');
   expect(noteBox()!.value).toBe('Second thoughts.');
-  click('Save note');
+  await click('Save note');
   await screen.findByText('Note saved.');
   const [first, second] = addNoteAction.mock.calls.map(c => c[0].clientKey);
   expect(second).not.toBe(first);
