@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { ClerkProvider } from '@clerk/nextjs';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const clerkUrls = { signInUrl: '/sign-in', signInFallbackRedirectUrl: '/' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const content = <NextIntlClientProvider><NavTracker />{children}</NextIntlClientProvider>;
+  const content = <NextIntlClientProvider><Suspense><NavTracker /></Suspense>{children}</NextIntlClientProvider>;
   return (
     // suppressHydrationWarning: some mobile browsers add attributes to <html> before React hydrates.
     <html lang={await getLocale()} suppressHydrationWarning>
