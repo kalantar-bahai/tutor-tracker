@@ -10,8 +10,15 @@ export function isQuiet(date: string | null, today: string): boolean {
   return date !== null && dayNumber(today) - dayNumber(date) >= QUIET_DAYS;
 }
 
-/** Today as a calendar day, YYYY-MM-DD, in UTC. */
-export const todayOf = (now: Date) => now.toISOString().slice(0, 10);
+/** The cluster's time zone: its gatherings' dates are its calendar days. */
+export const CLUSTER_TIME_ZONE = 'America/New_York';
+
+/** Today as a calendar day, YYYY-MM-DD, in the cluster's time zone (a UTC day would start at 7 pm there). */
+export function todayOf(now: Date, timeZone = CLUSTER_TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
 
 /**
  * Circles by place, places in alphabetical order. Within a place, open circles come before completed ones; among each, a

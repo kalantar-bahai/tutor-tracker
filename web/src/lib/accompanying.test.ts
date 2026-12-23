@@ -18,8 +18,15 @@ test('counting days is not moved by a change of clocks', () => {
   expect(isQuiet('2026-02-20', '2026-04-03')).toBe(true); // 42 days across a DST change in many zones
 });
 
-test('today is the UTC calendar day', () => {
-  expect(todayOf(new Date('2026-12-23T23:59:00Z'))).toBe('2026-12-23');
+test("today is the cluster's calendar day, not UTC's", () => {
+  expect(todayOf(new Date('2026-12-24T00:30:00Z'))).toBe('2026-12-23'); // 7:30 pm in New York
+  expect(todayOf(new Date('2026-12-24T05:00:00Z'))).toBe('2026-12-24'); // midnight there
+  expect(todayOf(new Date('2026-07-04T03:59:00Z'))).toBe('2026-07-03'); // 11:59 pm, summer time
+});
+
+test('a gathering 6 weeks ago turns quiet at midnight in the cluster, not at 7 pm', () => {
+  expect(isQuiet('2026-11-12', todayOf(new Date('2026-12-24T00:30:00Z')))).toBe(false);
+  expect(isQuiet('2026-11-12', todayOf(new Date('2026-12-24T05:00:00Z')))).toBe(true);
 });
 
 test('places alphabetical; in each, open before completed, no gathering first, then oldest last gathering, ties by name', () => {
