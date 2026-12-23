@@ -1,16 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Member, MyParticipant } from '@/lib/clusterNotebook/types';
 import { nameMatches } from '@/lib/search';
+import { useViewState } from '@/lib/viewState';
 import Card from './Card';
 
 /** The caller's participants; `unheld` are those cluster-notebook doesn't hold, listed without a progress page. */
 export default function ParticipantList({ people, unheld }: { people: MyParticipant[]; unheld: Member[] }) {
   const t = useTranslations('home');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useViewState('mine.participantSearch', '');
   const found = people.filter(p => nameMatches(p.displayName, search));
   const unheldFound = unheld.filter(p => nameMatches(p.displayName, search));
   return (

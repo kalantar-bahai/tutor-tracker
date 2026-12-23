@@ -20,7 +20,8 @@ export default async function Person({ params, searchParams }: PageProps<'/peopl
   const chosen = person.books.find(b => b.book.key === book) ?? person.books[0];
   return (
     <>
-      <AppHeader title={person.displayName} back="/" />
+      {/* Opened from a circle's roster, ‹ returns to that circle. */}
+      <AppHeader title={person.displayName} back="/" alsoBackTo={['/circles/']} />
       <Page>
         {person.contact && <ContactDetails contact={person.contact} />}
         {chosen ? (

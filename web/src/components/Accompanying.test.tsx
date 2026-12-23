@@ -27,6 +27,9 @@ const TODAY = '2026-12-23';
 afterEach(() => {
   cleanup();
   tutorCirclesAction.mockReset();
+  // Each test a fresh visit: nothing kept for coming back.
+  sessionStorage.clear();
+  window.history.replaceState(null, '');
 });
 
 describe('circles in your areas', () => {
@@ -125,6 +128,20 @@ describe('tutors', () => {
     fireEvent.click(row);
     await act(async () => fireEvent.click(row));
     expect(screen.getByText('No circles to show.')).toBeTruthy();
+  });
+
+  test('coming back: the search and the open rows are as they were, and their circles load again', async () => {
+    tutorCirclesAction.mockResolvedValue({ circles: [circle('Birch')] });
+    const first = show(<TutorList tutors={tutors} />);
+    fireEvent.change(screen.getByLabelText('Find a tutor'), { target: { value: 'ben' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Ben Invited/ })));
+    first.unmount();
+    tutorCirclesAction.mockClear();
+    await act(async () => { show(<TutorList tutors={tutors} />); });
+    expect((screen.getByLabelText('Find a tutor') as HTMLInputElement).value).toBe('ben');
+    expect(screen.getByRole('button', { name: /Ben Invited/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(tutorCirclesAction).toHaveBeenCalledWith('b');
+    expect(screen.getByRole('link', { name: /Birch/ })).toBeTruthy();
   });
 
   test('no tutors: says so, without a search', () => {
