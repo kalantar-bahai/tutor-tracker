@@ -84,22 +84,22 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
   participantCount: c.participantCount, sectionsDone: c.sectionsDone, sectionTotal: c.sectionTotal, lastGatheringOn: c.lastGatheringOn,
 });
 
-// My study (cluster-notebook #618, as planned; check against its schema when it lands).
-const MY_STUDY_CIRCLE = `circle { ${CIRCLE_OVERVIEW} } role current completedOn`;
+// My study (cluster-notebook #618).
+const SUMMARY = `${CIRCLE_OVERVIEW} completedOn`;
 
 const MY_STUDY = gql('MyStudy', `query MyStudy {
   myStudy {
-    circles { ${MY_STUDY_CIRCLE} }
-    books { book { ${BOOK} } sections { ${SECTION} studied occasions { date circleId circleTitle tutors role } } }
+    circles { circle { ${SUMMARY} } role current }
+    books { book { ${BOOK} } sections { studied section { ${SECTION} } occasions { date role circleId circleTitle tutors } } }
   }
   mySectionNotes { sectionId text updatedAt }
 }`);
 
 const MY_CIRCLE = gql('MyCircle', `query MyCircle($id: String!) {
   myCircle(id: $id) {
-    ${MY_STUDY_CIRCLE}
-    roster { displayName role inSrp isYou } rosterOthers
-    gatherings { date sections { ${SECTION} } youCame attendees { displayName role isYou } attendeesOthers }
+    summary { ${SUMMARY} } role current
+    roster { displayName role isYou inSrp } rosterOthers
+    gatherings { id date sections { ${SECTION} } attendees { displayName role isYou } attendeesOthers }
   }
 }`);
 
@@ -107,10 +107,10 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
   setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
 }`);
 
-interface ApiMyStudyCircle { circle: ApiCircleOverview; role: string; current: boolean; completedOn: string | null }
+type ApiSummary = ApiCircleOverview & { completedOn: string | null };
 const studyRole = (role: string): StudyRole => (role === 'facilitator' ? 'tutor' : 'participant');
-const myStudyCircle = (c: ApiMyStudyCircle): MyStudyCircle =>
-  ({ ...overview(c.circle), role: studyRole(c.role), current: c.current, completedOn: c.completedOn });
+const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCircle =>
+  ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn });
 
 const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>
   (await request<{ studyCircles: ApiCircleOverview[] }>(STUDY_CIRCLES, { includeCompleted, tutorId })).studyCircles.map(overview);
@@ -200,29 +200,31 @@ export function editInsteadOf(input: GatheringInput, error: unknown): GatheringI
 export const api: TutorData = {
   getMyStudy: async () => {
     const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: {
-      circles: ApiMyStudyCircle[];
-      books: { book: BookRef; sections: (SectionRef & { studied: boolean;
-        occasions: { date: string; circleId: string; circleTitle: string; tutors: string[]; role: string }[] })[] }[];
-    } | null }>(MY_STUDY);
-    if (!data.myStudy) return { circles: [], books: [], notes: [] };
+      circles: { circle: ApiSummary; role: string; current: boolean }[];
+      books: { book: BookRef; sections: { studied: boolean; section: SectionRef;
+        occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[] }[] }[] }[];
+    } }>(MY_STUDY);
     return {
-      circles: data.myStudy.circles.map(myStudyCircle), notes: data.mySectionNotes,
-      books: data.myStudy.books.map(b => ({ book: b.book, sections: b.sections.map(({ occasions, ...s }) => ({
-        ...s, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
+      circles: data.myStudy.circles.map(c => myStudyCircle(c.circle, c.role, c.current)), notes: data.mySectionNotes,
+      books: data.myStudy.books.map(b => ({ book: b.book, sections: b.sections.map(({ section, studied, occasions }) => ({
+        ...section, studied, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
       })) })),
     } satisfies MyStudy;
   },
 
   getMyCircle: async id => {
-    const c = found((await request<{ myCircle: (ApiMyStudyCircle & {
-      roster: { displayName: string; role: string; inSrp: boolean; isYou: boolean }[]; rosterOthers: number;
-      gatherings: { date: string; sections: SectionRef[]; youCame: boolean;
-        attendees: { displayName: string; role: string; isYou: boolean }[]; attendeesOthers: number }[];
-    }) | null }>(MY_CIRCLE, { id })).myCircle);
+    type Person = { displayName: string; role: string; isYou: boolean };
+    const c = found((await request<{ myCircle: {
+      summary: ApiSummary; role: string; current: boolean; rosterOthers: number; roster: (Person & { inSrp: boolean })[];
+      gatherings: { id: string; date: string; sections: SectionRef[]; attendees: Person[]; attendeesOthers: number }[];
+    } | null }>(MY_CIRCLE, { id })).myCircle);
     return {
-      summary: myStudyCircle(c), rosterOthers: c.rosterOthers,
+      summary: myStudyCircle(c.summary, c.role, c.current), rosterOthers: c.rosterOthers,
       roster: c.roster.map(p => ({ ...p, role: studyRole(p.role) })),
-      gatherings: c.gatherings.map(g => ({ ...g, attendees: g.attendees.map(p => ({ ...p, role: studyRole(p.role) })) })),
+      gatherings: c.gatherings.map(g => ({
+        date: g.date, sections: g.sections, attendeesOthers: g.attendeesOthers, youCame: g.attendees.some(p => p.isYou),
+        attendees: g.attendees.map(p => ({ ...p, role: studyRole(p.role) })),
+      })),
     } satisfies MyCircle;
   },
 
