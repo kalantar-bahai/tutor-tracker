@@ -83,8 +83,6 @@ export interface CircleCreate {
   tutorFirstNames: string[];
   /** What was asked, in cluster-notebook's words: quoted when it was refused or couldn't be sent. */
   summary: string;
-  /** Where it was asked for; null if the change doesn't say. */
-  place: StudyPlaceRef | null;
 }
 
 /** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
@@ -316,4 +314,6 @@ export interface TutorData {
   setMySectionNote(sectionId: string, text: string): Promise<MySectionNote | null>;
   /** Where the caller may start a study circle, and the study circles they asked for that SRP doesn't show yet. */
   getCircleStarts(): Promise<CircleStarts>;
+  /** Stops showing a refused or failed start of the caller's own (cluster-notebook's dismissActivityChange). */
+  dismissCircleCreate(id: string): Promise<void>;
 }

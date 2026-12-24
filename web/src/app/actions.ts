@@ -2,9 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import {
-  addNote, deleteGathering, getTutorCircles, saveGathering, setMySectionNote, type CircleOverview, type GatheringInput, type NoteInput,
+  addNote, deleteGathering, dismissCircleCreate, getTutorCircles, saveGathering, setMySectionNote, type CircleOverview, type GatheringInput, type NoteInput,
 } from '@/lib/clusterNotebook';
-import { deleteInput, gatheringInput, mySectionNoteInput, noteInput } from '@/lib/inputs';
+import { changeIdInput, deleteInput, gatheringInput, mySectionNoteInput, noteInput } from '@/lib/inputs';
 import { load, type Problem } from '@/lib/problem';
 import { isSignedIn } from '@/lib/session';
 
@@ -43,4 +43,9 @@ export async function tutorCirclesAction(individualId: string): Promise<{ circle
 /** Saves the caller's own note on a section, as typed; blank text deletes it. Only they see it. */
 export async function setMySectionNoteAction(input: { sectionId: string; text: string }): Promise<SaveResult> {
   return save('setMySectionNote', mySectionNoteInput(input), async ({ sectionId, text }) => { await setMySectionNote(sectionId, text); });
+}
+
+/** Stops showing one of the caller's refused or failed study circle starts; cluster-notebook decides whether they may. */
+export async function dismissCircleCreateAction(id: string): Promise<SaveResult> {
+  return save('dismissCircleCreate', changeIdInput(id), dismissCircleCreate);
 }

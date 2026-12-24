@@ -30,6 +30,7 @@ export const getTutorCircles = async (individualId: string) => (await source()).
 export const getMyStudy = async () => (await source()).getMyStudy();
 export const getMyCircle = async (id: string) => (await source()).getMyCircle(id);
 export const getCircleStarts = async () => (await source()).getCircleStarts();
+export const dismissCircleCreate = async (id: string) => (await source()).dismissCircleCreate(id);
 export const setMySectionNote = async (sectionId: string, text: string) => (await source()).setMySectionNote(sectionId, text);
 
 /** How to address the person: nickname, else first name, else family name. */

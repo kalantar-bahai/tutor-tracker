@@ -15,12 +15,12 @@ import { homeTabs, tabOf, todayOf } from '@/lib/accompanying';
 import {
   canAccompany, displayName, getAreaCircles, getCircleStarts, getMe, getMyCircles, getMyParticipants, getMyStudy, getStudyTutors,
 } from '@/lib/clusterNotebook';
-import { cameBackWith, createLink, shownCreates, type ShownCreate } from '@/lib/nucleusAssistant';
+import { cameBackWith, createLink, shownCreates } from '@/lib/nucleusAssistant';
 import { nucleusAssistantFor } from '@/lib/nucleusAssistantLinks';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 import { KeepScrollPosition } from '@/lib/viewState';
-import type { CircleSummary, Member } from '@/lib/clusterNotebook/types';
+import type { CircleCreate, CircleSummary, Member } from '@/lib/clusterNotebook/types';
 
 /** Participants of the caller's circles whom cluster-notebook doesn't hold, by name. With no id to tell them apart, a name is listed once. */
 function unheld(circles: CircleSummary[]): Member[] {
@@ -33,12 +33,12 @@ function unheld(circles: CircleSummary[]): Member[] {
  * "+ Add" for a new study circle on a card of `cardPlaceIds`, coming back to `/` with `tab`, and the starts to show.
  * When the starts can't be read, the card is shown without either: it still works.
  */
-async function circleStarts(cardPlaceIds: string[], tab: string | undefined): Promise<{ addHref: string | null; creates: ShownCreate[] }> {
+async function circleStarts(cardPlaceIds: string[], tab: string | undefined): Promise<{ addHref: string | null; creates: CircleCreate[] }> {
   const [starts, links] = await Promise.all([load('getCircleStarts', getCircleStarts), nucleusAssistantFor('/', { tab })]);
   if (!starts.data) return { addHref: null, creates: [] };
   return {
     addHref: links && createLink(links.na, starts.data.places, cardPlaceIds, links.back),
-    creates: shownCreates(starts.data.creates, links),
+    creates: shownCreates(starts.data.creates),
   };
 }
 

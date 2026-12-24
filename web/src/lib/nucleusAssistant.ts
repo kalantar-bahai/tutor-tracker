@@ -8,7 +8,7 @@ export const MAX_PLACES = 20;
 
 /**
  * Whether the card shows refused and failed starts, with nucleus-assistant's words (never SRP's reason), until the
- * person dismisses them there. The owner's answer to tutor desk Q29 part 6 sets this.
+ * person dismisses them. The owner's answer to tutor desk Q29 part 6 sets this.
  */
 export const SHOW_UNDONE_CREATES = true;
 
@@ -90,24 +90,6 @@ export function cameBackWith(query: { activity?: string | string[] }): string | 
   return id?.trim() ? id : null;
 }
 
-/** A start as a card shows it; a refused or failed one links to nucleus-assistant, where it is dismissed. */
-export type ShownCreate = CircleCreate & { href: string | null };
-
-/**
- * The starts a card shows: waiting ones, and refused or failed ones while SHOW_UNDONE_CREATES is on. Those stay until
- * dismissed on nucleus-assistant, so each links to its study circles at that place, coming back to `links.back`.
- */
-export function shownCreates(creates: CircleCreate[], links: { na: string; back: string } | null, showUndone = SHOW_UNDONE_CREATES): ShownCreate[] {
-  return creates
-    .filter(c => c.status === 'waiting' || (showUndone && (c.status === 'refused' || c.status === 'failed')))
-    .map(c => ({ ...c, href: c.status !== 'waiting' && links && c.place ? placeLink(links, c.place) : null }));
-}
-
-/** nucleus-assistant's study circles at a nucleus or locality. */
-function placeLink({ na, back }: { na: string; back: string }, place: StudyPlaceRef): string {
-  const url = new URL('/', na);
-  url.searchParams.set(placeParam(place), place.id);
-  url.searchParams.set('activities', 'sc');
-  url.searchParams.set('returnTo', back);
-  return url.toString();
-}
+/** The starts a card shows: waiting ones, and refused or failed ones (each with Dismiss) while SHOW_UNDONE_CREATES is on. */
+export const shownCreates = (creates: CircleCreate[], showUndone = SHOW_UNDONE_CREATES) =>
+  creates.filter(c => c.status === 'waiting' || (showUndone && (c.status === 'refused' || c.status === 'failed')));

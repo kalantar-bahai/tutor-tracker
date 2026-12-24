@@ -1,7 +1,7 @@
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleOverview, CreatePlace, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, BookRef, Circle, CircleCreate, CircleOverview, CreatePlace, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -201,6 +201,13 @@ function initialStore() {
       { id: 'made-up-n2', personId: ana, authorId: ME, createdAt: '2026-12-15T20:10:00Z', circleId: 'made-up-riverside', sectionId: sectionId('1', 2, 4), text: 'Asked to memorize the passage on prayer; came back with it the next week.' },
       { id: 'made-up-n3', personId: ana, authorId: ME, createdAt: '2026-12-15T20:12:00Z', circleId: 'made-up-riverside', sectionId: null, text: 'Ready to help as a co-tutor for Unit 1 next cycle.' },
     ] as StoredNote[],
+    // Sam's study circles asked for on nucleus-assistant: one waiting for SRP, one SRP refused and one that couldn't be
+    // sent, which can be dismissed here.
+    creates: [
+      { id: 'made-up-change-1', status: 'waiting', summary: 'Start a study circle', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
+      { id: 'made-up-change-2', status: 'refused', summary: 'Start a study circle', book: 'Book 2', startDate: '2026-12-18', participantCount: 3, tutorFirstNames: ['Sam', 'Lee'] },
+      { id: 'made-up-change-3', status: 'failed', summary: 'Start a study circle', book: 'Book 3', startDate: '2026-12-21', participantCount: 2, tutorFirstNames: ['Sam'] },
+    ] as CircleCreate[],
     // Sam's own notes on sections, which only Sam sees.
     myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as
       Record<string, { text: string; updatedAt: string }>,
@@ -208,7 +215,7 @@ function initialStore() {
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV3?: ReturnType<typeof initialStore> }).madeUpStoreV3 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV4?: ReturnType<typeof initialStore> }).madeUpStoreV4 ??= initialStore());
 
 function find<T>(items: T[], match: (item: T) => boolean): T {
   const item = items.find(match);
@@ -492,14 +499,14 @@ export const madeUp: TutorData = {
     if (places.length === 0) return { places, creates: [] };
     return {
       places,
-      // One waiting for SRP, and one SRP refused: nucleus-assistant made the asks, this only shows them.
-      creates: [
-        { id: 'made-up-change-1', status: 'waiting', summary: 'Start a study circle', book: 'Book 1', startDate: '2026-12-20', participantCount: 1,
-          tutorFirstNames: ['Sam'], place: { id: placeId('Northside'), kind: 'nucleus' } },
-        { id: 'made-up-change-2', status: 'refused', summary: 'Start a study circle', book: 'Book 2', startDate: '2026-12-18', participantCount: 3,
-          tutorFirstNames: ['Sam', 'Lee'], place: { id: placeId('Hilltop'), kind: 'locality' } },
-      ],
+        creates: store.creates,
     };
+  },
+
+  dismissCircleCreate: async id => {
+    const c = find(store.creates, create => create.id === id);
+    if (c.status === 'waiting') throw refused('NOT_FINISHED');
+    store.creates.splice(store.creates.indexOf(c), 1);
   },
 
   setMySectionNote: async (id, text) => {
