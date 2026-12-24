@@ -9,13 +9,23 @@ import { useText } from './useText';
 
 const FIRST = 5;
 
-/** The way to a saved gathering: this circle's, newest first, with how many came. */
-export default function EarlierGatherings({ circleId, gatherings, title }: { circleId: string; gatherings: Circle['gatherings']; title?: string }) {
+/**
+ * The way to a saved gathering: this circle's, newest first, with how many came.
+ * With addHref, the heading also has "+ Add", the way to record a new one.
+ */
+export default function EarlierGatherings({ circleId, gatherings, title, addHref }:
+  { circleId: string; gatherings: Circle['gatherings']; title?: string; addHref?: string }) {
   const t = useTranslations('record');
   const text = useText();
   const [all, setAll] = useState(false);
+  const add = addHref && (
+    <Link href={addHref} aria-label={t('title')}
+      className="flex min-h-11 items-center px-4 text-[13px] font-semibold text-[#2c5282]">
+      {t('add')}
+    </Link>
+  );
   return (
-    <Card title={title ?? t('earlier')}>
+    <Card title={title ?? t('earlier')} action={add || undefined}>
       {gatherings.length === 0 && <p className="p-4 text-[15px]">{t('noEarlier')}</p>}
       {(all ? gatherings : gatherings.slice(0, FIRST)).map(g => (
         <Link key={g.id} href={`/circles/${encodeURIComponent(circleId)}/gatherings/${encodeURIComponent(g.id)}`}

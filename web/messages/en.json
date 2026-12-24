@@ -109,6 +109,7 @@
   },
   "record": {
     "title": "Record a gathering",
+    "add": "+ Add",
     "editTitle": "Edit a gathering",
     "viewTitle": "A gathering",
     "cannotEdit": "You can read this gathering but not change it.",

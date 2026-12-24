@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
-import { CircleCovers, CircleRoster, CircleSections, GatheringNotes } from '@/components/CircleView';
-import EarlierGatherings from '@/components/EarlierGatherings';
+import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
 import { getCircle } from '@/lib/clusterNotebook';
@@ -30,14 +29,14 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         <div className="flex flex-col gap-3">
           <CircleCovers circle={circle} />
           {circle.canRecord ? (
-            <Link href={`/circles/${encodeURIComponent(circle.id)}/gatherings/new`}
+            <Link href={recordHref(circle.id)}
               className="btn-primary flex h-12 items-center justify-center rounded-lg text-base font-semibold">
               {t('circle.record')}
             </Link>
           ) : <Hint>{t('record.cannotRecord')}</Hint>}
         </div>
         <CircleSections circle={circle} />
-        <EarlierGatherings circleId={circle.id} gatherings={circle.gatherings} title={t('circle.gatherings')} />
+        <CircleGatherings circle={circle} />
         <Card title={t('circle.participating')}>
           <CircleRoster circle={circle} />
         </Card>

@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, test } from 'vitest';
 import messages from '../../messages/en.json';
 import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
-import { CircleCovers, CircleRoster, CircleSections, GatheringNotes } from './CircleView';
+import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes } from './CircleView';
 
 const s = (number: number, retired = false) => ({ id: `s${number}`, unitNumber: 1, unitTitle: null, number, retired });
 const m = (name: string, individualId: string | null, studiedCount: number | null, role: CircleMember['role'] = 'participant'): CircleMember =>
@@ -68,5 +68,17 @@ describe('circle page', () => {
     expect(within(details[0]).getByText('First line')).toBeTruthy();
     fireEvent.click(details[0].querySelector('summary')!);
     expect(within(details[0]).getByRole('link').getAttribute('href')).toBe('/circles/c/gatherings/g1');
+  });
+
+  test('"+ Add" on the Gatherings card records a gathering, only for those who can record', () => {
+    show(<CircleGatherings circle={circle} />);
+    const add = screen.getByRole('link', { name: 'Record a gathering' });
+    expect(add.textContent).toBe('+ Add');
+    expect(add.getAttribute('href')).toBe('/circles/c/gatherings/new');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Gatherings');
+    cleanup();
+    show(<CircleGatherings circle={{ ...circle, canRecord: false }} />);
+    expect(screen.queryByRole('link', { name: 'Record a gathering' })).toBeNull();
+    expect(screen.queryByText('+ Add')).toBeNull();
   });
 });
