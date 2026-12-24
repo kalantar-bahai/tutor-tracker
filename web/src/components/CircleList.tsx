@@ -1,15 +1,19 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { CircleSummary } from '@/lib/clusterNotebook/types';
+import type { CircleCreate, CircleSummary } from '@/lib/clusterNotebook/types';
 import Card from './Card';
+import { CircleStartRows, StartCircleLink } from './NucleusAssistant';
 import { useText } from './useText';
 
-export default function CircleList({ circles }: { circles: CircleSummary[] }) {
+/** The caller's circles; with addHref, "+ Add" for a new one, and `creates`, the new ones SRP doesn't show yet, first. */
+export default function CircleList({ circles, addHref = null, creates = [] }:
+  { circles: CircleSummary[]; addHref?: string | null; creates?: CircleCreate[] }) {
   const t = useTranslations('home');
   const text = useText();
   return (
-    <Card title={t('circles')}>
-      {circles.length === 0 && <p className="p-4 text-[15px]">{t('noCircles')}</p>}
+    <Card title={t('circles')} action={addHref ? <StartCircleLink href={addHref} /> : undefined}>
+      <CircleStartRows creates={creates} />
+      {circles.length === 0 && creates.length === 0 && <p className="p-4 text-[15px]">{t('noCircles')}</p>}
       {circles.map(c => (
         <Link key={c.id} href={`/circles/${encodeURIComponent(c.id)}`}
           className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-[14px] last:border-b-0">

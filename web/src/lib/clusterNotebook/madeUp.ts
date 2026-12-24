@@ -1,7 +1,7 @@
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleOverview, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, BookRef, Circle, CircleOverview, CreatePlace, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -10,7 +10,8 @@ import type {
 // Saves live in memory until the dev server restarts. Saving a text that contains "fail!" fails, and a gathering
 // note that contains "stale!" finds a co-tutor's edit saved first, to see those states.
 // MADE_UP_VIEWER picks who is signed in: "both" (the default) tutors circles and accompanies the areas, "tutor" only
-// tutors (no Accompanying tab), "accompanier" tutors none.
+// tutors (no Accompanying tab), "accompanier" tutors none. MADE_UP_CREATE_PLACES=one gives the tutor one place to start a
+// study circle in rather than four, and none, no place (no "+ Add").
 
 // possibleMatch: kept here only, with the same name and role as someone SRP lists on the circle (#616). left: no longer on
 // the roster now; their gatherings still name them.
@@ -35,6 +36,19 @@ const viewer = (): Viewer => {
   return v === 'tutor' || v === 'accompanier' ? v : 'both';
 };
 const accompanies = () => viewer() !== 'tutor';
+
+/** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
+const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { Northside: 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
+const placeId = (name: string) => `made-up-place-${name.toLowerCase().replace(/\W+/g, '-')}`;
+const placeOf = (name: string): CreatePlace => ({ id: placeId(name), name, kind: PLACE_KINDS[name] ?? 'other' });
+
+/** Where Sam may start a study circle (cluster-notebook #625), by name. */
+function createPlaces(): CreatePlace[] {
+  const asked = process.env.MADE_UP_CREATE_PLACES;
+  if (viewer() === 'accompanier' || asked === 'none') return [];
+  const all = Object.keys(PLACE_KINDS).sort().map(placeOf);
+  return asked === 'one' ? all.filter(p => p.name === 'Hilltop') : all;
+}
 
 const NAMES: Record<string, string> = {
   'made-up-ana': 'Ana Example',
@@ -283,7 +297,7 @@ function studyCircle(c: StoredCircle): MyStudyCircle {
 function overview(c: StoredCircle): CircleOverview {
   return {
     id: c.id, title: c.title, completed: c.completed, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
-    placeId: `made-up-place-${c.place.toLowerCase().replace(/\W+/g, '-')}`, startedOn: c.startedOn,
+    placeId: placeId(c.place), startedOn: c.startedOn,
     tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId), inSrp: inSrp(m.personId) })),
     participantCount: participantsOf(c).length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
   };
@@ -303,7 +317,7 @@ export const madeUp: TutorData = {
     const last = gatheringsOf(c.id)[0];
     const participants = c.members.filter(m => m.role === 'participant');
     return {
-      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, participantCount: participantsOf(c).length,
+      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, placeId: placeId(c.place), participantCount: participantsOf(c).length,
       unheld: participants.filter(m => m.personId === null).map(member),
       lastGathering: last ? { date: last.date, sections: last.sectionIds.map(sectionRef) } : null,
     };
@@ -323,6 +337,8 @@ export const madeUp: TutorData = {
       id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
       canRecord: isMine(c) && !c.completed, canAddNote: isMine(c) && id !== 'made-up-online',
+      // Its tutor adds and takes people off an open circle (cluster-notebook #625).
+      canChangePeople: isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other' },
       // Progress only for the caller's participants, whose study record a tutor may read.
       roster: onRoster(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: c.others ?? 0,
       studiedSectionIds: unique(gatherings.flatMap(g => g.sectionIds)),
@@ -468,6 +484,19 @@ export const madeUp: TutorData = {
           youCame: came.some(m => m.personId === ME), attendees: came.map(person), attendeesOthers: 0,
         };
       }),
+    };
+  },
+
+  getCircleStarts: async () => {
+    const places = createPlaces();
+    if (places.length === 0) return { places, creates: [] };
+    return {
+      places,
+      // One waiting for SRP, and one SRP refused: nucleus-assistant made the asks, this only shows them.
+      creates: [
+        { id: 'made-up-change-1', status: 'waiting', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
+        { id: 'made-up-change-2', status: 'refused', book: 'Book 2', startDate: '2026-12-18', participantCount: 3, tutorFirstNames: ['Sam', 'Lee'] },
+      ],
     };
   },
 

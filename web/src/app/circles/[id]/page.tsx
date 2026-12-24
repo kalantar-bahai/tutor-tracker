@@ -5,7 +5,10 @@ import Card from '@/components/Card';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
+import { ChangePeopleLink } from '@/components/NucleusAssistant';
 import { getCircle } from '@/lib/clusterNotebook';
+import { peopleLink } from '@/lib/nucleusAssistant';
+import { nucleusAssistantFor } from '@/lib/nucleusAssistantLinks';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 
@@ -16,6 +19,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   const { data: circle, problem } = await load('getCircle', () => getCircle(decodeURIComponent(id)));
   if (problem) return <ProblemPage problem={problem} />;
   const t = await getTranslations();
+  // Changing who is in it is done on nucleus-assistant, coming back here (a page load, so its answer is read again).
+  const people = peopleLink(circle.canChangePeople ? await nucleusAssistantFor(`/circles/${encodeURIComponent(circle.id)}`, { from }) : null, circle);
   return (
     <>
       {/* Opened from the Accompanying lists: back goes to them. */}
@@ -37,7 +42,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         </div>
         <CircleSections circle={circle} />
         <CircleGatherings circle={circle} />
-        <Card title={t('circle.participating')}>
+        <Card title={t('circle.participating')} action={people ? <ChangePeopleLink href={people} /> : undefined}>
           <CircleRoster circle={circle} />
         </Card>
         <Card title={t('circle.notes')}>

@@ -84,5 +84,9 @@ The app:
 - [ ] `LEGAL_CONTACT` set in Vercel: the contact for the privacy and terms pages, as free text such as a name and an email.
   An email in it becomes a `mailto:` link. It is read when a page is requested, so it is never in the repository or the build.
   Unset, the pages say "[contact information to be added]".
+- [ ] `NUCLEUS_ASSISTANT_URL` set in Vercel: nucleus-assistant's address (its https origin), for "+ Add" to start a study
+  circle and to change who is in one (#40), which open nucleus-assistant's own steps. Kept out of the repository like the
+  domain. Unset, neither link shows. Locally, any `http://localhost:…` address works with the made-up data
+  (`MADE_UP_CREATE_PLACES=one` or `none` to see one place to start in, or none).
 - [ ] After the first deploy: `GET /api/health` returns the deployed commit (`{"service":"tutor-tracker","commit":"..."}`).
   Then sign in and record a gathering on a real phone, and try a screen reader.

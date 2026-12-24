@@ -27,6 +27,14 @@
     "tabAccompanying": "Accompanying",
     "tabStudy": "My study"
   },
+  "starts": {
+    "add": "+ Add",
+    "addLabel": "Start a study circle",
+    "since": "since {date}",
+    "participants": "{count, plural, one {# participant} other {# participants}}",
+    "refused": "SRP refused this study circle. It was undone.",
+    "failed": "This study circle couldn’t be sent to SRP. It was undone."
+  },
   "accompanying": {
     "circles": "Circles in your areas",
     "noCircles": "No study circles in your areas.",
@@ -159,6 +167,7 @@
   },
   "circle": {
     "record": "Record a gathering",
+    "changePeople": "Add or remove participants",
     "saved": "Gathering saved.",
     "deleted": "Gathering deleted.",
     "done": "What has been done · {book}",

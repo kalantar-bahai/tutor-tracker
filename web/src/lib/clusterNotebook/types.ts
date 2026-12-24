@@ -52,6 +52,8 @@ export interface CircleSummary {
   book: BookRef | null;
   /** The one unit it covers; null for a whole book. */
   unitNumber: number | null;
+  /** The nucleus or locality it is in. */
+  placeId: string;
   participantCount: number;
   /** Participants cluster-notebook doesn't hold. */
   unheld: Member[];
@@ -60,9 +62,35 @@ export interface CircleSummary {
 
 export interface MyParticipant { individualId: string; displayName: string; inSrp: boolean; circles: { id: string; title: string }[] }
 
+/** A nucleus or a locality (cluster-notebook's StudyPlace); "other" for any other kind of place. */
+export interface StudyPlaceRef { id: string; kind: 'nucleus' | 'locality' | 'other' }
+
+/** Where the caller may start a study circle as its tutor (cluster-notebook #625). */
+export interface CreatePlace extends StudyPlaceRef { name: string }
+
+/**
+ * A study circle the caller asked nucleus-assistant to start that SRP doesn't show yet (waiting), or that SRP refused
+ * or that couldn't be sent, until dismissed there.
+ */
+export interface CircleCreate {
+  id: string;
+  status: 'waiting' | 'refused' | 'failed';
+  /** The book (its study item's name); null if the change doesn't say. */
+  book: string | null;
+  /** YYYY-MM-DD; null if the change doesn't say. */
+  startDate: string | null;
+  participantCount: number;
+  tutorFirstNames: string[];
+}
+
+/** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
+export interface CircleStarts { places: CreatePlace[]; creates: CircleCreate[] }
+
 export interface Circle {
   id: string;
   title: string;
+  /** Where it is: the people link opens it there on nucleus-assistant. */
+  place: StudyPlaceRef;
   book: BookRef | null;
   unitNumber: number | null;
   /** The sections it covers (one unit's, or the whole book's), retired ones included. Empty when not set up. */
@@ -70,6 +98,8 @@ export interface Circle {
   /** Decided by cluster-notebook, never here. */
   canRecord: boolean;
   canAddNote: boolean;
+  /** Whether the caller may add or take people off it (cluster-notebook's changeKinds isn't empty). */
+  canChangePeople: boolean;
   /** Tutors first, then by name. */
   roster: CircleMember[];
   /** People on the roster the caller may not see by name. */
@@ -280,4 +310,6 @@ export interface TutorData {
   getMyCircle(id: string): Promise<MyCircle>;
   /** Sets the caller's note on a section; blank text deletes it (null). */
   setMySectionNote(sectionId: string, text: string): Promise<MySectionNote | null>;
+  /** Where the caller may start a study circle, and the study circles they asked for that SRP doesn't show yet. */
+  getCircleStarts(): Promise<CircleStarts>;
 }
