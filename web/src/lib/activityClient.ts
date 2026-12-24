@@ -5,6 +5,9 @@ import type { Problem } from './problem';
 // The activity screens' server calls (#42), through this app's own routes under /api/activity. cluster-notebook
 // decides who may do what; a refusal arrives as a problem key, shown in this app's words.
 
+/** People shown per search; one more is asked for, to know there are others. */
+export const SHOWN = 20;
+
 type Answer<T> = { data: T; problem?: undefined } | { data?: undefined; problem: Problem };
 
 async function call<T>(url: string, init?: RequestInit): Promise<Answer<T>> {
@@ -26,6 +29,13 @@ export function activityClient(say: (problem: Problem) => string): ActivityClien
       const answer = await call<{ items: Awaited<ReturnType<ActivityClient['studyItems']>> }>(`/api/activity/study-items?type=${encodeURIComponent(code)}`);
       if (answer.problem) throw new Error(say(answer.problem));
       return answer.data.items;
+    },
+    // A tutor's search is of the whole cluster: by the page's place (cluster-notebook takes any of their places).
+    searchPeople: async (owner, query) => {
+      if (!('place' in owner)) throw new Error(say('failed'));
+      const answer = await findPeople(owner.place, query, SHOWN + 1);
+      if (answer.problem) throw new Error(say(answer.problem));
+      return { people: answer.data.people.slice(0, SHOWN), more: answer.data.people.length > SHOWN };
     },
   };
 }

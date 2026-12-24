@@ -2,10 +2,12 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
+import { CardAddLink } from '@/components/CircleStarts';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
 import { getCircle } from '@/lib/clusterNotebook';
+import { circlePeopleHref } from '@/lib/circleStarts';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 
@@ -37,7 +39,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         </div>
         <CircleSections circle={circle} />
         <CircleGatherings circle={circle} />
-        <Card title={t('circle.participating')}>
+        <Card title={t('circle.participating')}
+          action={circle.canChangePeople ? <CardAddLink href={circlePeopleHref(circle.id, from)} label={t('circle.changePeople')}>{t('starts.add')}</CardAddLink> : undefined}>
           <CircleRoster circle={circle} />
         </Card>
         <Card title={t('circle.notes')}>

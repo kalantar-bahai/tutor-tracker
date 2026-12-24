@@ -250,7 +250,10 @@
     "noteAlreadySaved": "Your earlier text of this note was already saved. This text isn’t saved yet: save again to add it as a new note.",
     "badStartDate": "That start date can’t be used. Choose another.",
     "unknownBook": "SRP doesn’t know that book. Reload and choose again.",
-    "personDetailsMissing": "Someone you chose isn’t in SRP yet, and SRP needs more of their details first. Ask your coordinator."
+    "personDetailsMissing": "Someone you chose isn’t in SRP yet, and SRP needs more of their details first. Ask your coordinator.",
+    "alreadyOn": "They’re already on this circle.",
+    "notOn": "They’re no longer on this circle. Reload to see who is on it now.",
+    "changePending": "Another change to this circle is still being sent to SRP. Try again once it’s done."
   },
   "text": {
     "book": "Book {book}",
@@ -324,16 +327,19 @@
     "tutorRole": "tutor"
   },
   "picker": {
-    "label": "Find a person",
-    "searching": "Searching…",
-    "none": "No one by that name.",
-    "more": "Others match too: type more of the name.",
-    "add": "Add {name}",
     "age": {
-      "child": "Child",
-      "juniorYouth": "Junior youth",
-      "youth": "Youth",
-      "adult": "Adult"
+      "CHILD": "Child",
+      "JUNIOR_YOUTH": "Junior youth",
+      "YOUTH": "Youth",
+      "ADULT": "Adult"
     }
+  },
+  "people": {
+    "subtitle": "Add or take off tutors and participants",
+    "waiting": "Sending to SRP: “{summary}”.",
+    "refused": "SRP refused “{summary}”. It was undone.",
+    "failed": "“{summary}” couldn’t be sent to SRP. It was undone.",
+    "unknown": "SRP didn’t answer, so “{summary}” may or may not be in SRP. Check SRP, or ask your coordinator, before trying again.",
+    "fromSrp": "Who is on it comes from SRP: a change shows here once SRP has it."
   }
 }

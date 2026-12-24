@@ -6,7 +6,7 @@ vi.mock('@/lib/session', () => ({ isSignedIn: async () => signedIn.value }));
 import { GET as people } from './people/route';
 import { POST as change } from './changes/route';
 import { GET as studyItems } from './study-items/route';
-import { getCircleStarts } from '@/lib/clusterNotebook';
+import { getCircleRosters, getCircleStarts } from '@/lib/clusterNotebook';
 
 // The activity routes on made-up data: cluster-notebook's answers decide, the routes pass them on (#42).
 
@@ -47,8 +47,8 @@ describe('the activity routes', () => {
     const [status, body] = await read(await people(get(`/api/activity/people?place=${HILLTOP}&q=ben%20sample`)));
     expect(status).toBe(200);
     expect(body.people).toEqual([
-      { id: 'made-up-ben', name: 'Ben Sample', placeName: 'Northside', ageCategory: 'youth' },
-      { id: 'made-up-ben-2', name: 'Ben Sample', placeName: 'Hilltop', ageCategory: 'adult' },
+      { id: 'made-up-ben', name: 'Ben Sample', place: 'Northside', homeNucleus: 'Northside', inSrp: true, ageCategory: 'YOUTH' },
+      { id: 'made-up-ben-2', name: 'Ben Sample', place: 'Hilltop', homeNucleus: null, inSrp: false, ageCategory: 'ADULT' },
     ]);
     vi.stubEnv('MADE_UP_VIEWER', 'accompanier');
     expect(await read(await people(get(`/api/activity/people?place=${HILLTOP}&q=ben`)))).toEqual([200, { people: [] }]);
@@ -79,9 +79,12 @@ describe('the activity routes', () => {
     expect(await read(await change(post(create({ startDate: '1999-12-31' }))))).toEqual([422, { problem: 'badStartDate' }]);
   });
 
-  test('only a new study circle at a place is taken for now; anything else is refused unsent', async () => {
+  test('only a new study circle, or adding or taking off someone, from a place; anything else is refused unsent', async () => {
     const refused = [
-      { action: 'add', place: HILLTOP, activityId: 'c', individualId: 'p', role: 'PARTICIPANT' },
+      { action: 'suspend', place: HILLTOP, activityId: 'c', endDate: '2027-01-10' },
+      { action: 'add', nucleus: 'Northside', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' },
+      { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'x'.repeat(201), role: 'PARTICIPANT' },
+      { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'TUTOR' },
       create({ activityType: 'jyg' }),
       { ...create(), place: undefined, nucleus: 'Northside' },
       create({ startDate: 'soon' }),
@@ -91,6 +94,29 @@ describe('the activity routes', () => {
     ];
     for (const body of refused) expect((await change(post(body))).status).toBe(400);
     expect((await change(new Request('http://localhost/api/activity/changes', { method: 'POST', body: '{', headers: JSON_FROM_HERE }))).status).toBe(400);
+  });
+
+  test("a tutor adds someone to their own open circle and takes someone off; it waits for SRP", async () => {
+    const at = { place: NORTHSIDE, activityId: 'made-up-riverside' };
+    const [status, body] = await read(await change(post({ ...at, action: 'add', individualId: 'made-up-jo', role: 'PARTICIPANT' })));
+    expect(status).toBe(200);
+    expect(await read(await change(post({ ...at, action: 'remove', individualId: 'made-up-ana', role: 'PARTICIPANT' })))).toEqual([200, expect.anything()]);
+    const { changes } = await getCircleRosters('made-up-riverside');
+    expect(changes.slice(-2).map(c => [c.status, c.summary])).toEqual([
+      ['waiting', 'Add Jo Placeholder to Riverside Book 1'], ['waiting', 'Remove Ana Example from Riverside Book 1'],
+    ]);
+    expect(changes.at(-2)!.id).toBe(body.change.id);
+  });
+
+  test("cluster-notebook's refusals of a person change: another's or a completed circle, already on, no longer on", async () => {
+    const add = (activityId: string, individualId: string) => post({ place: NORTHSIDE, action: 'add', activityId, individualId, role: 'PARTICIPANT' });
+    expect(await read(await change(add('made-up-maple-court', 'made-up-jo')))).toEqual([403, { problem: 'forbidden' }]);
+    expect(await read(await change(add('made-up-elm', 'made-up-jo')))).toEqual([403, { problem: 'forbidden' }]);
+    expect(await read(await change(add('made-up-riverside', 'made-up-cara')))).toEqual([422, { problem: 'alreadyOn' }]);
+    expect(await read(await change(post({ place: NORTHSIDE, action: 'remove', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' }))))
+      .toEqual([422, { problem: 'notOn' }]);
+    vi.stubEnv('MADE_UP_VIEWER', 'accompanier');
+    expect(await read(await change(add('made-up-riverside', 'made-up-jo')))).toEqual([403, { problem: 'forbidden' }]);
   });
 
   test('a POST is taken only as JSON from this app\'s own origin, so another site or subdomain can\'t send one', async () => {

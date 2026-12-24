@@ -5,7 +5,7 @@ export type Problem =
   | 'forbidden' | 'notFound' | 'signedOut' | 'failed'
   | 'stale' | 'notOnRoster' | 'badDate' | 'circleCompleted' | 'nothingRecorded' | 'sectionsChanged'
   | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage'
-  | 'badStartDate' | 'unknownBook' | 'personDetailsMissing';
+  | 'badStartDate' | 'unknownBook' | 'personDetailsMissing' | 'alreadyOn' | 'notOn' | 'changePending';
 
 // cluster-notebook's refusal codes; nothing was written for any of them.
 const CODES: Record<string, Problem> = {

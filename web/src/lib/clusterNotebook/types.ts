@@ -92,10 +92,35 @@ export interface StudyItem { name: string; shortName: string | null; title: stri
 /** A new study circle to ask for (createActivity), at one of the caller's create places. People are Individual ids. */
 export interface CircleStartInput { place: StudyPlaceRef; startDate: string; studyItem: string; facilitators: string[]; participants: string[] }
 
-export type AgeCategory = 'child' | 'juniorYouth' | 'youth' | 'adult';
+export type AgeCategory = 'CHILD' | 'JUNIOR_YOUTH' | 'YOUTH' | 'ADULT';
 
-/** Someone the person search found: with their place and age group, to tell same-named people apart. */
-export interface FoundPerson { id: string; name: string; placeName: string | null; ageCategory: AgeCategory | null }
+/**
+ * Someone the person search found (activity-ui's FoundPerson): with their place and age group, to tell same-named
+ * people apart. `place` is the place's name; homeNucleus their neighbourhood's, if any.
+ */
+export interface FoundPerson { id: string; name: string; place: string; homeNucleus: string | null; inSrp: boolean; ageCategory: AgeCategory | null }
+
+/** A roster as activity-ui reads it (cluster-notebook's Roster): the named people, then those the caller can't see. */
+export interface ActivityRoster {
+  people: {
+    individualId: string | null; firstName: string | null; familyName: string | null; coFacilitator: boolean | null; completed: boolean | null;
+    current: boolean | null; archivedAt: string | null; inSrp: boolean; possibleMatch: boolean; canRemove: boolean;
+  }[];
+  others: number; outsideRegion: number; total: number;
+}
+
+/** A change to a circle's people asked for and not read back from SRP yet, or refused or failed until dismissed. */
+export interface CircleChange { id: string; status: CircleCreate['status']; summary: string }
+
+/** Who is on a circle, for its tutor to add and take off (cluster-notebook's activity(id), #625). */
+export interface CircleRosters {
+  id: string; title: string; tutors: ActivityRoster; participants: ActivityRoster;
+  /** ADD_PERSON: "+ Add" shows; the "−" follows each person's canRemove. */
+  canAdd: boolean;
+  changes: CircleChange[];
+}
+
+export type PersonChange = { action: 'add' | 'remove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
 
 /** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
 export interface CircleStarts { places: CreatePlace[]; creates: CircleCreate[] }
@@ -332,6 +357,10 @@ export interface TutorData {
   getStudyItems(): Promise<StudyItem[]>;
   /** Asks for a new study circle; cluster-notebook sends it to SRP. Returns the change's id. */
   startCircle(input: CircleStartInput): Promise<{ id: string }>;
+  /** Who is on one of the caller's open circles, as its tutor changes it. NotFound once it is completed. */
+  getCircleRosters(id: string): Promise<CircleRosters>;
+  /** Asks to add someone to a circle or take them off; cluster-notebook sends it to SRP. Returns the change's id. */
+  changeCirclePerson(change: PersonChange): Promise<{ id: string }>;
   /** People in the cluster of `placeId` to put on a circle, by name; at most `limit`. */
   searchPeople(placeId: string, search: string, limit: number): Promise<FoundPerson[]>;
 }

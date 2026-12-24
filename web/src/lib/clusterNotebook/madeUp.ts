@@ -1,7 +1,7 @@
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -71,11 +71,11 @@ const NAMES: Record<string, string> = {
 
 /** Where each made-up person is placed, and their age group, as the person search shows them. */
 const PLACED: Record<string, [string, AgeCategory]> = {
-  'made-up-ana': ['Northside', 'adult'], 'made-up-ben': ['Northside', 'youth'], 'made-up-cara': ['Southside', 'adult'],
-  'made-up-dev': ['Hilltop', 'youth'], 'made-up-eli': ['Eastgate', 'adult'], 'made-up-fay': ['Southside', 'juniorYouth'],
-  'made-up-lee': ['Northside', 'adult'], 'made-up-kim': ['Hilltop', 'adult'], 'made-up-ola': ['Eastgate', 'adult'],
-  'made-up-hal': ['Southside', 'adult'], 'made-up-ivy': ['Eastgate', 'youth'], 'made-up-jo': ['Hilltop', 'adult'],
-  'made-up-nia': ['Northside', 'youth'], 'made-up-ben-2': ['Hilltop', 'adult'], [ME]: ['Northside', 'adult'],
+  'made-up-ana': ['Northside', 'ADULT'], 'made-up-ben': ['Northside', 'YOUTH'], 'made-up-cara': ['Southside', 'ADULT'],
+  'made-up-dev': ['Hilltop', 'YOUTH'], 'made-up-eli': ['Eastgate', 'ADULT'], 'made-up-fay': ['Southside', 'JUNIOR_YOUTH'],
+  'made-up-lee': ['Northside', 'ADULT'], 'made-up-kim': ['Hilltop', 'ADULT'], 'made-up-ola': ['Eastgate', 'ADULT'],
+  'made-up-hal': ['Southside', 'ADULT'], 'made-up-ivy': ['Eastgate', 'YOUTH'], 'made-up-jo': ['Hilltop', 'ADULT'],
+  'made-up-nia': ['Northside', 'YOUTH'], 'made-up-ben-2': ['Hilltop', 'ADULT'], [ME]: ['Northside', 'ADULT'],
 };
 
 // Obviously fake: 555 numbers and example.com, which the commit checks let through.
@@ -218,6 +218,9 @@ function initialStore() {
       { id: 'made-up-change-3', status: 'failed', summary: 'New study circle: Book 3', book: 'Book 3', startDate: '2026-12-21', participantCount: 2, tutorFirstNames: ['Sam'] },
       { id: 'made-up-change-4', status: 'unknown', summary: 'New study circle: Book 4', book: 'Book 4', startDate: '2026-12-22', participantCount: 1, tutorFirstNames: ['Sam'] },
     ] as CircleCreate[],
+    // Changes to Riverside's people asked for and not read back from SRP: one SRP refused, to dismiss.
+    changes: { 'made-up-riverside': [{ id: 'made-up-change-r1', status: 'refused', summary: 'Add Jo Placeholder to Riverside Book 1' }] } as
+      Record<string, CircleChange[]>,
     // Sam's own notes on sections, which only Sam sees.
     myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as
       Record<string, { text: string; updatedAt: string }>,
@@ -225,7 +228,7 @@ function initialStore() {
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV4?: ReturnType<typeof initialStore> }).madeUpStoreV4 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV5?: ReturnType<typeof initialStore> }).madeUpStoreV5 ??= initialStore());
 
 function find<T>(items: T[], match: (item: T) => boolean): T {
   const item = items.find(match);
@@ -513,10 +516,45 @@ export const madeUp: TutorData = {
     };
   },
 
+  // Any of Sam's changes: a start, or one to a circle's people.
   dismissCircleCreate: async id => {
-    const c = find(store.creates, create => create.id === id);
+    const list = [store.creates, ...Object.values(store.changes)].find(l => l.some(c => c.id === id));
+    const c = find<CircleCreate | CircleChange>(list ?? [], change => change.id === id);
     if (c.status === 'waiting') throw refused('NOT_FINISHED');
-    store.creates.splice(store.creates.indexOf(c), 1);
+    list!.splice(list!.findIndex(change => change.id === id), 1);
+  },
+
+  // As cluster-notebook's activity(id) for a tutor: their own open circle only. A change waits for SRP, so the roster
+  // stays as it was, with the change shown above it.
+  getCircleRosters: async id => {
+    const c = find(myCircles(), circle => circle.id === id);
+    const roster = (role: Member['role']): ActivityRoster => {
+      const people = onRoster(c).filter(m => m.role === role).map(m => {
+        const [firstName, ...rest] = m.name.split(' ');
+        return {
+          individualId: m.personId, firstName, familyName: rest.join(' ') || null, coFacilitator: null, completed: null, current: true,
+          archivedAt: null, inSrp: inSrp(m.personId), possibleMatch: m.possibleMatch ?? false, canRemove: m.personId !== null,
+        };
+      });
+      const others = role === 'participant' ? c.others ?? 0 : 0;
+      return { people, others, outsideRegion: 0, total: people.length + others };
+    };
+    return { id, title: c.title, tutors: roster('tutor'), participants: roster('participant'), canAdd: true, changes: store.changes[id] ?? [] };
+  },
+
+  changeCirclePerson: async ({ action, circleId, individualId, role }) => {
+    const c = myCircles().find(circle => circle.id === circleId);
+    if (!c) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    const on = onRoster(c).some(m => m.personId === individualId && m.role === (role === 'FACILITATOR' ? 'tutor' : 'participant'));
+    if (action === 'add' && on) throw refused('ALREADY_ON_ITEM');
+    if (action === 'remove' && !on) throw refused('NOT_ON_ITEM');
+    const name = NAMES[individualId] ?? 'Someone';
+    const change: CircleChange = {
+      id: `made-up-change-${circleId}-${Date.now()}`, status: 'waiting',
+      summary: action === 'add' ? `Add ${name} to ${c.title}` : `Remove ${name} from ${c.title}`,
+    };
+    (store.changes[circleId] ??= []).push(change);
+    return { id: change.id };
   },
 
   getStudyItems: async () => BOOKS.map((b, i) => ({ name: `Book ${b.key}`, shortName: b.key, title: b.title, sequence: i + 1 })),
@@ -541,7 +579,10 @@ export const madeUp: TutorData = {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     return Object.entries(NAMES)
       .filter(([, name]) => words.every(w => name.toLowerCase().includes(w)))
-      .map(([id, name]): FoundPerson => ({ id, name, placeName: PLACED[id]?.[0] ?? null, ageCategory: PLACED[id]?.[1] ?? null }))
+      .map(([id, name]): FoundPerson => {
+        const [place, ageCategory] = PLACED[id] ?? ['', null];
+        return { id, name, place, homeNucleus: PLACE_KINDS[place] === 'nucleus' ? place : null, inSrp: inSrp(id), ageCategory };
+      })
       .sort((a, b) => a.name.split(' ').reverse().join(' ').localeCompare(b.name.split(' ').reverse().join(' ')))
       .slice(0, limit);
   },

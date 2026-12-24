@@ -1,7 +1,7 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
 import type {
-  AccountState, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
+  CircleRosters, FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -87,19 +87,51 @@ const CREATE_CIRCLE = gql('CreateCircle', `mutation CreateCircle($startDate: Dat
 
 // People to put on a study circle: everyone placed in the place's cluster, for a tutor of a circle there (#625).
 const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!, $search: String!, $limit: Int!) {
-  individuals(placeId: $placeId, search: $search, limit: $limit) { id firstName familyName nickname ageCategory place { name } }
+  individuals(placeId: $placeId, search: $search, limit: $limit) { id firstName familyName nickname ageCategory inSrp place { name homeNucleus } }
 }`);
 
-const AGE_CATEGORIES: Record<string, AgeCategory> = { CHILD: 'child', JUNIOR_YOUTH: 'juniorYouth', YOUTH: 'youth', ADULT: 'adult' };
+// A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
+const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total';
+const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
+  activity(id: $id) { id title changeKinds facilitators { ${ROSTER} } participants { ${ROSTER} } pendingChanges { id status code summary } }
+}`);
+
+const ADD_CIRCLE_PERSON = gql('AddCirclePerson', `mutation AddCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+  addActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
+}`);
+
+const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+  removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
+}`);
+
+interface ApiCircleRosters {
+  id: string; title: string; changeKinds: string[]; facilitators: ActivityRoster; participants: ActivityRoster;
+  pendingChanges: { id: string; status: string; code: string | null; summary: string }[];
+}
+
+/** Its rosters, whether the caller may add, and its changes still to show. */
+export function circleRosters(a: ApiCircleRosters): CircleRosters {
+  return {
+    id: a.id, title: a.title, tutors: a.facilitators, participants: a.participants, canAdd: a.changeKinds.includes('ADD_PERSON'),
+    changes: a.pendingChanges.flatMap(c => {
+      const status = changeStatus(c.status, c.code);
+      return status ? [{ id: c.id, status, summary: c.summary }] : [];
+    }),
+  };
+}
+
+const AGE_CATEGORIES: AgeCategory[] = ['CHILD', 'JUNIOR_YOUTH', 'YOUTH', 'ADULT'];
 
 interface ApiFoundPerson {
-  id: string; firstName: string | null; familyName: string | null; nickname: string | null; ageCategory: string | null; place: { name: string } | null;
+  id: string; firstName: string | null; familyName: string | null; nickname: string | null; ageCategory: string | null; inSrp: boolean;
+  place: { name: string; homeNucleus: string | null } | null;
 }
 
 /** A found person by first and family name, else their nickname. */
 export function foundPerson(p: ApiFoundPerson): FoundPerson {
   const name = [p.firstName, p.familyName].filter(Boolean).join(' ') || p.nickname || '';
-  return { id: p.id, name, placeName: p.place?.name ?? null, ageCategory: (p.ageCategory && AGE_CATEGORIES[p.ageCategory]) || null };
+  const ageCategory = AGE_CATEGORIES.find(a => a === p.ageCategory) ?? null;
+  return { id: p.id, name, place: p.place?.name ?? '', homeNucleus: p.place?.homeNucleus ?? null, inSrp: p.inSrp, ageCategory };
 }
 
 type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER';
@@ -112,9 +144,12 @@ interface ApiCircleCreate {
 const CREATE_STATUS: Record<string, CircleCreate['status']> = { PENDING: 'waiting', SENDING: 'waiting', REFUSED: 'refused', FAILED: 'failed' };
 
 /** A study circle's start as the cards show it; null for other activities, and for done or cancelled ones. */
+/** A change's state for a tutor; null once done or cancelled. FAILED with OUTCOME_UNKNOWN: SRP didn't answer, so it may or may not have done it. */
+export const changeStatus = (status: string, code: string | null): CircleCreate['status'] | null =>
+  status === 'FAILED' && code === 'OUTCOME_UNKNOWN' ? 'unknown' : CREATE_STATUS[status] ?? null;
+
 export function circleCreate(c: ApiCircleCreate): CircleCreate | null {
-  // FAILED with OUTCOME_UNKNOWN: SRP didn't answer, so it may or may not have made the circle.
-  const status = c.status === 'FAILED' && c.code === 'OUTCOME_UNKNOWN' ? 'unknown' : CREATE_STATUS[c.status];
+  const status = changeStatus(c.status, c.code);
   if (c.activityType !== 'sc' || !status) return null;
   return {
     id: c.id, status, summary: c.summary, book: c.item?.name ?? null, startDate: c.startDate,
@@ -297,6 +332,18 @@ export const api: TutorData = {
 
   dismissCircleCreate: async id => {
     await request(DISMISS_ACTIVITY_CHANGE, { changeId: id });
+  },
+
+  getCircleRosters: async id => {
+    const { activity } = await request<{ activity: ApiCircleRosters | null }>(CIRCLE_ROSTERS, { id });
+    if (!activity) throw new NotFoundError('no such circle the caller tutors');
+    return circleRosters(activity);
+  },
+
+  changeCirclePerson: async ({ action, circleId, individualId, role }) => {
+    const variables = { activityId: circleId, individualId, role };
+    if (action === 'add') return { id: (await request<{ addActivityPerson: { id: string } }>(ADD_CIRCLE_PERSON, variables)).addActivityPerson.id };
+    return { id: (await request<{ removeActivityPerson: { id: string } }>(REMOVE_CIRCLE_PERSON, variables)).removeActivityPerson.id };
   },
 
   getStudyItems: async () => (await request<{ studyItems: { name: string | null; shortName: string; title: string | null; sequence: number | null }[] }>(STUDY_ITEMS))
