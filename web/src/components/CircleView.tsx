@@ -3,10 +3,20 @@ import { useTranslations } from 'next-intl';
 import type { Circle } from '@/lib/clusterNotebook/types';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
+import EarlierGatherings from './EarlierGatherings';
 import SrpMarks from './SrpMarks';
 import { useText } from './useText';
 
 const gatheringHref = (circleId: string, id: string) => `/circles/${encodeURIComponent(circleId)}/gatherings/${encodeURIComponent(id)}`;
+/** Where a new gathering of the circle is recorded. */
+export const recordHref = (circleId: string) => `/circles/${encodeURIComponent(circleId)}/gatherings/new` as const;
+
+/** The circle's gatherings; "+ Add" in the heading only for those who may record one, as with the button at the top. */
+export function CircleGatherings({ circle }: { circle: Circle }) {
+  const t = useTranslations('circle');
+  return <EarlierGatherings circleId={circle.id} gatherings={circle.gatherings} title={t('gatherings')}
+    addHref={circle.canRecord ? recordHref(circle.id) : undefined} />;
+}
 
 /** What the circle studies, and how many participants it has. */
 export function CircleCovers({ circle }: { circle: Circle }) {
