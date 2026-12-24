@@ -9,8 +9,6 @@ const { router } = vi.hoisted(() => ({ router: { replace: vi.fn(), refresh: vi.f
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/circles/new', useSearchParams: () => new URLSearchParams() }));
 
 import NewCircle from './NewCircle';
-import PersonPicker from './PersonPicker';
-import { ActivityUiProvider } from '@kalantar-bahai/activity-ui';
 
 const hill: CreatePlace = { id: 'l1', name: 'Hilltop', kind: 'locality' };
 const north: CreatePlace = { id: 'n1', name: 'Northside', kind: 'nucleus' };
@@ -79,51 +77,43 @@ describe('a new study circle', () => {
   });
 });
 
-describe('the person picker', () => {
-  const ui = { client: { studyItems: vi.fn() }, Screen: () => null, PersonPicker };
-  const picker = (onPick = vi.fn()) => show(
-    <ActivityUiProvider value={ui}><PersonPicker owner={{ place: 'n1', name: 'Northside', cluster: '' }} allowNew={false} onPick={onPick} placeholder="Search everyone in the cluster" /></ActivityUiProvider>,
-  );
+describe('the person search on a step', () => {
+  const toTutors = async () => {
+    await act(async () => { show(<NewCircle places={[north]} back="/" />); });
+    await next(/Next: tutors/);
+  };
 
-  test('finds people of the place\'s cluster by name, with place and age group; a tap picks one and clears the search', async () => {
+  test("finds people of the place's cluster through this app's route, with place and age group; a tap adds one", async () => {
+    await toTutors();
     vi.useFakeTimers();
     fetchMock.mockImplementation(() => json({ people: [
-      { id: 'p1', name: 'Ben Sample', placeName: 'Northside', ageCategory: 'youth' },
-      { id: 'p2', name: 'Ben Sample', placeName: 'Hilltop', ageCategory: null },
+      { id: 'p1', name: 'Ben Sample', place: 'Northside', homeNucleus: 'Northside', inSrp: true, ageCategory: 'YOUTH' },
+      { id: 'p2', name: 'Ben Sample', place: 'Hilltop', homeNucleus: null, inSrp: false, ageCategory: null },
     ] }));
-    const onPick = vi.fn();
-    picker(onPick);
-    const box = screen.getByRole('searchbox', { name: 'Find a person' });
-    fireEvent.change(box, { target: { value: 'b' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find a person' }), { target: { value: 'ben s' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.change(box, { target: { value: 'ben s' } });
-    expect(screen.getByText('Searching…')).toBeTruthy();
-    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/activity/people?place=n1&q=ben+s&limit=21');
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/activity/people?place=n1&q=ben+s&limit=21');
     expect(screen.getByText('Northside · Youth')).toBeTruthy();
-    expect(screen.getByText('Hilltop')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add Ben Sample' })[1]);
-    expect(onPick).toHaveBeenCalledWith({ id: 'p2', name: 'Ben Sample' });
-    expect((box as HTMLInputElement).value).toBe('');
+    // Someone SRP doesn't have yet: the red dot after the name.
+    expect(screen.getAllByRole('img', { name: /SRP/ })).toHaveLength(1);
+    await act(async () => fireEvent.click(screen.getByText('Hilltop')));
+    expect(screen.getByRole('button', { name: 'Remove Ben Sample' })).toBeTruthy();
+    // No "Add “ben s”…": a person SRP doesn't have comes with the create-person form.
+    expect(screen.queryByText(/Add “/)).toBeNull();
   });
 
-  test('says when no one matches, when there are more, and when the search fails', async () => {
+  test('says there are more, and why a search failed', async () => {
+    await toTutors();
     vi.useFakeTimers();
-    picker();
-    const box = screen.getByRole('searchbox');
-    fetchMock.mockImplementationOnce(() => json({ people: [] }));
-    fireEvent.change(box, { target: { value: 'zz' } });
-    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    expect(screen.getByText('No one by that name.')).toBeTruthy();
-    fetchMock.mockImplementationOnce(() => json({ people: Array.from({ length: 21 }, (_, i) => ({ id: `p${i}`, name: `A${i}`, placeName: null, ageCategory: null })) }));
+    fetchMock.mockImplementationOnce(() => json({ people: Array.from({ length: 21 }, (_, i) => ({ id: `p${i}`, name: `A${i}`, place: 'X', homeNucleus: null, inSrp: true, ageCategory: null })) }));
+    const box = screen.getByRole('textbox', { name: 'Find a person' });
     fireEvent.change(box, { target: { value: 'aa' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    expect(screen.getAllByRole('button')).toHaveLength(20);
-    expect(screen.getByText('Others match too: type more of the name.')).toBeTruthy();
+    expect(screen.getAllByText('X')).toHaveLength(20);
+    expect(screen.getByText('Keep typing to narrow the list.')).toBeTruthy();
     fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
     fireEvent.change(box, { target: { value: 'ab' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    expect(screen.getByRole('alert').textContent).toBe('Couldn’t reach the server. Try again in a moment.');
+    expect(screen.getByText('Couldn’t reach the server. Try again in a moment.')).toBeTruthy();
   });
 });

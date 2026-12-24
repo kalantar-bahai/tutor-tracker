@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { CircleCreate } from './clusterNotebook/types';
-import { newCircleBack, newCircleHref, shownCreates } from './circleStarts';
+import { circleBack, circlePeopleBack, circlePeopleHref, newCircleBack, newCircleHref, shownCreates } from './circleStarts';
 
 describe('starting a study circle', () => {
   test('"+ Add" opens the new circle page, which comes back to the tab it was opened from', () => {
@@ -10,6 +10,15 @@ describe('starting a study circle', () => {
     expect(newCircleBack(undefined)).toBe('/');
     expect(newCircleBack('accompanying')).toBe('/?tab=accompanying');
     expect(newCircleBack(['accompanying'])).toBe('/');
+  });
+
+  test("a circle's people page keeps where the circle was opened from, and goes back to it", () => {
+    expect(circlePeopleHref('c 1', undefined)).toBe('/circles/c%201/people');
+    expect(circlePeopleHref('c', 'accompanying')).toBe('/circles/c/people?from=accompanying');
+    expect(circlePeopleBack('c', undefined)).toBe('/circles/c');
+    expect(circlePeopleBack('c', 'accompanying')).toBe('/circles/c?from=accompanying');
+    expect(circleBack('accompanying')).toBe('/?tab=accompanying');
+    expect(circleBack(undefined)).toBe('/');
   });
 
   test('the card shows waiting starts, and refused or failed ones only while the switch is on', () => {

@@ -248,13 +248,57 @@ describe('starting a study circle (cluster-notebook #625)', () => {
 
   test('a found person has a name, their place and age group', async () => {
     request.mockResolvedValue({ individuals: [
-      { id: 'p1', firstName: 'Ana', familyName: 'Example', nickname: null, ageCategory: 'JUNIOR_YOUTH', place: { name: 'North' } },
-      { id: 'p2', firstName: null, familyName: null, nickname: 'Bo', ageCategory: null, place: null },
+      { id: 'p1', firstName: 'Ana', familyName: 'Example', nickname: null, ageCategory: 'JUNIOR_YOUTH', inSrp: true, place: { name: 'North', homeNucleus: 'North' } },
+      { id: 'p2', firstName: null, familyName: null, nickname: 'Bo', ageCategory: 'ELDER', inSrp: false, place: null },
     ] });
     expect(await api.searchPeople('l1', 'a', 21)).toEqual([
-      { id: 'p1', name: 'Ana Example', placeName: 'North', ageCategory: 'juniorYouth' },
-      { id: 'p2', name: 'Bo', placeName: null, ageCategory: null },
+      { id: 'p1', name: 'Ana Example', place: 'North', homeNucleus: 'North', inSrp: true, ageCategory: 'JUNIOR_YOUTH' },
+      { id: 'p2', name: 'Bo', place: '', homeNucleus: null, inSrp: false, ageCategory: null },
     ]);
     expect(request.mock.calls[0][1]).toEqual({ placeId: 'l1', search: 'a', limit: 21 });
+  });
+});
+
+describe("a circle's people (#42 step 2)", () => {
+  const roster = (people: Record<string, unknown>[] = []) => ({ people, others: 0, outsideRegion: 0, total: people.length });
+  const activity = (over: Record<string, unknown> = {}) => ({
+    id: 'c', title: 'Riverside', changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], facilitators: roster([{ individualId: 't', firstName: 'Sam' }]),
+    participants: roster(), pendingChanges: [], ...over,
+  });
+
+  test('its rosters come as cluster-notebook sends them; "+ Add" with ADD_PERSON', async () => {
+    request.mockResolvedValue({ activity: activity() });
+    const c = await api.getCircleRosters('c');
+    expect(c).toMatchObject({ id: 'c', title: 'Riverside', canAdd: true, changes: [] });
+    expect(c.tutors.people[0]).toMatchObject({ individualId: 't', firstName: 'Sam' });
+    expect(request.mock.calls[0][1]).toEqual({ id: 'c' });
+    request.mockResolvedValue({ activity: activity({ changeKinds: ['REMOVE_PERSON'] }) });
+    expect((await api.getCircleRosters('c')).canAdd).toBe(false);
+  });
+
+  test("its changes: open ones wait, refused and failed ones stay to dismiss, done and cancelled ones don't show", async () => {
+    const change = (id: string, status: string, code: string | null = null) => ({ id, status, code, summary: `Add ${id}` });
+    request.mockResolvedValue({ activity: activity({ pendingChanges: [
+      change('a', 'PENDING'), change('b', 'SENDING'), change('c', 'REFUSED'), change('d', 'FAILED'), change('e', 'FAILED', 'OUTCOME_UNKNOWN'),
+      change('f', 'DONE', 'KEPT_HERE'), change('g', 'CANCELLED'),
+    ] }) });
+    expect((await api.getCircleRosters('c')).changes.map(c => [c.id, c.status])).toEqual([
+      ['a', 'waiting'], ['b', 'waiting'], ['c', 'refused'], ['d', 'failed'], ['e', 'unknown'],
+    ]);
+  });
+
+  test('a completed circle, or one they no longer tutor, is not found', async () => {
+    request.mockResolvedValue({ activity: null });
+    await expect(api.getCircleRosters('c')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  test('adding and taking off send the circle, the person and the role', async () => {
+    request.mockResolvedValue({ addActivityPerson: { id: 'ch1' }, removeActivityPerson: { id: 'ch2' } });
+    expect(await api.changeCirclePerson({ action: 'add', circleId: 'c', individualId: 'p', role: 'PARTICIPANT' })).toEqual({ id: 'ch1' });
+    expect(await api.changeCirclePerson({ action: 'remove', circleId: 'c', individualId: 't', role: 'FACILITATOR' })).toEqual({ id: 'ch2' });
+    expect(request.mock.calls.map(call => [/mutation (\w+)/.exec(call[0])![1], call[1]])).toEqual([
+      ['AddCirclePerson', { activityId: 'c', individualId: 'p', role: 'PARTICIPANT' }],
+      ['RemoveCirclePerson', { activityId: 'c', individualId: 't', role: 'FACILITATOR' }],
+    ]);
   });
 });

@@ -1,14 +1,14 @@
 'use client';
 
-import { ACTIVITY_TYPES, ActivityUiProvider, CreateFlow, type ActivityUi } from '@kalantar-bahai/activity-ui';
+import { ACTIVITY_TYPES, ActivityUiProvider, CreateFlow } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo, useRef, useState } from 'react';
-import { activityClient, sendChange } from '@/lib/activityClient';
+import { useRef, useState } from 'react';
+import { sendChange } from '@/lib/activityClient';
 import type { CreatePlace } from '@/lib/clusterNotebook/types';
 import ActivityScreen from './ActivityScreen';
+import { useTutorActivityUi } from './ActivitySlots';
 import { backReaches } from './BackLink';
-import PersonPicker from './PersonPicker';
 
 const STUDY_CIRCLE = ACTIVITY_TYPES.find(type => type.code === 'sc')!;
 
@@ -23,7 +23,7 @@ export default function NewCircle({ places, back }: { places: CreatePlace[]; bac
   const [chosen, setChosen] = useState<CreatePlace | null>(null);
   // Set by send and read by the close that follows it at once, so a ref, not state.
   const sent = useRef(false);
-  const ui = useMemo<ActivityUi>(() => ({ client: activityClient(p => t(`problem.${p}`)), Screen: ActivityScreen, PersonPicker }), [t]);
+  const ui = useTutorActivityUi();
 
   const leave = () => {
     if (sent.current) {
