@@ -22,8 +22,8 @@ test('names match by every word, ignoring case and accents', () => {
 });
 
 describe('the gathering form', () => {
-  const ana = { attendeeKey: 'ka', individualId: 'a', displayName: 'Ana Example', role: 'participant' as const };
-  const ben = { attendeeKey: 'kb', individualId: null, displayName: 'Ben Sample', role: 'participant' as const };
+  const ana = { attendeeKey: 'ka', individualId: 'a', displayName: 'Ana Example', role: 'participant' as const, inSrp: true, possibleMatch: false };
+  const ben = { attendeeKey: 'kb', individualId: null, displayName: 'Ben Sample', role: 'participant' as const, inSrp: true, possibleMatch: false };
   test('keeps someone who came whose key is not on the roster now', () => {
     expect(people([ana], [ana, ben])).toEqual([{ ...ana, offRoster: false }, { ...ben, offRoster: true }]);
   });

@@ -15,11 +15,11 @@ import TutorList from './TutorList';
 const book = { key: '1', number: 1, title: 'Reflections' };
 const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
   id, title: id, completed: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
-  tutors: [{ individualId: 't', displayName: 'Tia Tutor', account: 'hasAccount' }],
+  tutors: [{ individualId: 't', displayName: 'Tia Tutor', account: 'hasAccount', inSrp: true }],
   participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: '2026-12-15', ...more,
 });
 const tutor = (id: string, displayName: string, more: Partial<StudyTutor> = {}): StudyTutor => ({
-  individualId: id, displayName, account: 'none', openCircles: 1, completedCircles: 0, lastGatheringOn: '2026-12-15', ...more,
+  individualId: id, displayName, account: 'none', inSrp: true, openCircles: 1, completedCircles: 0, lastGatheringOn: '2026-12-15', ...more,
 });
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 const TODAY = '2026-12-23';
@@ -60,6 +60,13 @@ describe('circles in your areas', () => {
       'Last gathering Tue, Dec 15, 2026',
     ]);
     expect(within(row).getByRole('img', { name: 'Can sign in' })).toBeTruthy();
+    expect(within(row).queryByRole('img', { name: 'Not linked to SRP yet' })).toBeNull();
+  });
+
+  test('a tutor kept on the circle here only, whom SRP does not have on it, gets a red dot', () => {
+    show(<AreaCircles circles={[circle('a', { tutors: [{ individualId: 'n', displayName: 'Nia New', account: 'none', inSrp: false }] })]} today={TODAY} />);
+    open(/Northside/);
+    expect(within(screen.getByRole('link')).getByRole('img', { name: 'Not linked to SRP yet' })).toBeTruthy();
   });
 
   test('age colours an active start: green, dark yellow from 6 months, red from a year; a completed one stays grey', () => {
@@ -82,7 +89,7 @@ describe('circles in your areas', () => {
 
   test('no start date: the place alone, and last in its place; no sections set up: no "n of m"; a tutor not held: no icon', () => {
     show(<AreaCircles circles={[
-      circle('none', { startedOn: null, sectionTotal: 0, tutors: [{ individualId: null, displayName: 'Pat Unheld', account: 'hasAccount' }] }),
+      circle('none', { startedOn: null, sectionTotal: 0, tutors: [{ individualId: null, displayName: 'Pat Unheld', account: 'hasAccount', inSrp: true }] }),
       circle('dated'),
     ]} today={TODAY} />);
     open(/Northside/);
@@ -163,6 +170,12 @@ describe('tutors', () => {
       '▶Ben Invited2 active · 1 completed · Last gathering Tue, Dec 15, 2026',
     ]);
     expect(within(rows[1]).getByRole('img', { name: 'Invited, not yet signed in' })).toBeTruthy();
+  });
+
+  test('a tutor SRP does not have yet gets a red dot', () => {
+    show(<TutorList tutors={[...tutors, tutor('n', 'Nia New', { inSrp: false })]} />);
+    const dots = screen.getAllByRole('button').map(r => within(r).queryAllByRole('img', { name: 'Not linked to SRP yet' }).length);
+    expect(dots).toEqual([0, 0, 1]);
   });
 
   test('search by name', () => {

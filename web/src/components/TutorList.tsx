@@ -85,7 +85,7 @@ export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
                   className="flex min-h-11 w-full items-start gap-2 px-4 py-3 text-left">
                   <span aria-hidden="true" className="w-3 shrink-0 pt-[3px] text-xs text-[#2c5282]">{open ? '▼' : '▶'}</span>
                   <span className="flex flex-col gap-[2px]">
-                    <span className="text-[15px]"><TutorName name={tutor.displayName} account={tutor.account} held /></span>
+                    <span className="text-[15px]"><TutorName name={tutor.displayName} account={tutor.account} held inSrp={tutor.inSrp} /></span>
                     <span className="text-[13px] text-[#4a5568]">
                       {[
                         t('tutorCounts', { open: tutor.openCircles, completed: tutor.completedCircles }),

@@ -7,6 +7,7 @@ import ContactDetails from '@/components/ContactDetails';
 import NoteList from '@/components/NoteList';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
+import { SrpDot } from '@/components/SrpMarks';
 import { getProgress } from '@/lib/clusterNotebook';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
@@ -21,7 +22,7 @@ export default async function Person({ params, searchParams }: PageProps<'/peopl
   return (
     <>
       {/* Opened from a circle's roster, ‹ returns to that circle. */}
-      <AppHeader title={person.displayName} back="/" alsoBackTo={['/circles/']} />
+      <AppHeader title={person.displayName} titleAfter={<SrpDot inSrp={person.inSrp} />} back="/" alsoBackTo={['/circles/']} />
       <Page>
         {person.contact && <ContactDetails contact={person.contact} />}
         {chosen ? (
