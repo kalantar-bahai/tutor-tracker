@@ -1,5 +1,8 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
-import type { AccountState, BookRef, Circle, CircleOverview, GatheringInput, Member, Me, Note, Progress, SectionRef, TutorData } from './types';
+import type {
+  AccountState, BookRef, Circle, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note, Progress,
+  SectionRef, StudyRole, TutorData,
+} from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
 export class NotFoundError extends Error {}
@@ -80,6 +83,34 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
   tutors: c.tutors.map(t => ({ individualId: t.id, displayName: t.name, account: accountState(t.accountState) })),
   participantCount: c.participantCount, sectionsDone: c.sectionsDone, sectionTotal: c.sectionTotal, lastGatheringOn: c.lastGatheringOn,
 });
+
+// My study (cluster-notebook #618, as planned; check against its schema when it lands).
+const MY_STUDY_CIRCLE = `circle { ${CIRCLE_OVERVIEW} } role current completedOn`;
+
+const MY_STUDY = gql('MyStudy', `query MyStudy {
+  myStudy {
+    circles { ${MY_STUDY_CIRCLE} }
+    books { book { ${BOOK} } sections { ${SECTION} studied occasions { date circleId circleTitle tutors role } } }
+  }
+  mySectionNotes { sectionId text updatedAt }
+}`);
+
+const MY_CIRCLE = gql('MyCircle', `query MyCircle($id: String!) {
+  myCircle(id: $id) {
+    ${MY_STUDY_CIRCLE}
+    roster { displayName role inSrp isYou } rosterOthers
+    gatherings { date sections { ${SECTION} } youCame attendees { displayName role isYou } attendeesOthers }
+  }
+}`);
+
+const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($sectionId: String!, $text: String!) {
+  setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
+}`);
+
+interface ApiMyStudyCircle { circle: ApiCircleOverview; role: string; current: boolean; completedOn: string | null }
+const studyRole = (role: string): StudyRole => (role === 'facilitator' ? 'tutor' : 'participant');
+const myStudyCircle = (c: ApiMyStudyCircle): MyStudyCircle =>
+  ({ ...overview(c.circle), role: studyRole(c.role), current: c.current, completedOn: c.completedOn });
 
 const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>
   (await request<{ studyCircles: ApiCircleOverview[] }>(STUDY_CIRCLES, { includeCompleted, tutorId })).studyCircles.map(overview);
@@ -167,6 +198,37 @@ export function editInsteadOf(input: GatheringInput, error: unknown): GatheringI
 
 
 export const api: TutorData = {
+  getMyStudy: async () => {
+    const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: {
+      circles: ApiMyStudyCircle[];
+      books: { book: BookRef; sections: (SectionRef & { studied: boolean;
+        occasions: { date: string; circleId: string; circleTitle: string; tutors: string[]; role: string }[] })[] }[];
+    } | null }>(MY_STUDY);
+    if (!data.myStudy) return { circles: [], books: [], notes: [] };
+    return {
+      circles: data.myStudy.circles.map(myStudyCircle), notes: data.mySectionNotes,
+      books: data.myStudy.books.map(b => ({ book: b.book, sections: b.sections.map(({ occasions, ...s }) => ({
+        ...s, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
+      })) })),
+    } satisfies MyStudy;
+  },
+
+  getMyCircle: async id => {
+    const c = found((await request<{ myCircle: (ApiMyStudyCircle & {
+      roster: { displayName: string; role: string; inSrp: boolean; isYou: boolean }[]; rosterOthers: number;
+      gatherings: { date: string; sections: SectionRef[]; youCame: boolean;
+        attendees: { displayName: string; role: string; isYou: boolean }[]; attendeesOthers: number }[];
+    }) | null }>(MY_CIRCLE, { id })).myCircle);
+    return {
+      summary: myStudyCircle(c), rosterOthers: c.rosterOthers,
+      roster: c.roster.map(p => ({ ...p, role: studyRole(p.role) })),
+      gatherings: c.gatherings.map(g => ({ ...g, attendees: g.attendees.map(p => ({ ...p, role: studyRole(p.role) })) })),
+    } satisfies MyCircle;
+  },
+
+  setMySectionNote: async (sectionId, text) =>
+    (await request<{ setMySectionNote: MySectionNote | null }>(SET_MY_SECTION_NOTE, { sectionId, text })).setMySectionNote,
+
   canAccompany: async () => (await request<{ canAccompany: boolean }>(CAN_ACCOMPANY)).canAccompany,
   getAreaCircles: includeCompleted => studyCircles(includeCompleted, null),
   getTutorCircles: individualId => studyCircles(true, individualId),

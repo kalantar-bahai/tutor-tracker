@@ -5,13 +5,14 @@ import AppHeader from '@/components/AppHeader';
 import AreaCircles from '@/components/AreaCircles';
 import CircleList from '@/components/CircleList';
 import HomeTabs from '@/components/HomeTabs';
+import { AllBooks, YourBooks } from '@/components/MyStudy';
 import Page, { Hint } from '@/components/Page';
 import ParticipantList from '@/components/ParticipantList';
 import ProblemCard from '@/components/ProblemCard';
 import TutorList from '@/components/TutorList';
-import { tabOf, todayOf } from '@/lib/accompanying';
+import { homeTabs, tabOf, todayOf } from '@/lib/accompanying';
 import {
-  canAccompany, displayName, getAreaCircles, getMe, getMyCircles, getMyParticipants, getStudyTutors,
+  canAccompany, displayName, getAreaCircles, getMe, getMyCircles, getMyParticipants, getMyStudy, getStudyTutors,
 } from '@/lib/clusterNotebook';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
@@ -54,6 +55,19 @@ async function Accompanying() {
   );
 }
 
+async function MyStudyTab() {
+  const t = await getTranslations('study');
+  const study = await load('getMyStudy', getMyStudy);
+  if (study.problem) return <ProblemCard problem={study.problem} />;
+  return (
+    <>
+      <AllBooks books={study.data.books} />
+      <YourBooks study={study.data} />
+      <Hint>{t('fromCircles')}</Hint>
+    </>
+  );
+}
+
 export default async function Home({ searchParams }: PageProps<'/'>) {
   await requireSignedIn();
   const t = await getTranslations();
@@ -63,7 +77,9 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
   // A failed check hides the tab; My circles still works.
   const accompanies = accompany.data === true;
   const notLinked = me.data === null;
-  const tab = tabOf(asked, accompanies, notLinked || circles.data?.length === 0);
+  // A failed load of the circles still offers My circles, to say so there.
+  const tabs = homeTabs({ tutors: !notLinked && circles.data?.length !== 0, accompanies });
+  const tab = tabOf(asked, tabs);
   return (
     <>
       <AppHeader title={t('app.name')} subtitle={me.data ? t('home.signedInAs', { name: displayName(me.data) }) : undefined}>
@@ -71,8 +87,9 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
       </AppHeader>
       <Page>
         <KeepScrollPosition key={tab} />
-        {accompanies && <HomeTabs current={tab} />}
+        {tabs.length > 1 && <HomeTabs tabs={tabs} current={tab} />}
         {tab === 'accompanying' ? <Accompanying />
+          : tab === 'study' ? (notLinked ? <p>{t('study.notLinked')}</p> : <MyStudyTab />)
           : notLinked ? <p>{t('home.notLinked')}</p>
           : circles.problem ? <ProblemCard problem={circles.problem} />
           : <MyCircles circles={circles.data} />}

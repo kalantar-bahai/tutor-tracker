@@ -200,6 +200,52 @@ export interface StudyTutor {
   lastGatheringOn: string | null;
 }
 
+// My study (cluster-notebook #618): a person's own study record, their circles, and their private section notes.
+
+export type StudyRole = 'tutor' | 'participant';
+
+/** One of the caller's circles, open or completed, in any role. */
+export interface MyStudyCircle extends CircleOverview {
+  role: StudyRole;
+  /** On its roster now: with an open circle, "Studying now". */
+  current: boolean;
+  /** A completed circle's end date; null: not completed, or not recorded. */
+  completedOn: string | null;
+}
+
+/** A gathering where the caller studied (or tutored) a section. */
+export interface StudyOccasion { date: string; circleId: string; circleTitle: string; tutorNames: string[]; role: StudyRole }
+
+export interface MyStudySection extends SectionRef { studied: boolean; occasions: StudyOccasion[] }
+
+/** Every book in the book list, in its order; `sections` is empty for one not set up yet. */
+export interface MyStudyBook { book: BookRef; sections: MyStudySection[] }
+
+/** A note only its writer sees, on a section of their own study. */
+export interface MySectionNote { sectionId: string; text: string; updatedAt: string }
+
+export interface MyStudy { circles: MyStudyCircle[]; books: MyStudyBook[]; notes: MySectionNote[] }
+
+export interface MyCirclePerson { displayName: string; role: StudyRole; inSrp: boolean; isYou: boolean }
+
+export interface MyCircleGathering {
+  date: string;
+  sections: SectionRef[];
+  youCame: boolean;
+  attendees: Omit<MyCirclePerson, 'inSrp'>[];
+  /** Those who came whom the caller can't see by name. */
+  attendeesOthers: number;
+}
+
+/** One of the caller's circles from their side: names only, never contact details or notes. */
+export interface MyCircle {
+  summary: MyStudyCircle;
+  roster: MyCirclePerson[];
+  rosterOthers: number;
+  /** Newest first. */
+  gatherings: MyCircleGathering[];
+}
+
 export interface TutorData {
   getMe(): Promise<Me | null>;
   getMyCircles(): Promise<CircleSummary[]>;
@@ -219,4 +265,10 @@ export interface TutorData {
   getStudyTutors(): Promise<StudyTutor[]>;
   /** One tutor's circles in the caller's areas, open and completed. */
   getTutorCircles(individualId: string): Promise<CircleOverview[]>;
+  /** The caller's own study; empty when their account isn't linked to a person. */
+  getMyStudy(): Promise<MyStudy>;
+  /** One of the caller's circles; NotFoundError for any other. */
+  getMyCircle(id: string): Promise<MyCircle>;
+  /** Sets the caller's note on a section; blank text deletes it (null). */
+  setMySectionNote(sectionId: string, text: string): Promise<MySectionNote | null>;
 }

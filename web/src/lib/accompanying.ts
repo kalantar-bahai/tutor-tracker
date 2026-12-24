@@ -88,11 +88,18 @@ export function ageOf(startedOn: string, today: string): Age {
   return months >= 12 ? 'year' : months >= 6 ? 'halfYear' : 'young';
 }
 
-export type HomeTab = 'mine' | 'accompanying';
+export type HomeTab = 'mine' | 'study' | 'accompanying';
 
-/** The home tab: the one asked for; without one, Accompanying for someone who accompanies but tutors no circle. */
-export function tabOf(asked: unknown, accompanies: boolean, tutorsNone: boolean): HomeTab {
-  if (!accompanies) return 'mine';
-  if (asked === 'mine' || asked === 'accompanying') return asked;
-  return tutorsNone ? 'accompanying' : 'mine';
+/**
+ * The home page's tabs, in order: My circles for someone who tutors a circle, My study for everyone, Accompanying
+ * for someone who may read it.
+ */
+export function homeTabs({ tutors, accompanies }: { tutors: boolean; accompanies: boolean }): HomeTab[] {
+  return [...(tutors ? ['mine' as const] : []), 'study', ...(accompanies ? ['accompanying' as const] : [])];
+}
+
+/** The tab shown: the one asked for, if offered; else My circles, else Accompanying, else My study. */
+export function tabOf(asked: unknown, tabs: HomeTab[]): HomeTab {
+  if (tabs.includes(asked as HomeTab)) return asked as HomeTab;
+  return tabs.includes('mine') ? 'mine' : tabs.includes('accompanying') ? 'accompanying' : 'study';
 }

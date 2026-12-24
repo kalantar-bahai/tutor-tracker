@@ -38,3 +38,11 @@ export function deleteInput(value: unknown): { id: string; version: number } | n
   if (!text(id) || !Number.isInteger(version)) return null;
   return { id, version: version as number };
 }
+
+/** A note of the caller's own on a section, or null when it isn't one. The text as typed: blank deletes the note. */
+export function mySectionNoteInput(value: unknown): { sectionId: string; text: string } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { sectionId, text: words } = value as Record<string, unknown>;
+  if (!text(sectionId) || typeof words !== 'string') return null;
+  return { sectionId, text: words };
+}

@@ -224,8 +224,10 @@ describe('tutors', () => {
 });
 
 test('tabs: links, the current one marked', () => {
-  show(<HomeTabs current="accompanying" />);
+  show(<HomeTabs tabs={['mine', 'study', 'accompanying']} current="accompanying" />);
+  expect(screen.getAllByRole('link').map(l => l.textContent)).toEqual(['My circles', 'My study', 'Accompanying']);
   expect(screen.getByRole('link', { name: 'Accompanying' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('link', { name: 'My study' }).getAttribute('href')).toBe('/?tab=study');
   expect(screen.getByRole('link', { name: 'My circles' }).getAttribute('aria-current')).toBeNull();
   expect(screen.getByRole('link', { name: 'My circles' }).getAttribute('href')).toBe('/?tab=mine');
 });

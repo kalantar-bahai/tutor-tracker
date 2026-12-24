@@ -1,0 +1,43 @@
+import { expect, test } from 'vitest';
+import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
+import { bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
+
+const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
+const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
+  book: book(key),
+  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [] })),
+});
+const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
+  id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
+  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, ...more,
+});
+
+test('a square is labelled by the book number, a branch course as "3·1"', () => {
+  expect(bookLabel(book('7'))).toBe('7');
+  expect(bookLabel(book('3-BR1', 3))).toBe('3·1');
+  expect(bookLabel(book('5-BR2', 5))).toBe('5·2');
+});
+
+test('a book is studied, partly studied, not started, or not set up', () => {
+  expect(countOf(studyBook('1', [true, true]))).toEqual({ studied: 2, total: 2, state: 'done', percent: 100 });
+  expect(countOf(studyBook('1', [true, false, false]))).toEqual({ studied: 1, total: 3, state: 'part', percent: 33 });
+  expect(countOf(studyBook('1', [false]))).toEqual({ studied: 0, total: 1, state: 'none', percent: 0 });
+  expect(countOf(studyBook('1', []))).toEqual({ studied: 0, total: 0, state: 'notSetUp', percent: 0 });
+});
+
+test('studying now: an open circle for the book whose roster has them now', () => {
+  expect(studyingNow([circle('a')], '2')).toBe(true);
+  expect(studyingNow([circle('a', { current: false })], '2')).toBe(false);
+  expect(studyingNow([circle('a', { completed: true })], '2')).toBe(false);
+  expect(studyingNow([circle('a')], '1')).toBe(false);
+});
+
+test("a book's circles, earliest start first, undated last", () => {
+  const circles = [circle('later', { startedOn: '2026-08-01' }), circle('none'), circle('first', { startedOn: '2026-06-01' }), circle('other', { book: book('1') })];
+  expect(circlesFor(circles, '2').map(c => c.id)).toEqual(['first', 'later', 'none']);
+});
+
+test('your books: those with a section studied, in the book list order', () => {
+  const study = { circles: [], notes: [], books: [studyBook('1', [false]), studyBook('2', [true, false]), studyBook('3', [true])] };
+  expect(yourBooks(study).map(b => b.book.key)).toEqual(['2', '3']);
+});
