@@ -20,7 +20,7 @@ const area: CircleOverview = {
   tutors: [], participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: null,
 };
 const create = (more: Partial<CircleCreate> = {}): CircleCreate => ({
-  id: 'ch1', status: 'waiting', summary: 'Start Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana'], ...more,
+  id: 'ch1', status: 'waiting', summary: 'New study circle: Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana'], ...more,
 });
 const ADD = 'https://na.example.org/?activities=sc&new=1';
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
@@ -58,11 +58,15 @@ describe('starting a study circle on nucleus-assistant', () => {
   });
 
   test('a refused or failed start says so in nucleus-assistant\'s words, with Dismiss', () => {
-    show(<AreaCircles circles={[]} today="2026-12-23" creates={[create({ status: 'refused' }), create({ id: 'ch2', status: 'failed', summary: 'Start Book 2' })]} />);
-    expect(screen.getByText('SRP refused “Start Book 1”. It was undone.')).toBeTruthy();
-    expect(screen.getByText('“Start Book 2” couldn’t be sent to SRP. It was undone.')).toBeTruthy();
+    show(<AreaCircles circles={[]} today="2026-12-23" creates={[
+      create({ status: 'refused' }), create({ id: 'ch2', status: 'failed', summary: 'New study circle: Book 2' }),
+      create({ id: 'ch3', status: 'unknown', summary: 'New study circle: Book 3' }),
+    ]} />);
+    expect(screen.getByText('SRP refused “New study circle: Book 1”. It was undone.')).toBeTruthy();
+    expect(screen.getByText('“New study circle: Book 2” couldn’t be sent to SRP. It was undone.')).toBeTruthy();
+    expect(screen.getByText('SRP didn’t answer, so “New study circle: Book 3” may or may not be in SRP. Check SRP, or ask your coordinator, before trying again.')).toBeTruthy();
     const buttons = screen.getAllByRole('button', { name: 'Dismiss' });
-    expect(buttons.map(b => b.getAttribute('aria-describedby'))).toEqual(['start-ch1', 'start-ch2']);
+    expect(buttons.map(b => b.getAttribute('aria-describedby'))).toEqual(['start-ch1', 'start-ch2', 'start-ch3']);
     expect(screen.queryAllByRole('link')).toEqual([]);
   });
 

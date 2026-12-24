@@ -201,12 +201,13 @@ function initialStore() {
       { id: 'made-up-n2', personId: ana, authorId: ME, createdAt: '2026-12-15T20:10:00Z', circleId: 'made-up-riverside', sectionId: sectionId('1', 2, 4), text: 'Asked to memorize the passage on prayer; came back with it the next week.' },
       { id: 'made-up-n3', personId: ana, authorId: ME, createdAt: '2026-12-15T20:12:00Z', circleId: 'made-up-riverside', sectionId: null, text: 'Ready to help as a co-tutor for Unit 1 next cycle.' },
     ] as StoredNote[],
-    // Sam's study circles asked for on nucleus-assistant: one waiting for SRP, one SRP refused and one that couldn't be
-    // sent, which can be dismissed here.
+    // Sam's study circles asked for on nucleus-assistant: one waiting for SRP, then one SRP refused, one that couldn't be
+    // sent and one SRP didn't answer about, which can be dismissed here.
     creates: [
-      { id: 'made-up-change-1', status: 'waiting', summary: 'Start a study circle', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
-      { id: 'made-up-change-2', status: 'refused', summary: 'Start a study circle', book: 'Book 2', startDate: '2026-12-18', participantCount: 3, tutorFirstNames: ['Sam', 'Lee'] },
-      { id: 'made-up-change-3', status: 'failed', summary: 'Start a study circle', book: 'Book 3', startDate: '2026-12-21', participantCount: 2, tutorFirstNames: ['Sam'] },
+      { id: 'made-up-change-1', status: 'waiting', summary: 'New study circle: Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
+      { id: 'made-up-change-2', status: 'refused', summary: 'New study circle: Book 2', book: 'Book 2', startDate: '2026-12-18', participantCount: 3, tutorFirstNames: ['Sam', 'Lee'] },
+      { id: 'made-up-change-3', status: 'failed', summary: 'New study circle: Book 3', book: 'Book 3', startDate: '2026-12-21', participantCount: 2, tutorFirstNames: ['Sam'] },
+      { id: 'made-up-change-4', status: 'unknown', summary: 'New study circle: Book 4', book: 'Book 4', startDate: '2026-12-22', participantCount: 1, tutorFirstNames: ['Sam'] },
     ] as CircleCreate[],
     // Sam's own notes on sections, which only Sam sees.
     myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as

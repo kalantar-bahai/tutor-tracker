@@ -34,6 +34,7 @@
     "participants": "{count, plural, one {# participant} other {# participants}}",
     "refused": "SRP refused “{summary}”. It was undone.",
     "failed": "“{summary}” couldn’t be sent to SRP. It was undone.",
+    "unknown": "SRP didn’t answer, so “{summary}” may or may not be in SRP. Check SRP, or ask your coordinator, before trying again.",
     "dismiss": "Dismiss",
     "dismissing": "Dismissing…",
     "notDismissed": "Not dismissed."

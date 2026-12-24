@@ -74,7 +74,8 @@ export interface CreatePlace extends StudyPlaceRef { name: string }
  */
 export interface CircleCreate {
   id: string;
-  status: 'waiting' | 'refused' | 'failed';
+  /** unknown: SRP didn't answer, so the circle may or may not be in SRP. */
+  status: 'waiting' | 'refused' | 'failed' | 'unknown';
   /** The book (its study item's name); null if the change doesn't say. */
   book: string | null;
   /** YYYY-MM-DD; null if the change doesn't say. */

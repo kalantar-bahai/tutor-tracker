@@ -70,7 +70,7 @@ const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
 // Starting a study circle through nucleus-assistant (cluster-notebook #625).
 const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
   circleCreatePlaces { id name kind }
-  myCircleCreates { id status summary activityType startDate item { name } people { role firstName } }
+  myCircleCreates { id status code summary activityType startDate item { name } people { role firstName } }
 }`);
 
 const DISMISS_ACTIVITY_CHANGE = gql('DismissActivityChange', `mutation DismissActivityChange($changeId: String!) {
@@ -81,14 +81,15 @@ type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER';
 const placeKind = (kind: ApiPlaceKind): StudyPlaceRef['kind'] => (kind === 'NUCLEUS' ? 'nucleus' : kind === 'LOCALITY' ? 'locality' : 'other');
 
 interface ApiCircleCreate {
-  id: string; status: string; summary: string; activityType: string | null; startDate: string | null; item: { name: string } | null;
+  id: string; status: string; code: string | null; summary: string; activityType: string | null; startDate: string | null; item: { name: string } | null;
   people: { role: string | null; firstName: string | null }[];
 }
 const CREATE_STATUS: Record<string, CircleCreate['status']> = { PENDING: 'waiting', SENDING: 'waiting', REFUSED: 'refused', FAILED: 'failed' };
 
 /** A study circle's start as the cards show it; null for other activities, and for done or cancelled ones. */
 export function circleCreate(c: ApiCircleCreate): CircleCreate | null {
-  const status = CREATE_STATUS[c.status];
+  // FAILED with OUTCOME_UNKNOWN: SRP didn't answer, so it may or may not have made the circle.
+  const status = c.status === 'FAILED' && c.code === 'OUTCOME_UNKNOWN' ? 'unknown' : CREATE_STATUS[c.status];
   if (c.activityType !== 'sc' || !status) return null;
   return {
     id: c.id, status, summary: c.summary, book: c.item?.name ?? null, startDate: c.startDate,

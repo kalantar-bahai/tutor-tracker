@@ -7,8 +7,8 @@ import type { CircleCreate, CreatePlace, StudyPlaceRef } from './clusterNotebook
 export const MAX_PLACES = 20;
 
 /**
- * Whether the card shows refused and failed starts, with nucleus-assistant's words (never SRP's reason), until the
- * person dismisses them. The owner's answer to tutor desk Q29 part 6 sets this.
+ * Whether the card shows refused and failed starts (SRP didn't answer about one included), with nucleus-assistant's
+ * words (never SRP's reason), until the person dismisses them. The owner's answer to tutor desk Q29 part 6 sets this.
  */
 export const SHOW_UNDONE_CREATES = true;
 
@@ -92,4 +92,4 @@ export function cameBackWith(query: { activity?: string | string[] }): string | 
 
 /** The starts a card shows: waiting ones, and refused or failed ones (each with Dismiss) while SHOW_UNDONE_CREATES is on. */
 export const shownCreates = (creates: CircleCreate[], showUndone = SHOW_UNDONE_CREATES) =>
-  creates.filter(c => c.status === 'waiting' || (showUndone && (c.status === 'refused' || c.status === 'failed')));
+  creates.filter(c => c.status === 'waiting' || showUndone);
