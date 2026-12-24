@@ -32,6 +32,33 @@ export async function answer<T>(what: string, run: () => Promise<T>, codes: Reco
   }
 }
 
+/**
+ * The app's own origins for this request: the URL it was asked at, and the host it was forwarded for (http only on
+ * localhost). A browser sets Origin itself, so a page elsewhere can't claim one of these.
+ */
+function ownOrigins(request: Request): string[] {
+  const origins = [new URL(request.url).origin];
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  if (host && /^[a-z0-9.-]+(:\d+)?$/i.test(host)) {
+    const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+    origins.push(`${local && request.headers.get('x-forwarded-proto') !== 'https' ? 'http' : 'https'}://${host}`);
+  }
+  return origins;
+}
+
+/**
+ * Every POST route asks this first. Clerk's session cookie is SameSite=Lax, and every subdomain of the app's domain is
+ * the same site, so a form posted from one of them would carry it. A POST is taken only as JSON from this app's own
+ * pages: Content-Type application/json (which a plain form can't send) and Origin one of ours. Else 403, unsent.
+ */
+export function crossSite(request: Request): Response | null {
+  const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const origin = request.headers.get('origin');
+  if (type === 'application/json' && origin && ownOrigins(request).includes(origin)) return null;
+  console.warn('activity route: a POST refused, not JSON from this app\'s own origin');
+  return refusal('forbidden');
+}
+
 /** Text from a query string or a body: trimmed, non-empty and at most `max` characters, else null. */
 export function shortText(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;

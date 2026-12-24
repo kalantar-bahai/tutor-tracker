@@ -13,7 +13,9 @@ import { getCircleStarts } from '@/lib/clusterNotebook';
 const HILLTOP = 'made-up-place-hilltop';
 const NORTHSIDE = 'made-up-place-northside';
 const get = (url: string) => new Request(`http://localhost${url}`);
-const post = (body: unknown) => new Request('http://localhost/api/activity/changes', { method: 'POST', body: JSON.stringify(body) });
+const JSON_FROM_HERE = { 'Content-Type': 'application/json', Origin: 'http://localhost' };
+const post = (body: unknown, headers: Record<string, string> = JSON_FROM_HERE) =>
+  new Request('http://localhost/api/activity/changes', { method: 'POST', body: JSON.stringify(body), headers });
 const create = (more: Record<string, unknown> = {}) => ({
   place: HILLTOP, action: 'create', activityType: 'sc', startDate: '2027-01-10', studyItem: 'Book 2', facilitators: [], participants: ['made-up-ana'], ...more,
 });
@@ -88,6 +90,26 @@ describe('the activity routes', () => {
       'not json',
     ];
     for (const body of refused) expect((await change(post(body))).status).toBe(400);
-    expect((await change(new Request('http://localhost/api/activity/changes', { method: 'POST', body: '{' }))).status).toBe(400);
+    expect((await change(new Request('http://localhost/api/activity/changes', { method: 'POST', body: '{', headers: JSON_FROM_HERE }))).status).toBe(400);
+  });
+
+  test('a POST is taken only as JSON from this app\'s own origin, so another site or subdomain can\'t send one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const before = (await getCircleStarts()).creates.length;
+    const refused: Record<string, string>[] = [
+      {},
+      { 'Content-Type': 'application/json' },
+      { 'Content-Type': 'text/plain', Origin: 'http://localhost' },
+      { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'http://localhost' },
+      { 'Content-Type': 'application/json', Origin: 'https://other.example.org' },
+      { 'Content-Type': 'application/json', Origin: 'https://localhost' },
+      { 'Content-Type': 'application/json', Origin: 'null' },
+    ];
+    for (const headers of refused) expect(await read(await change(post(create(), headers)))).toEqual([403, { problem: 'forbidden' }]);
+    expect((await getCircleStarts()).creates.length).toBe(before);
+    // Behind Vercel: the host it was forwarded for, over https; a charset is fine.
+    const forwarded = { 'Content-Type': 'application/json; charset=utf-8', Origin: 'https://tutors.example.org', 'X-Forwarded-Host': 'tutors.example.org' };
+    expect((await change(post(create(), forwarded))).status).toBe(200);
+    expect((await change(post(create(), { ...forwarded, 'X-Forwarded-Host': 'evil.example.org' }))).status).toBe(403);
   });
 });

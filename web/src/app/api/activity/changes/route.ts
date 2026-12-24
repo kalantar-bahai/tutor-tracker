@@ -1,6 +1,6 @@
 import { parseActivityChange } from '@kalantar-bahai/activity-ui';
 import { getCircleStarts, startCircle } from '@/lib/clusterNotebook';
-import { answer, badRequest } from '@/lib/activityRoutes';
+import { answer, badRequest, crossSite } from '@/lib/activityRoutes';
 
 /** The most people one new circle names: well above any real circle, to keep a request small. */
 const MAX_PEOPLE = 100;
@@ -8,6 +8,8 @@ const MAX_PEOPLE = 100;
 // One change from the activity screens. For now only a new study circle (#42 step 1); adding and removing people come
 // with the roster. Where it goes is one of the caller's create places, by id: its kind says how cluster-notebook takes it.
 export async function POST(request: Request) {
+  const refused = crossSite(request);
+  if (refused) return refused;
   const body = await request.json().catch(() => null);
   const parsed = parseActivityChange(body);
   if (!parsed.ok) return badRequest();
