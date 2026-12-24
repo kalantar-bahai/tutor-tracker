@@ -3,6 +3,8 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // The shared activity screens are TypeScript source, compiled here.
+  transpilePackages: ['@kalantar-bahai/activity-ui'],
   agentRules: false, // or `next dev` writes an AGENTS.md here
 };
 

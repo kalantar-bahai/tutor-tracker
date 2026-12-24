@@ -12,6 +12,8 @@ export function useText() {
     day: (date: string) => format.dateTime(new Date(`${date}T00:00:00Z`), {
       weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
     }),
+    /** A calendar day without its weekday: "Dec 20, 2026". */
+    date: (date: string) => format.dateTime(new Date(`${date}T00:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
     /** "Book 1"; a branch course ("3-BR1") also needs its title to be told apart from its book. */
     book: (book: BookRef) => (book.key === String(book.number) ? t('book', { book: book.number }) : full(book)),
     /** "Book 1 · Reflections on the Life of the Spirit". */

@@ -1,7 +1,7 @@
 import { NotFoundError } from './api';
-import { ClusterNotebookCodedError } from './request';
+import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleOverview, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -10,7 +10,8 @@ import type {
 // Saves live in memory until the dev server restarts. Saving a text that contains "fail!" fails, and a gathering
 // note that contains "stale!" finds a co-tutor's edit saved first, to see those states.
 // MADE_UP_VIEWER picks who is signed in: "both" (the default) tutors circles and accompanies the areas, "tutor" only
-// tutors (no Accompanying tab), "accompanier" tutors none.
+// tutors (no Accompanying tab), "accompanier" tutors none. MADE_UP_CREATE_PLACES=one gives the tutor one place to start a
+// study circle in rather than four, and none, no place (no "+ Add").
 
 // possibleMatch: kept here only, with the same name and role as someone SRP lists on the circle (#616). left: no longer on
 // the roster now; their gatherings still name them.
@@ -36,6 +37,19 @@ const viewer = (): Viewer => {
 };
 const accompanies = () => viewer() !== 'tutor';
 
+/** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
+const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { Northside: 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
+const placeId = (name: string) => `made-up-place-${name.toLowerCase().replace(/\W+/g, '-')}`;
+const placeOf = (name: string): CreatePlace => ({ id: placeId(name), name, kind: PLACE_KINDS[name] ?? 'other' });
+
+/** Where Sam may start a study circle (cluster-notebook #625), by name. */
+function createPlaces(): CreatePlace[] {
+  const asked = process.env.MADE_UP_CREATE_PLACES;
+  if (viewer() === 'accompanier' || asked === 'none') return [];
+  const all = Object.keys(PLACE_KINDS).sort().map(placeOf);
+  return asked === 'one' ? all.filter(p => p.name === 'Hilltop') : all;
+}
+
 const NAMES: Record<string, string> = {
   'made-up-ana': 'Ana Example',
   'made-up-ben': 'Ben Sample',
@@ -53,6 +67,15 @@ const NAMES: Record<string, string> = {
   'made-up-nia': 'Nia Newcomer',
   'made-up-ben-2': 'Ben Sample',
   [ME]: 'Sam Tutor',
+};
+
+/** Where each made-up person is placed, and their age group, as the person search shows them. */
+const PLACED: Record<string, [string, AgeCategory]> = {
+  'made-up-ana': ['Northside', 'adult'], 'made-up-ben': ['Northside', 'youth'], 'made-up-cara': ['Southside', 'adult'],
+  'made-up-dev': ['Hilltop', 'youth'], 'made-up-eli': ['Eastgate', 'adult'], 'made-up-fay': ['Southside', 'juniorYouth'],
+  'made-up-lee': ['Northside', 'adult'], 'made-up-kim': ['Hilltop', 'adult'], 'made-up-ola': ['Eastgate', 'adult'],
+  'made-up-hal': ['Southside', 'adult'], 'made-up-ivy': ['Eastgate', 'youth'], 'made-up-jo': ['Hilltop', 'adult'],
+  'made-up-nia': ['Northside', 'youth'], 'made-up-ben-2': ['Hilltop', 'adult'], [ME]: ['Northside', 'adult'],
 };
 
 // Obviously fake: 555 numbers and example.com, which the commit checks let through.
@@ -187,6 +210,14 @@ function initialStore() {
       { id: 'made-up-n2', personId: ana, authorId: ME, createdAt: '2026-12-15T20:10:00Z', circleId: 'made-up-riverside', sectionId: sectionId('1', 2, 4), text: 'Asked to memorize the passage on prayer; came back with it the next week.' },
       { id: 'made-up-n3', personId: ana, authorId: ME, createdAt: '2026-12-15T20:12:00Z', circleId: 'made-up-riverside', sectionId: null, text: 'Ready to help as a co-tutor for Unit 1 next cycle.' },
     ] as StoredNote[],
+    // Sam's study circles asked for: one waiting for SRP, then one SRP refused, one that couldn't be
+    // sent and one SRP didn't answer about, which can be dismissed here.
+    creates: [
+      { id: 'made-up-change-1', status: 'waiting', summary: 'New study circle: Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
+      { id: 'made-up-change-2', status: 'refused', summary: 'New study circle: Book 2', book: 'Book 2', startDate: '2026-12-18', participantCount: 3, tutorFirstNames: ['Sam', 'Lee'] },
+      { id: 'made-up-change-3', status: 'failed', summary: 'New study circle: Book 3', book: 'Book 3', startDate: '2026-12-21', participantCount: 2, tutorFirstNames: ['Sam'] },
+      { id: 'made-up-change-4', status: 'unknown', summary: 'New study circle: Book 4', book: 'Book 4', startDate: '2026-12-22', participantCount: 1, tutorFirstNames: ['Sam'] },
+    ] as CircleCreate[],
     // Sam's own notes on sections, which only Sam sees.
     myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as
       Record<string, { text: string; updatedAt: string }>,
@@ -194,7 +225,7 @@ function initialStore() {
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV3?: ReturnType<typeof initialStore> }).madeUpStoreV3 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV4?: ReturnType<typeof initialStore> }).madeUpStoreV4 ??= initialStore());
 
 function find<T>(items: T[], match: (item: T) => boolean): T {
   const item = items.find(match);
@@ -283,7 +314,7 @@ function studyCircle(c: StoredCircle): MyStudyCircle {
 function overview(c: StoredCircle): CircleOverview {
   return {
     id: c.id, title: c.title, completed: c.completed, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
-    placeId: `made-up-place-${c.place.toLowerCase().replace(/\W+/g, '-')}`, startedOn: c.startedOn,
+    placeId: placeId(c.place), startedOn: c.startedOn,
     tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId), inSrp: inSrp(m.personId) })),
     participantCount: participantsOf(c).length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
   };
@@ -303,7 +334,7 @@ export const madeUp: TutorData = {
     const last = gatheringsOf(c.id)[0];
     const participants = c.members.filter(m => m.role === 'participant');
     return {
-      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, participantCount: participantsOf(c).length,
+      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, placeId: placeId(c.place), participantCount: participantsOf(c).length,
       unheld: participants.filter(m => m.personId === null).map(member),
       lastGathering: last ? { date: last.date, sections: last.sectionIds.map(sectionRef) } : null,
     };
@@ -323,6 +354,8 @@ export const madeUp: TutorData = {
       id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
       canRecord: isMine(c) && !c.completed, canAddNote: isMine(c) && id !== 'made-up-online',
+      // Its tutor adds and takes people off an open circle (cluster-notebook #625).
+      canChangePeople: isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other' },
       // Progress only for the caller's participants, whose study record a tutor may read.
       roster: onRoster(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: c.others ?? 0,
       studiedSectionIds: unique(gatherings.flatMap(g => g.sectionIds)),
@@ -469,6 +502,48 @@ export const madeUp: TutorData = {
         };
       }),
     };
+  },
+
+  getCircleStarts: async () => {
+    const places = createPlaces();
+    if (places.length === 0) return { places, creates: [] };
+    return {
+      places,
+      creates: store.creates,
+    };
+  },
+
+  dismissCircleCreate: async id => {
+    const c = find(store.creates, create => create.id === id);
+    if (c.status === 'waiting') throw refused('NOT_FINISHED');
+    store.creates.splice(store.creates.indexOf(c), 1);
+  },
+
+  getStudyItems: async () => BOOKS.map((b, i) => ({ name: `Book ${b.key}`, shortName: b.key, title: b.title, sequence: i + 1 })),
+
+  // As cluster-notebook: only at one of Sam's create places, with a known book; Sam is its tutor if not named.
+  startCircle: async input => {
+    if (!createPlaces().some(p => p.id === input.place.id)) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    if (!BOOKS.some(b => `Book ${b.key}` === input.studyItem)) throw refused('UNKNOWN_STUDY_ITEM');
+    if (input.startDate < '2000-01-01') throw refused('BAD_DATE');
+    const tutors = input.facilitators.includes(ME) ? input.facilitators : [ME, ...input.facilitators];
+    const id = `made-up-change-${store.creates.length + 1}-${Date.now()}`;
+    store.creates.unshift({
+      id, status: 'waiting', summary: `New study circle: ${input.studyItem}`, book: input.studyItem, startDate: input.startDate,
+      participantCount: input.participants.length, tutorFirstNames: tutors.map(t => NAMES[t]?.split(' ')[0] ?? '?'),
+    });
+    return { id };
+  },
+
+  // Everyone placed in the cluster, for a tutor (an empty list for anyone else), as cluster-notebook's `individuals`.
+  searchPeople: async (placeId, search, limit) => {
+    if (!createPlaces().some(p => p.id === placeId)) return [];
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return Object.entries(NAMES)
+      .filter(([, name]) => words.every(w => name.toLowerCase().includes(w)))
+      .map(([id, name]): FoundPerson => ({ id, name, placeName: PLACED[id]?.[0] ?? null, ageCategory: PLACED[id]?.[1] ?? null }))
+      .sort((a, b) => a.name.split(' ').reverse().join(' ').localeCompare(b.name.split(' ').reverse().join(' ')))
+      .slice(0, limit);
   },
 
   setMySectionNote: async (id, text) => {

@@ -46,3 +46,6 @@ export function mySectionNoteInput(value: unknown): { sectionId: string; text: s
   if (!text(sectionId) || typeof words !== 'string') return null;
   return { sectionId, text: words };
 }
+
+/** A change's id (a study circle start to dismiss), or null when it isn't one. */
+export const changeIdInput = (value: unknown): string | null => (text(value) && value.length <= 200 ? value : null);

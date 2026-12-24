@@ -20,6 +20,12 @@ In every other mode the app reads from and saves to cluster-notebook. With made-
 containing "stale!" shows what happens when a co-tutor saved first, and "fail!" a failed save.
 `MADE_UP_VIEWER` picks who is signed in: unset, Sam tutors circles and also has the Accompanying tab (every made-up
 circle is in their areas); `tutor` has no Accompanying tab; `accompanier` tutors no circle, so home opens on Accompanying.
+Starting a study circle ("+ Add" on a card) offers Sam four places; `MADE_UP_CREATE_PLACES=one` or `none` shows one, or
+none. A start dated before 2000 is refused, to show that state.
+
+The screens for starting a study circle come from [activity-ui](https://github.com/kalantar-bahai/activity-ui), shared
+with nucleus-assistant: a git dependency pinned to a release tag. They call cluster-notebook through this app's routes
+under `web/src/app/api/activity`.
 
 ## Run locally
 

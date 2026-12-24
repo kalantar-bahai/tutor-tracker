@@ -27,6 +27,20 @@
     "tabAccompanying": "Accompanying",
     "tabStudy": "My study"
   },
+  "starts": {
+    "add": "+ Add",
+    "since": "since {date}",
+    "participants": "{count, plural, one {# participant} other {# participants}}",
+    "refused": "SRP refused “{summary}”. It was undone.",
+    "failed": "“{summary}” couldn’t be sent to SRP. It was undone.",
+    "unknown": "SRP didn’t answer, so “{summary}” may or may not be in SRP. Check SRP, or ask your coordinator, before trying again.",
+    "dismiss": "Dismiss",
+    "dismissing": "Dismissing…",
+    "notDismissed": "Not dismissed.",
+    "addLabel": "Start a study circle",
+    "where": "Where",
+    "nowhere": "You can’t start a study circle anywhere now."
+  },
   "accompanying": {
     "circles": "Circles in your areas",
     "noCircles": "No study circles in your areas.",
@@ -159,6 +173,7 @@
   },
   "circle": {
     "record": "Record a gathering",
+    "changePeople": "Add or remove participants",
     "saved": "Gathering saved.",
     "deleted": "Gathering deleted.",
     "done": "What has been done · {book}",
@@ -232,7 +247,10 @@
     "sectionsChanged": "The book’s sections have changed. Reload, choose the sections again, and save.",
     "noteEmpty": "Write something first.",
     "noteTooLong": "This is too long. Shorten it and save again.",
-    "noteAlreadySaved": "Your earlier text of this note was already saved. This text isn’t saved yet: save again to add it as a new note."
+    "noteAlreadySaved": "Your earlier text of this note was already saved. This text isn’t saved yet: save again to add it as a new note.",
+    "badStartDate": "That start date can’t be used. Choose another.",
+    "unknownBook": "SRP doesn’t know that book. Reload and choose again.",
+    "personDetailsMissing": "Someone you chose isn’t in SRP yet, and SRP needs more of their details first. Ask your coordinator."
   },
   "text": {
     "book": "Book {book}",
@@ -304,5 +322,18 @@
     "came": "There: {names}",
     "cameOthers": "{count, plural, one {# other} other {# others}}",
     "tutorRole": "tutor"
+  },
+  "picker": {
+    "label": "Find a person",
+    "searching": "Searching…",
+    "none": "No one by that name.",
+    "more": "Others match too: type more of the name.",
+    "add": "Add {name}",
+    "age": {
+      "child": "Child",
+      "juniorYouth": "Junior youth",
+      "youth": "Youth",
+      "adult": "Adult"
+    }
   }
 }

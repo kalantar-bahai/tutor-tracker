@@ -4,7 +4,8 @@ import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, NotFoundError
 export type Problem =
   | 'forbidden' | 'notFound' | 'signedOut' | 'failed'
   | 'stale' | 'notOnRoster' | 'badDate' | 'circleCompleted' | 'nothingRecorded' | 'sectionsChanged'
-  | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage';
+  | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage'
+  | 'badStartDate' | 'unknownBook' | 'personDetailsMissing';
 
 // cluster-notebook's refusal codes; nothing was written for any of them.
 const CODES: Record<string, Problem> = {
@@ -20,6 +21,8 @@ const CODES: Record<string, Problem> = {
   NOTE_TOO_LONG: 'noteTooLong',
   // A gathering's is settled in api.ts, so only a note's arrives here.
   ALREADY_SAVED: 'noteAlreadySaved',
+  // A start that is no longer refused or failed: something changed it since the page was read.
+  NOT_FINISHED: 'stale',
 };
 
 export function problemOf(error: unknown): Problem {

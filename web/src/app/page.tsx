@@ -12,12 +12,13 @@ import ProblemCard from '@/components/ProblemCard';
 import TutorList from '@/components/TutorList';
 import { homeTabs, tabOf, todayOf } from '@/lib/accompanying';
 import {
-  canAccompany, displayName, getAreaCircles, getMe, getMyCircles, getMyParticipants, getMyStudy, getStudyTutors,
+  canAccompany, displayName, getAreaCircles, getCircleStarts, getMe, getMyCircles, getMyParticipants, getMyStudy, getStudyTutors,
 } from '@/lib/clusterNotebook';
+import { newCircleHref, shownCreates } from '@/lib/circleStarts';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 import { KeepScrollPosition } from '@/lib/viewState';
-import type { CircleSummary, Member } from '@/lib/clusterNotebook/types';
+import type { CircleCreate, CircleSummary, Member } from '@/lib/clusterNotebook/types';
 
 /** Participants of the caller's circles whom cluster-notebook doesn't hold, by name. With no id to tell them apart, a name is listed once. */
 function unheld(circles: CircleSummary[]): Member[] {
@@ -26,29 +27,40 @@ function unheld(circles: CircleSummary[]): Member[] {
   return [...seen.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
-async function MyCircles({ circles }: { circles: CircleSummary[] }) {
+/**
+ * "+ Add" for a new study circle, when cluster-notebook gives the caller somewhere to start one, coming back to `tab`;
+ * and the starts to show. When the starts can't be read, the card is shown without either: it still works.
+ */
+async function circleStarts(tab: string | undefined): Promise<{ addHref: string | null; creates: CircleCreate[] }> {
+  const starts = await load('getCircleStarts', getCircleStarts);
+  if (!starts.data) return { addHref: null, creates: [] };
+  return { addHref: starts.data.places.length > 0 ? newCircleHref(tab) : null, creates: shownCreates(starts.data.creates) };
+}
+
+async function MyCircles({ circles, tab }: { circles: CircleSummary[]; tab: string | undefined }) {
   const t = await getTranslations('home');
-  const people = await load('getMyParticipants', getMyParticipants);
+  const [people, starts] = await Promise.all([load('getMyParticipants', getMyParticipants), circleStarts(tab)]);
   if (people.problem) return <ProblemCard problem={people.problem} />;
   return (
     <>
-      <CircleList circles={circles} />
+      <CircleList circles={circles} {...starts} />
       <ParticipantList people={people.data} unheld={unheld(circles)} />
       <Hint>{t('fromSrp')}</Hint>
     </>
   );
 }
 
-async function Accompanying() {
+async function Accompanying({ tab }: { tab: string | undefined }) {
   const t = await getTranslations('accompanying');
   const [circles, tutors] = await Promise.all([
     load('getAreaCircles', () => getAreaCircles(true)), load('getStudyTutors', getStudyTutors),
   ]);
   if (circles.problem || tutors.problem) return <ProblemCard problem={(circles.problem ?? tutors.problem)!} />;
+  const starts = await circleStarts(tab);
   await connection();
   return (
     <>
-      <AreaCircles circles={circles.data} today={todayOf(new Date())} />
+      <AreaCircles circles={circles.data} today={todayOf(new Date())} {...starts} />
       <TutorList tutors={tutors.data} />
       <Hint>{t('fromSrp')}</Hint>
     </>
@@ -70,9 +82,11 @@ async function MyStudyTab() {
 
 export default async function Home({ searchParams }: PageProps<'/'>) {
   await requireSignedIn();
+  const query = await searchParams;
+  const asked = typeof query.tab === 'string' ? query.tab : undefined;
   const t = await getTranslations();
-  const [{ tab: asked }, me, circles, accompany] = await Promise.all([
-    searchParams, load('getMe', getMe), load('getMyCircles', getMyCircles), load('canAccompany', canAccompany),
+  const [me, circles, accompany] = await Promise.all([
+    load('getMe', getMe), load('getMyCircles', getMyCircles), load('canAccompany', canAccompany),
   ]);
   // A failed check hides the tab; My circles still works.
   const accompanies = accompany.data === true;
@@ -88,11 +102,11 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
       <Page>
         <KeepScrollPosition key={tab} />
         {tabs.length > 1 && <HomeTabs tabs={tabs} current={tab} />}
-        {tab === 'accompanying' ? <Accompanying />
+        {tab === 'accompanying' ? <Accompanying tab={asked} />
           : tab === 'study' ? (notLinked ? <p>{t('study.notLinked')}</p> : <MyStudyTab />)
           : notLinked ? <p>{t('home.notLinked')}</p>
           : circles.problem ? <ProblemCard problem={circles.problem} />
-          : <MyCircles circles={circles.data} />}
+          : <MyCircles circles={circles.data} tab={asked} />}
       </Page>
     </>
   );

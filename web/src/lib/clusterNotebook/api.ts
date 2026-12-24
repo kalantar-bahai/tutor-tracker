@@ -1,7 +1,7 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note, Progress,
-  SectionRef, StudyRole, TutorData,
+  AccountState, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
+  FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -15,14 +15,14 @@ const NOTE = 'id text createdAt authorName circleId sectionId';
 const GET_ME = gql('GetMe', 'query GetMe { me { id firstName familyName nickname } }');
 
 const MY_STUDY_CIRCLES = gql('MyStudyCircles', `query MyStudyCircles {
-  myStudyCircles { id title unitNumber book { ${BOOK} } sections { ${SECTION} } roster { ${MEMBER} } gatherings { id date sectionIds } }
+  myStudyCircles { id title unitNumber place { id } book { ${BOOK} } sections { ${SECTION} } roster { ${MEMBER} } gatherings { id date sectionIds } }
 }`);
 
 const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticipants { individualId displayName inSrp circles { id title } } }');
 
 const STUDY_CIRCLE = gql('StudyCircle', `query StudyCircle($id: String!) {
   studyCircle(id: $id) {
-    id title unitNumber canRecord canAddNote rosterOthers book { ${BOOK} } sections { ${SECTION} }
+    id title unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind } book { ${BOOK} } sections { ${SECTION} }
     roster { ${MEMBER} studiedCount } gatherings { id date sectionIds attendeeCount note }
   }
 }`);
@@ -66,6 +66,62 @@ const STUDY_CIRCLES = gql('StudyCircles', `query StudyCircles($includeCompleted:
 const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
   studyTutors { id name accountState inSrp openCircles completedCircles lastGatheringOn }
 }`);
+
+// Starting a study circle (cluster-notebook #625).
+const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
+  circleCreatePlaces { id name kind }
+  myCircleCreates { id status code summary activityType startDate item { name } people { role firstName } }
+}`);
+
+const DISMISS_ACTIVITY_CHANGE = gql('DismissActivityChange', `mutation DismissActivityChange($changeId: String!) {
+  dismissActivityChange(changeId: $changeId) { id }
+}`);
+
+const STUDY_ITEMS = gql('StudyItems', `query StudyItems {
+  studyItems(activityType: "sc") { name shortName title sequence }
+}`);
+
+const CREATE_CIRCLE = gql('CreateCircle', `mutation CreateCircle($startDate: Date!, $studyItem: String!, $nucleusId: String, $placeId: String, $facilitators: [String!], $participants: [String!]) {
+  createActivity(activityType: "sc", startDate: $startDate, studyItem: $studyItem, nucleusId: $nucleusId, placeId: $placeId, facilitators: $facilitators, participants: $participants) { id }
+}`);
+
+// People to put on a study circle: everyone placed in the place's cluster, for a tutor of a circle there (#625).
+const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!, $search: String!, $limit: Int!) {
+  individuals(placeId: $placeId, search: $search, limit: $limit) { id firstName familyName nickname ageCategory place { name } }
+}`);
+
+const AGE_CATEGORIES: Record<string, AgeCategory> = { CHILD: 'child', JUNIOR_YOUTH: 'juniorYouth', YOUTH: 'youth', ADULT: 'adult' };
+
+interface ApiFoundPerson {
+  id: string; firstName: string | null; familyName: string | null; nickname: string | null; ageCategory: string | null; place: { name: string } | null;
+}
+
+/** A found person by first and family name, else their nickname. */
+export function foundPerson(p: ApiFoundPerson): FoundPerson {
+  const name = [p.firstName, p.familyName].filter(Boolean).join(' ') || p.nickname || '';
+  return { id: p.id, name, placeName: p.place?.name ?? null, ageCategory: (p.ageCategory && AGE_CATEGORIES[p.ageCategory]) || null };
+}
+
+type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER';
+const placeKind = (kind: ApiPlaceKind): StudyPlaceRef['kind'] => (kind === 'NUCLEUS' ? 'nucleus' : kind === 'LOCALITY' ? 'locality' : 'other');
+
+interface ApiCircleCreate {
+  id: string; status: string; code: string | null; summary: string; activityType: string | null; startDate: string | null; item: { name: string } | null;
+  people: { role: string | null; firstName: string | null }[];
+}
+const CREATE_STATUS: Record<string, CircleCreate['status']> = { PENDING: 'waiting', SENDING: 'waiting', REFUSED: 'refused', FAILED: 'failed' };
+
+/** A study circle's start as the cards show it; null for other activities, and for done or cancelled ones. */
+export function circleCreate(c: ApiCircleCreate): CircleCreate | null {
+  // FAILED with OUTCOME_UNKNOWN: SRP didn't answer, so it may or may not have made the circle.
+  const status = c.status === 'FAILED' && c.code === 'OUTCOME_UNKNOWN' ? 'unknown' : CREATE_STATUS[c.status];
+  if (c.activityType !== 'sc' || !status) return null;
+  return {
+    id: c.id, status, summary: c.summary, book: c.item?.name ?? null, startDate: c.startDate,
+    participantCount: c.people.filter(p => p.role === 'PARTICIPANT').length,
+    tutorFirstNames: c.people.flatMap(p => (p.role === 'FACILITATOR' && p.firstName ? [p.firstName] : [])),
+  };
+}
 
 type ApiAccountState = 'HAS_ACCOUNT' | 'INVITED' | 'NO_ACCOUNT';
 interface ApiCircleOverview {
@@ -117,11 +173,11 @@ const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =
 
 interface ApiMember { attendeeKey: string; individualId: string | null; displayName: string; role: string; inSrp: boolean; possibleMatch: boolean }
 interface ApiCircle {
-  id: string; title: string; unitNumber: number | null; book: BookRef | null; sections: SectionRef[];
+  id: string; title: string; unitNumber: number | null; place: { id: string }; book: BookRef | null; sections: SectionRef[];
   roster: ApiMember[]; gatherings: { id: string; date: string; sectionIds: string[] }[];
 }
 type ApiStudyCircle = Omit<ApiCircle, 'roster' | 'gatherings'> & {
-  canRecord: boolean; canAddNote: boolean; rosterOthers: number;
+  canRecord: boolean; canAddNote: boolean; changeKinds: string[]; rosterOthers: number; place: { id: string; kind: ApiPlaceKind };
   roster: (ApiMember & { studiedCount: number | null })[];
   gatherings: { id: string; date: string; sectionIds: string[]; attendeeCount: number; note: string | null }[];
 };
@@ -231,6 +287,31 @@ export const api: TutorData = {
   setMySectionNote: async (sectionId, text) =>
     (await request<{ setMySectionNote: MySectionNote | null }>(SET_MY_SECTION_NOTE, { sectionId, text })).setMySectionNote,
 
+  getCircleStarts: async () => {
+    const data = await request<{ circleCreatePlaces: { id: string; name: string; kind: ApiPlaceKind }[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);
+    return {
+      places: data.circleCreatePlaces.map(p => ({ id: p.id, name: p.name, kind: placeKind(p.kind) })),
+      creates: data.myCircleCreates.flatMap(c => circleCreate(c) ?? []),
+    };
+  },
+
+  dismissCircleCreate: async id => {
+    await request(DISMISS_ACTIVITY_CHANGE, { changeId: id });
+  },
+
+  getStudyItems: async () => (await request<{ studyItems: { name: string | null; shortName: string; title: string | null; sequence: number | null }[] }>(STUDY_ITEMS))
+    .studyItems.flatMap(i => (i.name ? [{ name: i.name, shortName: i.shortName, title: i.title, sequence: i.sequence }] : [])),
+
+  startCircle: async ({ place, startDate, studyItem, facilitators, participants }) => {
+    // A nucleus by nucleusId, anything else by placeId: cluster-notebook says which ones it takes.
+    const where = place.kind === 'nucleus' ? { nucleusId: place.id } : { placeId: place.id };
+    const data = await request<{ createActivity: { id: string } }>(CREATE_CIRCLE, { startDate, studyItem, ...where, facilitators, participants });
+    return { id: data.createActivity.id };
+  },
+
+  searchPeople: async (placeId, search, limit) =>
+    (await request<{ individuals: ApiFoundPerson[] }>(SEARCH_PEOPLE, { placeId, search, limit })).individuals.map(foundPerson),
+
   canAccompany: async () => (await request<{ canAccompany: boolean }>(CAN_ACCOMPANY)).canAccompany,
   getAreaCircles: includeCompleted => studyCircles(includeCompleted, null),
   getTutorCircles: individualId => studyCircles(true, individualId),
@@ -249,7 +330,7 @@ export const api: TutorData = {
     const participants = c.roster.map(member).filter(m => m.role === 'participant');
     return {
       // A possible match counts once, with the person SRP lists, as cluster-notebook counts (#616).
-      ...parts, participantCount: participants.filter(m => !m.possibleMatch).length, unheld: participants.filter(m => m.individualId === null),
+      ...parts, placeId: c.place.id, participantCount: participants.filter(m => !m.possibleMatch).length, unheld: participants.filter(m => m.individualId === null),
       lastGathering: gatherings[0] ? { date: gatherings[0].date, sections: gatherings[0].sections } : null,
     };
   }),
@@ -264,7 +345,8 @@ export const api: TutorData = {
       gatherings: c.gatherings.map(g => ({
         id: g.id, date: g.date, sections: sectionsOf(c, g.sectionIds), attendeeCount: g.attendeeCount, note: g.note ?? '',
       })),
-      canRecord: c.canRecord, canAddNote: c.canAddNote,
+      canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'),
+      place: { id: c.place.id, kind: placeKind(c.place.kind) },
       studiedSectionIds: [...new Set(c.gatherings.flatMap(g => g.sectionIds))],
     } satisfies Circle;
   },

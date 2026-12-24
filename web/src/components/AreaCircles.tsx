@@ -5,10 +5,11 @@ import { useTranslations } from 'next-intl';
 import {
   ageOf, ALL_BOOKS, bookOptions, byPlace, byStatus, filterCircles, NO_BOOK, placeMatches, type Age, type Status,
 } from '@/lib/accompanying';
-import type { CircleOverview } from '@/lib/clusterNotebook/types';
+import type { CircleCreate, CircleOverview } from '@/lib/clusterNotebook/types';
 import { useViewState } from '@/lib/viewState';
 import Card from './Card';
 import { CompletedTag, useCircleCounts } from './CircleOverviewLines';
+import { CircleStartRows, StartCircleLink } from './CircleStarts';
 import { TutorName } from './SignInIcon';
 import { useText } from './useText';
 
@@ -21,9 +22,10 @@ const STATUSES: { value: Status; label: 'statusActive' | 'statusCompleted' | 'st
 /**
  * Circles in the caller's areas, open and completed, filtered here by status, place and book, by place. `today`
  * (YYYY-MM-DD, the cluster's) colours an active circle's start date by its age. Filters and open places are kept for
- * coming back.
+ * coming back. With addHref, "+ Add" for a new circle; `creates`, the caller's new ones SRP doesn't show yet, come first.
  */
-export default function AreaCircles({ circles, today }: { circles: CircleOverview[]; today: string }) {
+export default function AreaCircles({ circles, today, addHref = null, creates = [] }:
+  { circles: CircleOverview[]; today: string; addHref?: string | null; creates?: CircleCreate[] }) {
   const t = useTranslations('accompanying');
   const text = useText();
   const [status, setStatus] = useViewState<Status>('accompanying.status', 'active');
@@ -39,7 +41,8 @@ export default function AreaCircles({ circles, today }: { circles: CircleOvervie
   const togglePlace = (id: string) => setOpenPlaces(ids => (ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id]));
 
   return (
-    <Card title={t('circles')}>
+    <Card title={t('circles')} action={addHref ? <StartCircleLink href={addHref} /> : undefined}>
+      <CircleStartRows creates={creates} />
       {circles.length === 0 ? <p className="p-4 text-[15px]">{t('noCircles')}</p> : (
         <>
           <div role="search" aria-label={t('filters')} className="flex flex-col gap-3 border-b border-[#edf2f7] px-4 py-3">

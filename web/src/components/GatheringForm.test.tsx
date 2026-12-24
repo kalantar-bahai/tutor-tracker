@@ -13,7 +13,7 @@ import GatheringForm from './GatheringForm';
 const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const, studiedCount: null, inSrp: true, possibleMatch: false });
 const circle = {
   id: 'c', title: 'Riverside Book 10', book: { key: '10', number: 10, title: 'Made up' }, unitNumber: null, sections: [],
-  canRecord: true, canAddNote: true, rosterOthers: 0, studiedSectionIds: [], gatherings: [],
+  place: { id: 'p', kind: 'nucleus' as const }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 0, studiedSectionIds: [], gatherings: [],
   roster: [member('ana', 'Ana Example'), member('ben', 'Ben Sample')],
 };
 
