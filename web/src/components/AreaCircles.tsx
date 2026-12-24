@@ -9,7 +9,7 @@ import type { CircleCreate, CircleOverview } from '@/lib/clusterNotebook/types';
 import { useViewState } from '@/lib/viewState';
 import Card from './Card';
 import { CompletedTag, useCircleCounts } from './CircleOverviewLines';
-import { CircleStartRows, StartCircleLink } from './NucleusAssistant';
+import { CircleStartRows, StartCircleLink } from './CircleStarts';
 import { TutorName } from './SignInIcon';
 import { useText } from './useText';
 

@@ -69,8 +69,8 @@ export interface StudyPlaceRef { id: string; kind: 'nucleus' | 'locality' | 'oth
 export interface CreatePlace extends StudyPlaceRef { name: string }
 
 /**
- * A study circle the caller asked nucleus-assistant to start that SRP doesn't show yet (waiting), or that SRP refused
- * or that couldn't be sent, until dismissed there.
+ * A study circle the caller asked to start that SRP doesn't show yet (waiting), or that SRP refused, that couldn't be
+ * sent or that SRP didn't answer about, until dismissed.
  */
 export interface CircleCreate {
   id: string;
@@ -86,13 +86,24 @@ export interface CircleCreate {
   summary: string;
 }
 
+/** A book a study circle can study, in SRP's order (cluster-notebook's StudyItem; activity-ui's shape). */
+export interface StudyItem { name: string; shortName: string | null; title: string | null; sequence: number | null }
+
+/** A new study circle to ask for (createActivity), at one of the caller's create places. People are Individual ids. */
+export interface CircleStartInput { place: StudyPlaceRef; startDate: string; studyItem: string; facilitators: string[]; participants: string[] }
+
+export type AgeCategory = 'child' | 'juniorYouth' | 'youth' | 'adult';
+
+/** Someone the person search found: with their place and age group, to tell same-named people apart. */
+export interface FoundPerson { id: string; name: string; placeName: string | null; ageCategory: AgeCategory | null }
+
 /** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
 export interface CircleStarts { places: CreatePlace[]; creates: CircleCreate[] }
 
 export interface Circle {
   id: string;
   title: string;
-  /** Where it is: the people link opens it there on nucleus-assistant. */
+  /** Where it is. */
   place: StudyPlaceRef;
   book: BookRef | null;
   unitNumber: number | null;
@@ -101,7 +112,7 @@ export interface Circle {
   /** Decided by cluster-notebook, never here. */
   canRecord: boolean;
   canAddNote: boolean;
-  /** Whether the caller may add or take people off it (cluster-notebook's changeKinds isn't empty). */
+  /** Whether the caller may add or take people off it (cluster-notebook's changeKinds has ADD_PERSON or REMOVE_PERSON). */
   canChangePeople: boolean;
   /** Tutors first, then by name. */
   roster: CircleMember[];
@@ -317,4 +328,10 @@ export interface TutorData {
   getCircleStarts(): Promise<CircleStarts>;
   /** Stops showing a refused or failed start of the caller's own (cluster-notebook's dismissActivityChange). */
   dismissCircleCreate(id: string): Promise<void>;
+  /** The books a study circle can study. */
+  getStudyItems(): Promise<StudyItem[]>;
+  /** Asks for a new study circle; cluster-notebook sends it to SRP. Returns the change's id. */
+  startCircle(input: CircleStartInput): Promise<{ id: string }>;
+  /** People in the cluster of `placeId` to put on a circle, by name; at most `limit`. */
+  searchPeople(placeId: string, search: string, limit: number): Promise<FoundPerson[]>;
 }

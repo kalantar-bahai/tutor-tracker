@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Tailwind does not scan node_modules: the shared activity screens. */
+@source "../../node_modules/@kalantar-bahai/activity-ui/src";
 
 @layer base {
   body {

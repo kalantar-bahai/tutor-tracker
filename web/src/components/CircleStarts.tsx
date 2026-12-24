@@ -1,33 +1,28 @@
-// Links into nucleus-assistant's own steps (#40), and what they leave behind here.
+// Starting a study circle (#40, #42): "+ Add" on a card, and the starts SRP doesn't show yet.
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { CircleCreate } from '@/lib/clusterNotebook/types';
 import DismissStart from './DismissStart';
 import { useText } from './useText';
 
-/** "+ Add" at the right of a card's header, 44px high: a link into nucleus-assistant, a page load of its own. */
+/** "+ Add" at the right of a card's header, 44px high. */
 export function CardAddLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
   return (
-    <a href={href} aria-label={label} className="flex min-h-11 items-center px-4 text-[13px] font-semibold text-[#2c5282]">
+    <Link href={href} aria-label={label} className="flex min-h-11 items-center px-4 text-[13px] font-semibold text-[#2c5282]">
       {children}
-    </a>
+    </Link>
   );
 }
 
-/** "+ Add" for a new study circle, on nucleus-assistant. */
+/** "+ Add" for a new study circle: the activity screens' steps, on this app's page. */
 export function StartCircleLink({ href }: { href: string }) {
   const t = useTranslations('starts');
   return <CardAddLink href={href} label={t('addLabel')}>{t('add')}</CardAddLink>;
 }
 
-/** "+ Add" on "Who is participating now": the circle on nucleus-assistant, where people are added and taken off. */
-export function ChangePeopleLink({ href }: { href: string }) {
-  const t = useTranslations();
-  return <CardAddLink href={href} label={t('circle.changePeople')}>{t('starts.add')}</CardAddLink>;
-}
-
 /**
- * Study circles asked for on nucleus-assistant and not made yet: plain rows that can't be opened, in its format
- * ("Book 1 · since Dec 20, 2026 · 1 participant · Ana"). A refused or failed one says so, in its words, with Dismiss.
+ * Study circles asked for and not made yet: plain rows that can't be opened, in the activity screens' format
+ * ("Book 1 · since Dec 20, 2026 · 1 participant · Ana"). A refused or failed one says so, in their words, with Dismiss.
  */
 export function CircleStartRows({ creates }: { creates: CircleCreate[] }) {
   const t = useTranslations('starts');

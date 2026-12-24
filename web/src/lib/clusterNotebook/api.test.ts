@@ -40,6 +40,11 @@ describe('circles', () => {
     expect(await api.getCircle('c')).toMatchObject({ place: { id: 'l1', kind: 'locality' }, canChangePeople: false });
     request.mockResolvedValue({ studyCircle: { ...circle, canRecord: true, canAddNote: true, rosterOthers: 0, changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'] } });
     expect(await api.getCircle('c')).toMatchObject({ place: { id: 'n1', kind: 'nucleus' }, canChangePeople: true });
+    // Only adding or taking off people counts: completing it is another change.
+    request.mockResolvedValue({ studyCircle: { ...circle, canRecord: true, canAddNote: true, rosterOthers: 0, changeKinds: ['COMPLETE', 'SUSPEND'] } });
+    expect(await api.getCircle('c')).toMatchObject({ canChangePeople: false });
+    request.mockResolvedValue({ studyCircle: { ...circle, canRecord: true, canAddNote: true, rosterOthers: 0, changeKinds: ['REMOVE_PERSON'] } });
+    expect(await api.getCircle('c')).toMatchObject({ canChangePeople: true });
   });
 
   test('a circle gives each gathering its note and head count, and each member their progress', async () => {
@@ -223,5 +228,33 @@ describe('starting a study circle (cluster-notebook #625)', () => {
     const starts = await api.getCircleStarts();
     expect(starts.places.map(p => p.kind)).toEqual(['nucleus', 'locality']);
     expect(starts.creates).toHaveLength(1);
+  });
+
+  test('a new circle goes to a nucleus by nucleusId, and anywhere else by placeId', async () => {
+    request.mockResolvedValue({ createActivity: { id: 'ch9' } });
+    const input = { startDate: '2027-01-10', studyItem: 'Book 2', facilitators: ['t'], participants: ['a', 'b'] };
+    expect(await api.startCircle({ ...input, place: { id: 'n1', kind: 'nucleus' } })).toEqual({ id: 'ch9' });
+    expect(request.mock.calls[0][1]).toEqual({ ...input, nucleusId: 'n1' });
+    await api.startCircle({ ...input, place: { id: 'l1', kind: 'locality' } });
+    expect(request.mock.calls[1][1]).toEqual({ ...input, placeId: 'l1' });
+  });
+
+  test('the books leave out any with no name', async () => {
+    request.mockResolvedValue({ studyItems: [
+      { name: 'Book 1', shortName: '1', title: 'Reflections', sequence: 1 }, { name: null, shortName: 'x', title: null, sequence: null },
+    ] });
+    expect(await api.getStudyItems()).toEqual([{ name: 'Book 1', shortName: '1', title: 'Reflections', sequence: 1 }]);
+  });
+
+  test('a found person has a name, their place and age group', async () => {
+    request.mockResolvedValue({ individuals: [
+      { id: 'p1', firstName: 'Ana', familyName: 'Example', nickname: null, ageCategory: 'JUNIOR_YOUTH', place: { name: 'North' } },
+      { id: 'p2', firstName: null, familyName: null, nickname: 'Bo', ageCategory: null, place: null },
+    ] });
+    expect(await api.searchPeople('l1', 'a', 21)).toEqual([
+      { id: 'p1', name: 'Ana Example', placeName: 'North', ageCategory: 'juniorYouth' },
+      { id: 'p2', name: 'Bo', placeName: null, ageCategory: null },
+    ]);
+    expect(request.mock.calls[0][1]).toEqual({ placeId: 'l1', search: 'a', limit: 21 });
   });
 });

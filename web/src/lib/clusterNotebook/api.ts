@@ -1,7 +1,7 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  AccountState, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
+  FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -67,7 +67,7 @@ const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
   studyTutors { id name accountState inSrp openCircles completedCircles lastGatheringOn }
 }`);
 
-// Starting a study circle through nucleus-assistant (cluster-notebook #625).
+// Starting a study circle (cluster-notebook #625).
 const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
   circleCreatePlaces { id name kind }
   myCircleCreates { id status code summary activityType startDate item { name } people { role firstName } }
@@ -76,6 +76,31 @@ const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
 const DISMISS_ACTIVITY_CHANGE = gql('DismissActivityChange', `mutation DismissActivityChange($changeId: String!) {
   dismissActivityChange(changeId: $changeId) { id }
 }`);
+
+const STUDY_ITEMS = gql('StudyItems', `query StudyItems {
+  studyItems(activityType: "sc") { name shortName title sequence }
+}`);
+
+const CREATE_CIRCLE = gql('CreateCircle', `mutation CreateCircle($startDate: Date!, $studyItem: String!, $nucleusId: String, $placeId: String, $facilitators: [String!], $participants: [String!]) {
+  createActivity(activityType: "sc", startDate: $startDate, studyItem: $studyItem, nucleusId: $nucleusId, placeId: $placeId, facilitators: $facilitators, participants: $participants) { id }
+}`);
+
+// People to put on a study circle: everyone placed in the place's cluster, for a tutor of a circle there (#625).
+const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!, $search: String!, $limit: Int!) {
+  individuals(placeId: $placeId, search: $search, limit: $limit) { id firstName familyName nickname ageCategory place { name } }
+}`);
+
+const AGE_CATEGORIES: Record<string, AgeCategory> = { CHILD: 'child', JUNIOR_YOUTH: 'juniorYouth', YOUTH: 'youth', ADULT: 'adult' };
+
+interface ApiFoundPerson {
+  id: string; firstName: string | null; familyName: string | null; nickname: string | null; ageCategory: string | null; place: { name: string } | null;
+}
+
+/** A found person by first and family name, else their nickname. */
+export function foundPerson(p: ApiFoundPerson): FoundPerson {
+  const name = [p.firstName, p.familyName].filter(Boolean).join(' ') || p.nickname || '';
+  return { id: p.id, name, placeName: p.place?.name ?? null, ageCategory: (p.ageCategory && AGE_CATEGORIES[p.ageCategory]) || null };
+}
 
 type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER';
 const placeKind = (kind: ApiPlaceKind): StudyPlaceRef['kind'] => (kind === 'NUCLEUS' ? 'nucleus' : kind === 'LOCALITY' ? 'locality' : 'other');
@@ -274,6 +299,19 @@ export const api: TutorData = {
     await request(DISMISS_ACTIVITY_CHANGE, { changeId: id });
   },
 
+  getStudyItems: async () => (await request<{ studyItems: { name: string | null; shortName: string; title: string | null; sequence: number | null }[] }>(STUDY_ITEMS))
+    .studyItems.flatMap(i => (i.name ? [{ name: i.name, shortName: i.shortName, title: i.title, sequence: i.sequence }] : [])),
+
+  startCircle: async ({ place, startDate, studyItem, facilitators, participants }) => {
+    // A nucleus by nucleusId, anything else by placeId: cluster-notebook says which ones it takes.
+    const where = place.kind === 'nucleus' ? { nucleusId: place.id } : { placeId: place.id };
+    const data = await request<{ createActivity: { id: string } }>(CREATE_CIRCLE, { startDate, studyItem, ...where, facilitators, participants });
+    return { id: data.createActivity.id };
+  },
+
+  searchPeople: async (placeId, search, limit) =>
+    (await request<{ individuals: ApiFoundPerson[] }>(SEARCH_PEOPLE, { placeId, search, limit })).individuals.map(foundPerson),
+
   canAccompany: async () => (await request<{ canAccompany: boolean }>(CAN_ACCOMPANY)).canAccompany,
   getAreaCircles: includeCompleted => studyCircles(includeCompleted, null),
   getTutorCircles: individualId => studyCircles(true, individualId),
@@ -307,7 +345,7 @@ export const api: TutorData = {
       gatherings: c.gatherings.map(g => ({
         id: g.id, date: g.date, sections: sectionsOf(c, g.sectionIds), attendeeCount: g.attendeeCount, note: g.note ?? '',
       })),
-      canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.length > 0,
+      canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'),
       place: { id: c.place.id, kind: placeKind(c.place.kind) },
       studiedSectionIds: [...new Set(c.gatherings.flatMap(g => g.sectionIds))],
     } satisfies Circle;

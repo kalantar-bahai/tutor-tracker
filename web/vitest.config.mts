@@ -4,6 +4,8 @@ import path from 'path';
 export default defineConfig({
   test: {
     environment: 'node',
+    // The shared activity screens are TypeScript source: compiled for the tests, as next.config's transpilePackages.
+    server: { deps: { inline: ['@kalantar-bahai/activity-ui'] } },
   },
   resolve: {
     alias: {

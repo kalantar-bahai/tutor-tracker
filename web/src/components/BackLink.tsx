@@ -33,6 +33,13 @@ export function NavTracker() {
   return null;
 }
 
+/** Whether going back in history reaches `href` (or one of `alsoBackTo`): the page before this entry is it. */
+export function backReaches(href: string, alsoBackTo: string[] = []): boolean {
+  const from = fromOf(window.history.state);
+  if (!from) return false;
+  return from === new URL(href, location.href).pathname || alsoBackTo.some(prefix => from.startsWith(prefix));
+}
+
 /**
  * The ‹ arrow. When the page before this one is where it leads (or one of `alsoBackTo`, path prefixes), it goes back
  * in history, as the phone's back gesture would, so that page comes back as the viewer left it. Otherwise (opened from
@@ -44,9 +51,7 @@ export default function BackLink({ href, label, alsoBackTo = [] }: { href: strin
     <Link href={href} aria-label={label} className="flex h-11 w-11 shrink-0 items-center text-[22px]"
       onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        const from = fromOf(window.history.state);
-        if (!from) return;
-        if (from === new URL(href, location.href).pathname || alsoBackTo.some(prefix => from.startsWith(prefix))) {
+        if (backReaches(href, alsoBackTo)) {
           event.preventDefault();
           router.back();
         }

@@ -1,7 +1,7 @@
 import 'server-only';
 import { madeUpData } from '../madeUpSwitch';
 import { api } from './api';
-import type { GatheringInput, Me, NoteInput, TutorData } from './types';
+import type { CircleStartInput, GatheringInput, Me, NoteInput, TutorData } from './types';
 
 // The cluster-notebook client: import from '@/lib/clusterNotebook'. Screens only use these functions.
 
@@ -31,6 +31,9 @@ export const getMyStudy = async () => (await source()).getMyStudy();
 export const getMyCircle = async (id: string) => (await source()).getMyCircle(id);
 export const getCircleStarts = async () => (await source()).getCircleStarts();
 export const dismissCircleCreate = async (id: string) => (await source()).dismissCircleCreate(id);
+export const getStudyItems = async () => (await source()).getStudyItems();
+export const startCircle = async (input: CircleStartInput) => (await source()).startCircle(input);
+export const searchPeople = async (placeId: string, search: string, limit: number) => (await source()).searchPeople(placeId, search, limit);
 export const setMySectionNote = async (sectionId: string, text: string) => (await source()).setMySectionNote(sectionId, text);
 
 /** How to address the person: nickname, else first name, else family name. */

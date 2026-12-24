@@ -4,7 +4,8 @@ import { ClusterNotebookCodedError, ClusterNotebookForbiddenError, NotFoundError
 export type Problem =
   | 'forbidden' | 'notFound' | 'signedOut' | 'failed'
   | 'stale' | 'notOnRoster' | 'badDate' | 'circleCompleted' | 'nothingRecorded' | 'sectionsChanged'
-  | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage';
+  | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage'
+  | 'badStartDate' | 'unknownBook' | 'personDetailsMissing';
 
 // cluster-notebook's refusal codes; nothing was written for any of them.
 const CODES: Record<string, Problem> = {

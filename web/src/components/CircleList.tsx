@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { CircleCreate, CircleSummary } from '@/lib/clusterNotebook/types';
 import Card from './Card';
-import { CircleStartRows, StartCircleLink } from './NucleusAssistant';
+import { CircleStartRows, StartCircleLink } from './CircleStarts';
 import { useText } from './useText';
 
 /** The caller's circles; with addHref, "+ Add" for a new one, and `creates`, the new ones SRP doesn't show yet, first. */

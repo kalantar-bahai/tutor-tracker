@@ -1,7 +1,7 @@
 import { NotFoundError } from './api';
-import { ClusterNotebookCodedError } from './request';
+import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleCreate, CircleOverview, CreatePlace, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -67,6 +67,15 @@ const NAMES: Record<string, string> = {
   'made-up-nia': 'Nia Newcomer',
   'made-up-ben-2': 'Ben Sample',
   [ME]: 'Sam Tutor',
+};
+
+/** Where each made-up person is placed, and their age group, as the person search shows them. */
+const PLACED: Record<string, [string, AgeCategory]> = {
+  'made-up-ana': ['Northside', 'adult'], 'made-up-ben': ['Northside', 'youth'], 'made-up-cara': ['Southside', 'adult'],
+  'made-up-dev': ['Hilltop', 'youth'], 'made-up-eli': ['Eastgate', 'adult'], 'made-up-fay': ['Southside', 'juniorYouth'],
+  'made-up-lee': ['Northside', 'adult'], 'made-up-kim': ['Hilltop', 'adult'], 'made-up-ola': ['Eastgate', 'adult'],
+  'made-up-hal': ['Southside', 'adult'], 'made-up-ivy': ['Eastgate', 'youth'], 'made-up-jo': ['Hilltop', 'adult'],
+  'made-up-nia': ['Northside', 'youth'], 'made-up-ben-2': ['Hilltop', 'adult'], [ME]: ['Northside', 'adult'],
 };
 
 // Obviously fake: 555 numbers and example.com, which the commit checks let through.
@@ -201,7 +210,7 @@ function initialStore() {
       { id: 'made-up-n2', personId: ana, authorId: ME, createdAt: '2026-12-15T20:10:00Z', circleId: 'made-up-riverside', sectionId: sectionId('1', 2, 4), text: 'Asked to memorize the passage on prayer; came back with it the next week.' },
       { id: 'made-up-n3', personId: ana, authorId: ME, createdAt: '2026-12-15T20:12:00Z', circleId: 'made-up-riverside', sectionId: null, text: 'Ready to help as a co-tutor for Unit 1 next cycle.' },
     ] as StoredNote[],
-    // Sam's study circles asked for on nucleus-assistant: one waiting for SRP, then one SRP refused, one that couldn't be
+    // Sam's study circles asked for: one waiting for SRP, then one SRP refused, one that couldn't be
     // sent and one SRP didn't answer about, which can be dismissed here.
     creates: [
       { id: 'made-up-change-1', status: 'waiting', summary: 'New study circle: Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
@@ -500,7 +509,7 @@ export const madeUp: TutorData = {
     if (places.length === 0) return { places, creates: [] };
     return {
       places,
-        creates: store.creates,
+      creates: store.creates,
     };
   },
 
@@ -508,6 +517,33 @@ export const madeUp: TutorData = {
     const c = find(store.creates, create => create.id === id);
     if (c.status === 'waiting') throw refused('NOT_FINISHED');
     store.creates.splice(store.creates.indexOf(c), 1);
+  },
+
+  getStudyItems: async () => BOOKS.map((b, i) => ({ name: `Book ${b.key}`, shortName: b.key, title: b.title, sequence: i + 1 })),
+
+  // As cluster-notebook: only at one of Sam's create places, with a known book; Sam is its tutor if not named.
+  startCircle: async input => {
+    if (!createPlaces().some(p => p.id === input.place.id)) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    if (!BOOKS.some(b => `Book ${b.key}` === input.studyItem)) throw refused('UNKNOWN_STUDY_ITEM');
+    if (input.startDate < '2000-01-01') throw refused('BAD_DATE');
+    const tutors = input.facilitators.includes(ME) ? input.facilitators : [ME, ...input.facilitators];
+    const id = `made-up-change-${store.creates.length + 1}-${Date.now()}`;
+    store.creates.unshift({
+      id, status: 'waiting', summary: `New study circle: ${input.studyItem}`, book: input.studyItem, startDate: input.startDate,
+      participantCount: input.participants.length, tutorFirstNames: tutors.map(t => NAMES[t]?.split(' ')[0] ?? '?'),
+    });
+    return { id };
+  },
+
+  // Everyone placed in the cluster, for a tutor (an empty list for anyone else), as cluster-notebook's `individuals`.
+  searchPeople: async (placeId, search, limit) => {
+    if (!createPlaces().some(p => p.id === placeId)) return [];
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return Object.entries(NAMES)
+      .filter(([, name]) => words.every(w => name.toLowerCase().includes(w)))
+      .map(([id, name]): FoundPerson => ({ id, name, placeName: PLACED[id]?.[0] ?? null, ageCategory: PLACED[id]?.[1] ?? null }))
+      .sort((a, b) => a.name.split(' ').reverse().join(' ').localeCompare(b.name.split(' ').reverse().join(' ')))
+      .slice(0, limit);
   },
 
   setMySectionNote: async (id, text) => {

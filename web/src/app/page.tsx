@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
@@ -15,8 +14,7 @@ import { homeTabs, tabOf, todayOf } from '@/lib/accompanying';
 import {
   canAccompany, displayName, getAreaCircles, getCircleStarts, getMe, getMyCircles, getMyParticipants, getMyStudy, getStudyTutors,
 } from '@/lib/clusterNotebook';
-import { cameBackWith, createLink, shownCreates } from '@/lib/nucleusAssistant';
-import { nucleusAssistantFor } from '@/lib/nucleusAssistantLinks';
+import { newCircleHref, shownCreates } from '@/lib/circleStarts';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 import { KeepScrollPosition } from '@/lib/viewState';
@@ -30,21 +28,18 @@ function unheld(circles: CircleSummary[]): Member[] {
 }
 
 /**
- * "+ Add" for a new study circle on a card of `cardPlaceIds`, coming back to `/` with `tab`, and the starts to show.
- * When the starts can't be read, the card is shown without either: it still works.
+ * "+ Add" for a new study circle, when cluster-notebook gives the caller somewhere to start one, coming back to `tab`;
+ * and the starts to show. When the starts can't be read, the card is shown without either: it still works.
  */
-async function circleStarts(cardPlaceIds: string[], tab: string | undefined): Promise<{ addHref: string | null; creates: CircleCreate[] }> {
-  const [starts, links] = await Promise.all([load('getCircleStarts', getCircleStarts), nucleusAssistantFor('/', { tab })]);
+async function circleStarts(tab: string | undefined): Promise<{ addHref: string | null; creates: CircleCreate[] }> {
+  const starts = await load('getCircleStarts', getCircleStarts);
   if (!starts.data) return { addHref: null, creates: [] };
-  return {
-    addHref: links && createLink(links.na, starts.data.places, cardPlaceIds, links.back),
-    creates: shownCreates(starts.data.creates),
-  };
+  return { addHref: starts.data.places.length > 0 ? newCircleHref(tab) : null, creates: shownCreates(starts.data.creates) };
 }
 
 async function MyCircles({ circles, tab }: { circles: CircleSummary[]; tab: string | undefined }) {
   const t = await getTranslations('home');
-  const [people, starts] = await Promise.all([load('getMyParticipants', getMyParticipants), circleStarts(circles.map(c => c.placeId), tab)]);
+  const [people, starts] = await Promise.all([load('getMyParticipants', getMyParticipants), circleStarts(tab)]);
   if (people.problem) return <ProblemCard problem={people.problem} />;
   return (
     <>
@@ -61,7 +56,7 @@ async function Accompanying({ tab }: { tab: string | undefined }) {
     load('getAreaCircles', () => getAreaCircles(true)), load('getStudyTutors', getStudyTutors),
   ]);
   if (circles.problem || tutors.problem) return <ProblemCard problem={(circles.problem ?? tutors.problem)!} />;
-  const starts = await circleStarts(circles.data.map(c => c.placeId), tab);
+  const starts = await circleStarts(tab);
   await connection();
   return (
     <>
@@ -89,9 +84,6 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
   await requireSignedIn();
   const query = await searchParams;
   const asked = typeof query.tab === 'string' ? query.tab : undefined;
-  // Back from nucleus-assistant with a circle it made: open it (with or without, the page shows as it was).
-  const made = cameBackWith(query);
-  if (made) redirect(`/circles/${encodeURIComponent(made)}${asked === 'accompanying' ? '?from=accompanying' : ''}`);
   const t = await getTranslations();
   const [me, circles, accompany] = await Promise.all([
     load('getMe', getMe), load('getMyCircles', getMyCircles), load('canAccompany', canAccompany),

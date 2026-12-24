@@ -20,6 +20,12 @@ In every other mode the app reads from and saves to cluster-notebook. With made-
 containing "stale!" shows what happens when a co-tutor saved first, and "fail!" a failed save.
 `MADE_UP_VIEWER` picks who is signed in: unset, Sam tutors circles and also has the Accompanying tab (every made-up
 circle is in their areas); `tutor` has no Accompanying tab; `accompanier` tutors no circle, so home opens on Accompanying.
+Starting a study circle ("+ Add" on a card) offers Sam four places; `MADE_UP_CREATE_PLACES=one` or `none` shows one, or
+none. A start dated before 2000 is refused, to show that state.
+
+The screens for starting a study circle come from [activity-ui](https://github.com/kalantar-bahai/activity-ui), shared
+with nucleus-assistant: a git dependency pinned to a release tag. They call cluster-notebook through this app's routes
+under `web/src/app/api/activity`.
 
 ## Run locally
 
@@ -84,9 +90,5 @@ The app:
 - [ ] `LEGAL_CONTACT` set in Vercel: the contact for the privacy and terms pages, as free text such as a name and an email.
   An email in it becomes a `mailto:` link. It is read when a page is requested, so it is never in the repository or the build.
   Unset, the pages say "[contact information to be added]".
-- [ ] `NUCLEUS_ASSISTANT_URL` set in Vercel: nucleus-assistant's address (its https origin), for "+ Add" to start a study
-  circle and to change who is in one (#40), which open nucleus-assistant's own steps. Kept out of the repository like the
-  domain. Unset, neither link shows. Locally, any `http://localhost:…` address works with the made-up data
-  (`MADE_UP_CREATE_PLACES=one` or `none` to see one place to start in, or none).
 - [ ] After the first deploy: `GET /api/health` returns the deployed commit (`{"service":"tutor-tracker","commit":"..."}`).
   Then sign in and record a gathering on a real phone, and try a screen reader.

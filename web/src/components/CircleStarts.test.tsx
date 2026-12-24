@@ -11,7 +11,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 import AreaCircles from './AreaCircles';
 import CircleList from './CircleList';
-import { ChangePeopleLink } from './NucleusAssistant';
 
 const book = { key: '1', number: 1, title: 'Reflections' };
 const mine: CircleSummary = { id: 'c', title: 'Riverside', book, unitNumber: null, placeId: 'north', participantCount: 2, unheld: [], lastGathering: null };
@@ -22,13 +21,13 @@ const area: CircleOverview = {
 const create = (more: Partial<CircleCreate> = {}): CircleCreate => ({
   id: 'ch1', status: 'waiting', summary: 'New study circle: Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana'], ...more,
 });
-const ADD = 'https://na.example.org/?activities=sc&new=1';
+const ADD = '/circles/new';
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 const startLink = () => screen.queryByRole('link', { name: 'Start a study circle' });
 
 afterEach(() => { cleanup(); dismissCircleCreateAction.mockReset(); refresh.mockReset(); });
 
-describe('starting a study circle on nucleus-assistant', () => {
+describe('starting a study circle', () => {
   test('"+ Add" shows on "Study circles I tutor" only with a place to start one in', () => {
     show(<CircleList circles={[mine]} addHref={ADD} />);
     expect(startLink()?.getAttribute('href')).toBe(ADD);
@@ -47,7 +46,7 @@ describe('starting a study circle on nucleus-assistant', () => {
     expect(startLink()).toBeNull();
   });
 
-  test('a start waiting for SRP is a plain row in nucleus-assistant\'s format, with no status words', () => {
+  test('a start waiting for SRP is a plain row in the activity screens\' format, with no status words', () => {
     show(<CircleList circles={[mine]} creates={[create(), create({ id: 'ch2', participantCount: 3, tutorFirstNames: ['Ana', 'Bo'] })]} />);
     expect(screen.getByText('Book 1 · since Dec 20, 2026 · 1 participant · Ana')).toBeTruthy();
     expect(screen.getByText('Book 1 · since Dec 20, 2026 · 3 participants · Ana, Bo')).toBeTruthy();
@@ -57,7 +56,7 @@ describe('starting a study circle on nucleus-assistant', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
   });
 
-  test('a refused or failed start says so in nucleus-assistant\'s words, with Dismiss', () => {
+  test('a refused or failed start says so in the activity screens\' words, with Dismiss', () => {
     show(<AreaCircles circles={[]} today="2026-12-23" creates={[
       create({ status: 'refused' }), create({ id: 'ch2', status: 'failed', summary: 'New study circle: Book 2' }),
       create({ id: 'ch3', status: 'unknown', summary: 'New study circle: Book 3' }),
@@ -80,11 +79,5 @@ describe('starting a study circle on nucleus-assistant', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Dismiss' })));
     expect(screen.getByRole('alert').textContent).toBe('Not dismissed. Couldn’t reach the server. Try again in a moment.');
     expect(refresh).toHaveBeenCalledTimes(1);
-  });
-
-  test('changing people: "+ Add" labelled for adding or removing participants', () => {
-    show(<ChangePeopleLink href="https://na.example.org/?activity=c" />);
-    const link = screen.getByRole('link', { name: 'Add or remove participants' });
-    expect([link.textContent, link.getAttribute('href')]).toEqual(['+ Add', 'https://na.example.org/?activity=c']);
   });
 });
