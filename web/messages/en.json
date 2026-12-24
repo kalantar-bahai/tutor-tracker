@@ -32,8 +32,8 @@
     "addLabel": "Start a study circle",
     "since": "since {date}",
     "participants": "{count, plural, one {# participant} other {# participants}}",
-    "refused": "SRP refused this study circle. It was undone.",
-    "failed": "This study circle couldn’t be sent to SRP. It was undone."
+    "refused": "SRP refused “{summary}”. It was undone.",
+    "failed": "“{summary}” couldn’t be sent to SRP. It was undone."
   },
   "accompanying": {
     "circles": "Circles in your areas",

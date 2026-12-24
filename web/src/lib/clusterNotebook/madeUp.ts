@@ -494,8 +494,10 @@ export const madeUp: TutorData = {
       places,
       // One waiting for SRP, and one SRP refused: nucleus-assistant made the asks, this only shows them.
       creates: [
-        { id: 'made-up-change-1', status: 'waiting', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Sam'] },
-        { id: 'made-up-change-2', status: 'refused', book: 'Book 2', startDate: '2026-12-18', participantCount: 3, tutorFirstNames: ['Sam', 'Lee'] },
+        { id: 'made-up-change-1', status: 'waiting', summary: 'Start a study circle', book: 'Book 1', startDate: '2026-12-20', participantCount: 1,
+          tutorFirstNames: ['Sam'], place: { id: placeId('Northside'), kind: 'nucleus' } },
+        { id: 'made-up-change-2', status: 'refused', summary: 'Start a study circle', book: 'Book 2', startDate: '2026-12-18', participantCount: 3,
+          tutorFirstNames: ['Sam', 'Lee'], place: { id: placeId('Hilltop'), kind: 'locality' } },
       ],
     };
   },

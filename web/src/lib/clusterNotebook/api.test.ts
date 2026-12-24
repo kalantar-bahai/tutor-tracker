@@ -191,15 +191,18 @@ describe('accompanying', () => {
 
 describe('starting a study circle (cluster-notebook #625)', () => {
   const change = (over: Record<string, unknown> = {}) => ({
-    id: 'ch1', status: 'PENDING', activityType: 'sc', startDate: '2026-12-20', item: { name: 'Book 1' },
+    id: 'ch1', status: 'PENDING', summary: 'Start Book 1', activityType: 'sc', startDate: '2026-12-20', nucleusId: 'n1', placeId: 'p1', item: { name: 'Book 1' },
     people: [{ role: 'FACILITATOR', firstName: 'Ana' }, { role: 'PARTICIPANT', firstName: null }, { role: 'FACILITATOR', firstName: 'Bo' }],
     ...over,
   });
 
   test('a start shows its book, date, participants and tutors\' first names', () => {
     expect(circleCreate(change())).toEqual({
-      id: 'ch1', status: 'waiting', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana', 'Bo'],
+      id: 'ch1', status: 'waiting', summary: 'Start Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana', 'Bo'],
+      place: { id: 'n1', kind: 'nucleus' },
     });
+    expect(circleCreate(change({ nucleusId: null }))?.place).toEqual({ id: 'p1', kind: 'locality' });
+    expect(circleCreate(change({ nucleusId: null, placeId: null }))?.place).toBeNull();
     expect(circleCreate(change({ status: 'SENDING', item: null }))).toMatchObject({ status: 'waiting', book: null });
   });
 

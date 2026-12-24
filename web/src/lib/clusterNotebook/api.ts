@@ -70,14 +70,15 @@ const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
 // Starting a study circle through nucleus-assistant (cluster-notebook #625).
 const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
   circleCreatePlaces { id name kind }
-  myCircleCreates { id status activityType startDate item { name } people { role firstName } }
+  myCircleCreates { id status summary activityType startDate nucleusId placeId item { name } people { role firstName } }
 }`);
 
 type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER';
 const placeKind = (kind: ApiPlaceKind): StudyPlaceRef['kind'] => (kind === 'NUCLEUS' ? 'nucleus' : kind === 'LOCALITY' ? 'locality' : 'other');
 
 interface ApiCircleCreate {
-  id: string; status: string; activityType: string | null; startDate: string | null; item: { name: string } | null;
+  id: string; status: string; summary: string; activityType: string | null; startDate: string | null; nucleusId: string | null; placeId: string | null;
+  item: { name: string } | null;
   people: { role: string | null; firstName: string | null }[];
 }
 const CREATE_STATUS: Record<string, CircleCreate['status']> = { PENDING: 'waiting', SENDING: 'waiting', REFUSED: 'refused', FAILED: 'failed' };
@@ -87,9 +88,11 @@ export function circleCreate(c: ApiCircleCreate): CircleCreate | null {
   const status = CREATE_STATUS[c.status];
   if (c.activityType !== 'sc' || !status) return null;
   return {
-    id: c.id, status, book: c.item?.name ?? null, startDate: c.startDate,
+    id: c.id, status, summary: c.summary, book: c.item?.name ?? null, startDate: c.startDate,
     participantCount: c.people.filter(p => p.role === 'PARTICIPANT').length,
     tutorFirstNames: c.people.flatMap(p => (p.role === 'FACILITATOR' && p.firstName ? [p.firstName] : [])),
+    // At a nucleus, or at a locality in no nucleus (createActivity's nucleusId or placeId).
+    place: c.nucleusId ? { id: c.nucleusId, kind: 'nucleus' } : c.placeId ? { id: c.placeId, kind: 'locality' } : null,
   };
 }
 

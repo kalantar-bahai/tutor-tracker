@@ -3,7 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import type { CircleCreate, CircleOverview, CircleSummary } from '@/lib/clusterNotebook/types';
+import type { CircleOverview, CircleSummary } from '@/lib/clusterNotebook/types';
+import type { ShownCreate } from '@/lib/nucleusAssistant';
 
 vi.mock('@/app/actions', () => ({ tutorCirclesAction: vi.fn() }));
 
@@ -17,8 +18,10 @@ const area: CircleOverview = {
   id: 'a', title: 'a', completed: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
   tutors: [], participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: null,
 };
-const create = (more: Partial<CircleCreate> = {}): CircleCreate =>
-  ({ id: 'ch1', status: 'waiting', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana'], ...more });
+const create = (more: Partial<ShownCreate> = {}): ShownCreate => ({
+  id: 'ch1', status: 'waiting', summary: 'Start Book 1', book: 'Book 1', startDate: '2026-12-20', participantCount: 1, tutorFirstNames: ['Ana'],
+  place: { id: 'n1', kind: 'nucleus' }, href: null, ...more,
+});
 const ADD = 'https://na.example.org/?activities=sc&new=1';
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 const startLink = () => screen.queryByRole('link', { name: 'Start a study circle' });
@@ -53,10 +56,13 @@ describe('starting a study circle on nucleus-assistant', () => {
     expect(screen.queryByText(/SRP/)).toBeNull();
   });
 
-  test('a refused or failed start says so in nucleus-assistant\'s words', () => {
-    show(<AreaCircles circles={[]} today="2026-12-23" creates={[create({ status: 'refused' }), create({ id: 'ch2', status: 'failed' })]} />);
-    expect(screen.getByText('SRP refused this study circle. It was undone.')).toBeTruthy();
-    expect(screen.getByText('This study circle couldn’t be sent to SRP. It was undone.')).toBeTruthy();
+  test('a refused or failed start says so in nucleus-assistant\'s words, and opens it there to dismiss it', () => {
+    const there = 'https://na.example.org/?nucleus=n1&activities=sc';
+    show(<AreaCircles circles={[]} today="2026-12-23"
+      creates={[create({ status: 'refused', href: there }), create({ id: 'ch2', status: 'failed', summary: 'Start Book 2', href: there })]} />);
+    expect(screen.getByText('SRP refused “Start Book 1”. It was undone.')).toBeTruthy();
+    expect(screen.getByText('“Start Book 2” couldn’t be sent to SRP. It was undone.')).toBeTruthy();
+    expect(screen.getAllByRole('link').map(l => l.getAttribute('href'))).toEqual([there, there]);
   });
 
   test('changing people: "+ Add" labelled for adding or removing participants', () => {

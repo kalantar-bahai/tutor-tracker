@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { CircleCreate, CircleSummary } from '@/lib/clusterNotebook/types';
+import type { CircleSummary } from '@/lib/clusterNotebook/types';
+import type { ShownCreate } from '@/lib/nucleusAssistant';
 import Card from './Card';
 import { CircleStartRows, StartCircleLink } from './NucleusAssistant';
 import { useText } from './useText';
 
 /** The caller's circles; with addHref, "+ Add" for a new one, and `creates`, the new ones SRP doesn't show yet, first. */
 export default function CircleList({ circles, addHref = null, creates = [] }:
-  { circles: CircleSummary[]; addHref?: string | null; creates?: CircleCreate[] }) {
+  { circles: CircleSummary[]; addHref?: string | null; creates?: ShownCreate[] }) {
   const t = useTranslations('home');
   const text = useText();
   return (

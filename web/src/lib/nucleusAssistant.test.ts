@@ -72,10 +72,18 @@ describe('nucleus-assistant links', () => {
   });
 
   test('the card shows waiting starts, and refused or failed ones only while the switch is on', () => {
-    const create = (id: string, status: CircleCreate['status']): CircleCreate =>
-      ({ id, status, book: 'Book 1', startDate: null, participantCount: 0, tutorFirstNames: [] });
-    const creates = [create('w', 'waiting'), create('r', 'refused'), create('f', 'failed')];
-    expect(shownCreates(creates, true).map(c => c.id)).toEqual(['w', 'r', 'f']);
-    expect(shownCreates(creates, false).map(c => c.id)).toEqual(['w']);
+    const create = (id: string, status: CircleCreate['status'], place: CircleCreate['place'] = { id: 'n1', kind: 'nucleus' }): CircleCreate =>
+      ({ id, status, summary: 'Start', book: 'Book 1', startDate: null, participantCount: 0, tutorFirstNames: [], place });
+    const creates = [create('w', 'waiting'), create('r', 'refused'), create('f', 'failed', { id: 'l1', kind: 'locality' }), create('x', 'failed', null)];
+    const links = { na: NA, back: BACK };
+    const shown = shownCreates(creates, links, true);
+    expect(shown.map(c => c.id)).toEqual(['w', 'r', 'f', 'x']);
+    expect(shownCreates(creates, links, false).map(c => c.id)).toEqual(['w']);
+    // Undone ones open nucleus-assistant at their place, where they are dismissed; a waiting one opens nothing.
+    expect(shown[0].href).toBeNull();
+    expect(params(shown[1].href)).toEqual({ nucleus: 'n1', activities: 'sc', returnTo: BACK });
+    expect(params(shown[2].href)).toEqual({ place: 'l1', activities: 'sc', returnTo: BACK });
+    expect(shown[3].href).toBeNull();
+    expect(shownCreates(creates, null, true)[1].href).toBeNull();
   });
 });

@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import {
   ageOf, ALL_BOOKS, bookOptions, byPlace, byStatus, filterCircles, NO_BOOK, placeMatches, type Age, type Status,
 } from '@/lib/accompanying';
-import type { CircleCreate, CircleOverview } from '@/lib/clusterNotebook/types';
+import type { CircleOverview } from '@/lib/clusterNotebook/types';
 import { useViewState } from '@/lib/viewState';
+import type { ShownCreate } from '@/lib/nucleusAssistant';
 import Card from './Card';
 import { CompletedTag, useCircleCounts } from './CircleOverviewLines';
 import { CircleStartRows, StartCircleLink } from './NucleusAssistant';
@@ -25,7 +26,7 @@ const STATUSES: { value: Status; label: 'statusActive' | 'statusCompleted' | 'st
  * coming back. With addHref, "+ Add" for a new circle; `creates`, the caller's new ones SRP doesn't show yet, come first.
  */
 export default function AreaCircles({ circles, today, addHref = null, creates = [] }:
-  { circles: CircleOverview[]; today: string; addHref?: string | null; creates?: CircleCreate[] }) {
+  { circles: CircleOverview[]; today: string; addHref?: string | null; creates?: ShownCreate[] }) {
   const t = useTranslations('accompanying');
   const text = useText();
   const [status, setStatus] = useViewState<Status>('accompanying.status', 'active');

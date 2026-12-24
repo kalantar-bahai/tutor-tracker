@@ -81,6 +81,10 @@ export interface CircleCreate {
   startDate: string | null;
   participantCount: number;
   tutorFirstNames: string[];
+  /** What was asked, in cluster-notebook's words: quoted when it was refused or couldn't be sent. */
+  summary: string;
+  /** Where it was asked for; null if the change doesn't say. */
+  place: StudyPlaceRef | null;
 }
 
 /** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
