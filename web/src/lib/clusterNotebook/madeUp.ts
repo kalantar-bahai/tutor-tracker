@@ -1,7 +1,8 @@
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError } from './request';
 import type {
-  AccountState, BookRef, Circle, CircleOverview, Contact, Gathering, GatheringInput, Member, Note, NoteInput, SectionRef, TutorData,
+  AccountState, BookRef, Circle, CircleOverview, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  TutorData,
 } from './types';
 
 // Made-up people, circles and section counts for local development. Loaded only through index.ts when
@@ -11,12 +12,21 @@ import type {
 // MADE_UP_VIEWER picks who is signed in: "both" (the default) tutors circles and accompanies the areas, "tutor" only
 // tutors (no Accompanying tab), "accompanier" tutors none.
 
-interface StoredMember { key: string; personId: string | null; name: string; role: Member['role'] }
-interface StoredCircle { id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean; members: StoredMember[] }
+// left: no longer on the roster now; their gatherings still name them.
+interface StoredMember { key: string; personId: string | null; name: string; role: Member['role']; left?: true }
+// others: people on it the caller can't see by name.
+interface StoredCircle {
+  id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean;
+  completedOn?: string; members: StoredMember[]; others?: number;
+}
 interface StoredGathering { id: string; circleId: string; date: string; attendeeKeys: string[]; sectionIds: string[]; note: string; version: number; clientKey?: string }
 interface StoredNote { id: string; personId: string; authorId: string; createdAt: string; circleId: string | null; sectionId: string | null; text: string; clientKey?: string }
 
 const ME = 'made-up-sam';
+
+/** People SRP doesn't have yet, kept on circles here only (cluster-notebook #616). */
+const NOT_IN_SRP = new Set(['made-up-nia']);
+const inSrp = (personId: string | null) => personId === null || !NOT_IN_SRP.has(personId);
 
 type Viewer = 'both' | 'tutor' | 'accompanier';
 const viewer = (): Viewer => {
@@ -38,6 +48,8 @@ const NAMES: Record<string, string> = {
   'made-up-hal': 'Hal Example',
   'made-up-ivy': 'Ivy Sample',
   'made-up-jo': 'Jo Placeholder',
+  // Kept here only: SRP doesn't have them yet (cluster-notebook #616).
+  'made-up-nia': 'Nia Newcomer',
   [ME]: 'Sam Tutor',
 };
 
@@ -61,8 +73,18 @@ const BOOKS: MadeUpBook[] = [
     units: [{ number: 1, title: 'Understanding the Bahá’í Writings', count: 11 }, { number: 2, title: 'Prayer', count: 11 }, { number: 3, title: 'Life and Death', count: 11 }],
     // Retired after the first gathering studied it: kept there, not offered for new gatherings.
     retired: [sectionId('1', 1, 3)] },
+  { key: '2', number: 2, title: 'Arising to Serve',
+    units: [{ number: 1, title: 'The Joy of Teaching', count: 8 }, { number: 2, title: 'Enriching Conversations', count: 8 }, { number: 3, title: 'Introducing Deepening Themes', count: 8 }] },
   { key: '3', number: 3, title: 'Teaching Children’s Classes, Grade 1', units: [{ number: 1, title: null, count: 15 }, { number: 2, title: null, count: 15 }] },
-  { key: '10', number: 10, title: 'Building Vibrant Communities', units: [] },
+  // The rest of the book list, not set up with sections here.
+  ...([
+    [4, 'The Twin Manifestations'], [5, 'Releasing the Powers of Junior Youth'], [6, 'Teaching the Cause'],
+    [7, 'Walking Together on a Path of Service'], [8, 'The Covenant of Bahá’u’lláh'], [9, 'Gaining an Historical Perspective'],
+    [10, 'Building Vibrant Communities'], [11, 'Material Means'], [12, 'Family and the Community'], [13, 'Engaging in Social Action'],
+    [14, 'Participating in Public Discourse'],
+  ] as const).map(([number, title]) => ({ key: String(number), number, title, units: [] })),
+  { key: '3-BR1', number: 3, title: 'Teaching Children’s Classes, Grade 2', units: [{ number: 1, title: null, count: 10 }] },
+  { key: '5-BR1', number: 5, title: 'Initial Impulse', units: [] },
 ];
 
 function sectionsOfBook(b: MadeUpBook, unitNumber: number | null = null): SectionRef[] {
@@ -101,8 +123,20 @@ const CIRCLES: StoredCircle[] = [
     person('cedar', 'made-up-ola', 'tutor'), { key: 'made-up-k-cedar-pat', personId: null, name: 'Pat Unheld', role: 'tutor' },
     person('cedar', 'made-up-hal'), person('cedar', 'made-up-ivy'),
   ] },
+  // Sam studied Book 1 here before tutoring it.
   { id: 'made-up-willow', title: 'Willow Book 1', place: 'Eastgate', startedOn: '2025-05-01', bookKey: '1', unitNumber: null, completed: true,
-    members: [person('willow', 'made-up-lee', 'tutor'), person('willow', 'made-up-hal')] },
+    completedOn: '2025-07-20', members: [person('willow', 'made-up-lee', 'tutor'), person('willow', 'made-up-hal'), person('willow', ME)] },
+  // Sam's Book 2, in three short camps of one unit each; the last is under way.
+  { id: 'made-up-camp-1', title: 'Summer Camp Book 2 Unit 1', place: 'Southside', startedOn: '2026-06-12', bookKey: '2', unitNumber: 1, completed: true,
+    completedOn: '2026-06-14', members: [person('camp-1', 'made-up-lee', 'tutor'), person('camp-1', ME), person('camp-1', 'made-up-hal'), person('camp-1', 'made-up-ivy')],
+    others: 2 },
+  { id: 'made-up-camp-2', title: 'Fall Camp Book 2 Unit 2', place: 'Hilltop', startedOn: '2026-08-21', bookKey: '2', unitNumber: 2, completed: true,
+    completedOn: '2026-08-23', members: [person('camp-2', 'made-up-kim', 'tutor'), person('camp-2', ME), person('camp-2', 'made-up-jo')] },
+  { id: 'made-up-camp-3', title: 'Winter Camp Book 2 Unit 3', place: 'Eastgate', startedOn: '2026-12-06', bookKey: '2', unitNumber: 3, completed: false,
+    members: [person('camp-3', 'made-up-lee', 'tutor'), person('camp-3', ME), person('camp-3', 'made-up-ivy'), person('camp-3', 'made-up-nia')] },
+  // An open circle Sam left: not "Studying now".
+  { id: 'made-up-grade-2', title: 'Hilltop Grade 2', place: 'Hilltop', startedOn: '2026-09-05', bookKey: '3-BR1', unitNumber: null, completed: false,
+    members: [person('grade-2', 'made-up-ola', 'tutor'), { ...person('grade-2', ME), left: true }, person('grade-2', 'made-up-hal')] },
   // Its study item matches no book in the book list.
   { id: 'made-up-reading', title: 'Northside Reading Group', place: 'Northside', startedOn: '2026-08-30', bookKey: 'none', unitNumber: null,
     completed: false, members: [person('reading', 'made-up-ola', 'tutor'), person('reading', 'made-up-ivy')] },
@@ -131,18 +165,32 @@ function initialStore() {
       gathering(10, 'made-up-maple-court', '2026-11-07', [ana, fay, 'made-up-lee'], [...run('1', 2, 4, 4), ...run('1', 3, 1, 6)]),
       gathering(11, 'made-up-elm', '2026-09-12', [ana, fay], run('3', 2, 1, 5)),
       gathering(12, 'made-up-cedar', '2026-12-18', ['made-up-ola', 'pat', 'made-up-hal', 'made-up-ivy'], run('3', 1, 1, 4)),
-      gathering(13, 'made-up-willow', '2026-06-10', ['made-up-lee', 'made-up-hal'], run('1', 1, 1, 11)),
+      gathering(13, 'made-up-willow', '2025-06-10', ['made-up-lee', 'made-up-hal', ME], run('1', 1, 1, 11)),
+      gathering(14, 'made-up-willow', '2025-07-20', ['made-up-lee', 'made-up-hal', ME], [...run('1', 2, 1, 11), ...run('1', 3, 1, 5)],
+        'Not shown to participants: gathering notes are the tutors’.'),
+      gathering(15, 'made-up-camp-1', '2026-06-12', ['made-up-lee', ME, 'made-up-hal', 'made-up-ivy'], run('2', 1, 1, 3)),
+      gathering(16, 'made-up-camp-1', '2026-06-13', ['made-up-lee', ME, 'made-up-ivy'], run('2', 1, 4, 6)),
+      gathering(17, 'made-up-camp-1', '2026-06-14', ['made-up-lee', ME, 'made-up-hal', 'made-up-ivy'], run('2', 1, 7, 8)),
+      gathering(18, 'made-up-camp-2', '2026-08-21', ['made-up-kim', ME, 'made-up-jo'], run('2', 2, 1, 4)),
+      // Sam missed the last day: Unit 2's sections 5–8 aren't studied.
+      gathering(19, 'made-up-camp-2', '2026-08-23', ['made-up-kim', 'made-up-jo'], run('2', 2, 5, 8)),
+      gathering(20, 'made-up-camp-3', '2026-12-13', ['made-up-lee', 'made-up-ivy', 'made-up-nia'], run('2', 3, 1, 3)),
+      gathering(21, 'made-up-camp-3', '2026-12-20', ['made-up-lee', ME, 'made-up-ivy', 'made-up-nia'], run('2', 3, 4, 5)),
+      gathering(22, 'made-up-grade-2', '2026-09-12', ['made-up-ola', ME, 'made-up-hal'], run('3-BR1', 1, 1, 2)),
     ],
     notes: [
       { id: 'made-up-n1', personId: ana, authorId: 'made-up-lee', createdAt: '2026-11-07T19:30:00Z', circleId: 'made-up-maple-court', sectionId: null, text: 'Missed sections 7–8 of Unit 3; worth revisiting.' },
       { id: 'made-up-n2', personId: ana, authorId: ME, createdAt: '2026-12-15T20:10:00Z', circleId: 'made-up-riverside', sectionId: sectionId('1', 2, 4), text: 'Asked to memorize the passage on prayer; came back with it the next week.' },
       { id: 'made-up-n3', personId: ana, authorId: ME, createdAt: '2026-12-15T20:12:00Z', circleId: 'made-up-riverside', sectionId: null, text: 'Ready to help as a co-tutor for Unit 1 next cycle.' },
     ] as StoredNote[],
+    // Sam's own notes on sections, which only Sam sees.
+    myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as
+      Record<string, { text: string; updatedAt: string }>,
   };
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV2?: ReturnType<typeof initialStore> }).madeUpStoreV2 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV3?: ReturnType<typeof initialStore> }).madeUpStoreV3 ??= initialStore());
 
 function find<T>(items: T[], match: (item: T) => boolean): T {
   const item = items.find(match);
@@ -166,6 +214,8 @@ const unique = (ids: string[]) => [...new Set(ids)];
 const allSections = () => BOOKS.flatMap(b => sectionsOfBook(b).map(s => ({ ...s, book: bookRef(b) })));
 const sectionRef = (id: string) => find(allSections(), s => s.id === id);
 const member = (m: StoredMember): Member => ({ attendeeKey: m.key, individualId: m.personId, displayName: m.name, role: m.role });
+const participantsOf = (c: StoredCircle) => c.members.filter(m => m.role === 'participant' && !m.left);
+const onRoster = (c: StoredCircle) => c.members.filter(m => !m.left);
 /** Whom a gathering's key names: every circle's members, so a key stays readable after its person left the roster. */
 const byKey = (k: string) => find(CIRCLES.flatMap(c => c.members), m => m.key === k);
 
@@ -216,12 +266,19 @@ function circleCounts(c: StoredCircle) {
 const lastGatheringOn = (c: StoredCircle) => gatheringsOf(c.id)[0]?.date ?? null;
 const account = (personId: string | null): AccountState => (personId && ACCOUNTS[personId]) || 'none';
 
+/** The caller's place on a circle, in any role, current or not. */
+const meOn = (c: StoredCircle) => c.members.find(m => m.personId === ME);
+
+function studyCircle(c: StoredCircle): MyStudyCircle {
+  return { ...overview(c), role: meOn(c)!.role, current: !meOn(c)!.left, completedOn: c.completedOn ?? null };
+}
+
 function overview(c: StoredCircle): CircleOverview {
   return {
     id: c.id, title: c.title, completed: c.completed, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
     placeId: `made-up-place-${c.place.toLowerCase().replace(/\W+/g, '-')}`, startedOn: c.startedOn,
     tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId) })),
-    participantCount: c.members.filter(m => m.role === 'participant').length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
+    participantCount: participantsOf(c).length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
   };
 }
 
@@ -260,7 +317,7 @@ export const madeUp: TutorData = {
       // A circle where notes can't be added, to see that state.
       canRecord: isMine(c) && !c.completed, canAddNote: isMine(c) && id !== 'made-up-online',
       // Progress only for the caller's participants, whose study record a tutor may read.
-      roster: c.members.map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: 0,
+      roster: onRoster(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: c.others ?? 0,
       studiedSectionIds: unique(gatherings.flatMap(g => g.sectionIds)),
       gatherings: gatherings.map(g => ({
         id: g.id, date: g.date, sections: g.sectionIds.map(sectionRef), attendeeCount: g.attendeeKeys.length, note: g.note,
@@ -371,4 +428,50 @@ export const madeUp: TutorData = {
 
   getTutorCircles: async individualId =>
     accompanies() ? CIRCLES.filter(c => tutors(c).some(m => m.personId === individualId)).map(overview) : [],
+
+  getMyStudy: async () => {
+    const mine = occasions(ME);
+    const studied = new Set(mine.flatMap(o => o.g.sectionIds));
+    return {
+      circles: CIRCLES.filter(meOn).map(studyCircle),
+      books: BOOKS.map(b => ({
+        book: bookRef(b),
+        sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
+          ...s, studied: studied.has(s.id),
+          occasions: mine.filter(o => o.g.sectionIds.includes(s.id)).sort((x, y) => y.g.date.localeCompare(x.g.date)).map(({ g, circle, tutored }) => ({
+            date: g.date, circleId: circle.id, circleTitle: circle.title, tutorNames: tutors(circle).map(m => m.name),
+            role: tutored ? 'tutor' as const : 'participant' as const,
+          })),
+        })),
+      })),
+      notes: Object.entries(store.myNotes).map(([id, n]) => ({ sectionId: id, ...n })),
+    };
+  },
+
+  getMyCircle: async id => {
+    const c = find(CIRCLES, circle => circle.id === id && !!meOn(circle));
+    const person = (m: StoredMember) => ({ displayName: m.name, role: m.role, isYou: m.personId === ME });
+    return {
+      summary: studyCircle(c),
+      roster: onRoster(c).map(m => ({ ...person(m), inSrp: inSrp(m.personId) })), rosterOthers: c.others ?? 0,
+      gatherings: gatheringsOf(id).map(g => {
+        const came = g.attendeeKeys.map(byKey);
+        return {
+          date: g.date, sections: g.sectionIds.map(sectionRef).map(({ id, unitNumber, unitTitle, number, retired }) => ({ id, unitNumber, unitTitle, number, retired })),
+          youCame: came.some(m => m.personId === ME), attendees: came.map(person), attendeesOthers: 0,
+        };
+      }),
+    };
+  },
+
+  setMySectionNote: async (id, text) => {
+    failIfAsked(text);
+    sectionRef(id);
+    if (!text.trim()) {
+      delete store.myNotes[id];
+      return null;
+    }
+    store.myNotes[id] = { text, updatedAt: new Date().toISOString() };
+    return { sectionId: id, ...store.myNotes[id] };
+  },
 };

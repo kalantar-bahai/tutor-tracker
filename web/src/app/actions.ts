@@ -2,9 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import {
-  addNote, deleteGathering, getTutorCircles, saveGathering, type CircleOverview, type GatheringInput, type NoteInput,
+  addNote, deleteGathering, getTutorCircles, saveGathering, setMySectionNote, type CircleOverview, type GatheringInput, type NoteInput,
 } from '@/lib/clusterNotebook';
-import { deleteInput, gatheringInput, noteInput } from '@/lib/inputs';
+import { deleteInput, gatheringInput, mySectionNoteInput, noteInput } from '@/lib/inputs';
 import { load, type Problem } from '@/lib/problem';
 import { isSignedIn } from '@/lib/session';
 
@@ -38,4 +38,9 @@ export async function tutorCirclesAction(individualId: string): Promise<{ circle
   if (typeof individualId !== 'string' || individualId === '' || individualId.length > 200) return { problem: 'failed' };
   const { data, problem } = await load('getTutorCircles', () => getTutorCircles(individualId));
   return problem ? { problem } : { circles: data };
+}
+
+/** Saves the caller's own note on a section, as typed; blank text deletes it. Only they see it. */
+export async function setMySectionNoteAction(input: { sectionId: string; text: string }): Promise<SaveResult> {
+  return save('setMySectionNote', mySectionNoteInput(input), async ({ sectionId, text }) => { await setMySectionNote(sectionId, text); });
 }

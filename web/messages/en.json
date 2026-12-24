@@ -24,7 +24,8 @@
     "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor.",
     "tabs": "Views",
     "tabMine": "My circles",
-    "tabAccompanying": "Accompanying"
+    "tabAccompanying": "Accompanying",
+    "tabStudy": "My study"
   },
   "accompanying": {
     "circles": "Circles in your areas",
@@ -252,5 +253,53 @@
     "email": "Email",
     "address": "Address",
     "none": "No contact details recorded."
+  },
+  "srp": {
+    "notInSrp": "Not linked to SRP yet"
+  },
+  "study": {
+    "allBooks": "All books",
+    "yourBooks": "Your books",
+    "noBooksYet": "No sections studied yet. Once a tutor records a gathering you came to, your books show here.",
+    "notLinked": "Your study record isn’t available: your sign-in isn’t linked to anyone in the cluster’s records yet. Ask a coordinator to give you access.",
+    "square": "{book}: {state, select, done {studied} part {{studied} of {total} sections} notSetUp {not set up yet} other {not started}}",
+    "progress": "{studied} of {total} sections",
+    "studyingNow": "Studying now",
+    "legendDone": "studied",
+    "legendPart": "partly",
+    "legendNone": "not started",
+    "fromCircles": "Counted across all your circles. Tutoring a section counts as studying it.",
+    "sections": "Sections",
+    "notSetUp": "This book’s sections aren’t set up yet.",
+    "yourCircles": "Your circles for this book",
+    "noCircles": "None of your circles is for this book.",
+    "wholeBook": "Whole book",
+    "unit": "Unit {unit}",
+    "started": "Started {date}",
+    "dates": "{from} – {to}",
+    "tutors": "{count, plural, one {Tutor} other {Tutors}}: {names}",
+    "noTutor": "No tutor recorded",
+    "youTutored": "You tutored it",
+    "sectionTitle": "Book {book}, Unit {unit}, Section {section}",
+    "studiedIn": "{role, select, tutor {Tutored} other {Studied}} in {circle}, {date}",
+    "notStudied": "Not studied yet.",
+    "yourNotes": "Your notes",
+    "noteLabel": "Your notes on this section",
+    "notePlaceholder": "What you want to remember about this section…",
+    "onlyYou": "Only you see your notes.",
+    "noteSaving": "Saving…",
+    "noteSaved": "Saved",
+    "noteDeleted": "Note deleted",
+    "noteNotSaved": "Not saved. Your text is still here; keep typing or tap outside the box to try again.",
+    "participants": "Who is in it",
+    "you": "you",
+    "others": "{count, plural, one {And # other you can’t see by name.} other {And # others you can’t see by name.}}",
+    "gatherings": "Gatherings",
+    "noGatherings": "No gatherings recorded yet.",
+    "youCame": "You were there",
+    "youMissed": "You weren’t there",
+    "came": "There: {names}",
+    "cameOthers": "{count, plural, one {# other} other {# others}}",
+    "tutorRole": "tutor"
   }
 }

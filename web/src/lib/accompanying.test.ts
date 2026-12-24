@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ageOf, ALL_BOOKS, bookOptions, byPlace, filterCircles, monthsBetween, NO_BOOK, placeMatches, tabOf, todayOf } from './accompanying';
+import { ageOf, ALL_BOOKS, bookOptions, byPlace, filterCircles, monthsBetween, NO_BOOK, homeTabs, placeMatches, tabOf, todayOf } from './accompanying';
 import type { BookRef, CircleOverview } from './clusterNotebook/types';
 
 const book = (n: number, key = String(n)): BookRef => ({ key, number: n, title: `Title ${key}` });
@@ -74,11 +74,21 @@ test('places alphabetical; in each, the oldest start first, no start date last, 
   ]);
 });
 
-test('the home tab: Accompanying only for those who may read it; by default for those who tutor no circle', () => {
-  expect(tabOf('accompanying', false, true)).toBe('mine');
-  expect(tabOf(undefined, true, false)).toBe('mine');
-  expect(tabOf(undefined, true, true)).toBe('accompanying');
-  expect(tabOf('mine', true, true)).toBe('mine');
-  expect(tabOf('accompanying', true, false)).toBe('accompanying');
-  expect(tabOf(['accompanying'], true, false)).toBe('mine');
+test('the home tabs: My circles for a tutor, My study for all, Accompanying for those who may read it', () => {
+  expect(homeTabs({ tutors: true, accompanies: true })).toEqual(['mine', 'study', 'accompanying']);
+  expect(homeTabs({ tutors: true, accompanies: false })).toEqual(['mine', 'study']);
+  expect(homeTabs({ tutors: false, accompanies: true })).toEqual(['study', 'accompanying']);
+  expect(homeTabs({ tutors: false, accompanies: false })).toEqual(['study']);
+});
+
+test('the tab shown: the one asked for if offered; else My circles, else Accompanying, else My study', () => {
+  const all = homeTabs({ tutors: true, accompanies: true });
+  expect(tabOf(undefined, all)).toBe('mine');
+  expect(tabOf('study', all)).toBe('study');
+  expect(tabOf('accompanying', all)).toBe('accompanying');
+  expect(tabOf(['accompanying'], all)).toBe('mine');
+  expect(tabOf('accompanying', homeTabs({ tutors: true, accompanies: false }))).toBe('mine');
+  expect(tabOf(undefined, homeTabs({ tutors: false, accompanies: true }))).toBe('accompanying');
+  expect(tabOf('mine', homeTabs({ tutors: false, accompanies: true }))).toBe('accompanying');
+  expect(tabOf('mine', homeTabs({ tutors: false, accompanies: false }))).toBe('study');
 });

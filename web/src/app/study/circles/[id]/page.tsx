@@ -1,0 +1,32 @@
+import { getTranslations } from 'next-intl/server';
+import AppHeader from '@/components/AppHeader';
+import { CircleFacts, bookHref } from '@/components/MyStudy';
+import { MyCircleGatherings, MyCircleRoster } from '@/components/MyCircle';
+import Page from '@/components/Page';
+import ProblemPage from '@/components/ProblemPage';
+import { getMyCircle } from '@/lib/clusterNotebook';
+import { load } from '@/lib/problem';
+import { requireSignedIn } from '@/lib/session';
+
+/** One of the caller's circles, from their side: who is in it and its gatherings. Names only, no notes. */
+export default async function MyCirclePage({ params }: PageProps<'/study/circles/[id]'>) {
+  await requireSignedIn();
+  const id = decodeURIComponent((await params).id);
+  const { data: circle, problem } = await load('getMyCircle', () => getMyCircle(id));
+  if (problem) return <ProblemPage problem={problem} back="/?tab=study" />;
+  const t = await getTranslations();
+  const { summary } = circle;
+  const covers = !summary.book ? summary.title
+    : summary.unitNumber === null ? t('text.bookHeading', { book: summary.book.number, title: summary.book.title })
+    : t('text.bookUnit', { book: t('text.book', { book: summary.book.number }), unit: summary.unitNumber });
+  return (
+    <>
+      <AppHeader title={covers} subtitle={summary.title} back={summary.book ? bookHref(summary.book.key) : '/?tab=study'} />
+      <Page>
+        <CircleFacts circle={summary} />
+        <MyCircleRoster circle={circle} />
+        <MyCircleGatherings circle={circle} />
+      </Page>
+    </>
+  );
+}
