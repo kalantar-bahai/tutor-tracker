@@ -9,7 +9,7 @@ export class NotFoundError extends Error {}
 
 const BOOK = 'key number title';
 const SECTION = 'id unitNumber unitTitle number retired';
-const MEMBER = 'attendeeKey individualId displayName role';
+const MEMBER = 'attendeeKey individualId displayName role inSrp possibleMatch';
 const NOTE = 'id text createdAt authorName circleId sectionId';
 
 const GET_ME = gql('GetMe', 'query GetMe { me { id firstName familyName nickname } }');
@@ -18,7 +18,7 @@ const MY_STUDY_CIRCLES = gql('MyStudyCircles', `query MyStudyCircles {
   myStudyCircles { id title unitNumber book { ${BOOK} } sections { ${SECTION} } roster { ${MEMBER} } gatherings { id date sectionIds } }
 }`);
 
-const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticipants { individualId displayName circles { id title } } }');
+const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticipants { individualId displayName inSrp circles { id title } } }');
 
 const STUDY_CIRCLE = gql('StudyCircle', `query StudyCircle($id: String!) {
   studyCircle(id: $id) {
@@ -37,7 +37,7 @@ const GATHERING = gql('Gathering', `query Gathering($id: String!) {
 // myStudyCircles gives the titles of the caller's circles, for notes written before the person studied in one.
 const PARTICIPANT_PROGRESS = gql('ParticipantProgress', `query ParticipantProgress($id: String!) {
   participantProgress(individualId: $id) {
-    individualId displayName canAddNote contact { address phones emails }
+    individualId displayName inSrp canAddNote contact { address phones emails }
     books { book { ${BOOK} } sectionsSetUp studiedCount sections { studied section { ${SECTION} } occasions { circleId circleTitle } } }
     notes { ${NOTE} }
   }
@@ -57,20 +57,20 @@ const PARTICIPANT_SECTION = gql('ParticipantSection', `query ParticipantSection(
 const CAN_ACCOMPANY = gql('CanAccompany', 'query CanAccompany { canAccompany }');
 
 const CIRCLE_OVERVIEW = `id title completed unitNumber book { ${BOOK} } startedOn place { id name }
-    tutors { id name accountState } participantCount sectionsDone sectionTotal lastGatheringOn`;
+    tutors { id name accountState inSrp } participantCount sectionsDone sectionTotal lastGatheringOn`;
 
 const STUDY_CIRCLES = gql('StudyCircles', `query StudyCircles($includeCompleted: Boolean!, $tutorId: String) {
   studyCircles(includeCompleted: $includeCompleted, tutorId: $tutorId) { ${CIRCLE_OVERVIEW} }
 }`);
 
 const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
-  studyTutors { id name accountState openCircles completedCircles lastGatheringOn }
+  studyTutors { id name accountState inSrp openCircles completedCircles lastGatheringOn }
 }`);
 
 type ApiAccountState = 'HAS_ACCOUNT' | 'INVITED' | 'NO_ACCOUNT';
 interface ApiCircleOverview {
   id: string; title: string; completed: boolean; unitNumber: number | null; book: BookRef | null; place: { id: string; name: string }; startedOn: string | null;
-  tutors: { id: string | null; name: string; accountState: ApiAccountState }[];
+  tutors: { id: string | null; name: string; accountState: ApiAccountState; inSrp: boolean }[];
   participantCount: number; sectionsDone: number; sectionTotal: number; lastGatheringOn: string | null;
 }
 
@@ -80,7 +80,7 @@ export const accountState = (state: string): AccountState =>
 
 const overview = (c: ApiCircleOverview): CircleOverview => ({
   id: c.id, title: c.title, completed: c.completed, book: c.book, unitNumber: c.unitNumber, place: c.place.name, placeId: c.place.id, startedOn: c.startedOn,
-  tutors: c.tutors.map(t => ({ individualId: t.id, displayName: t.name, account: accountState(t.accountState) })),
+  tutors: c.tutors.map(t => ({ individualId: t.id, displayName: t.name, account: accountState(t.accountState), inSrp: t.inSrp })),
   participantCount: c.participantCount, sectionsDone: c.sectionsDone, sectionTotal: c.sectionTotal, lastGatheringOn: c.lastGatheringOn,
 });
 
@@ -115,7 +115,7 @@ const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCi
 const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>
   (await request<{ studyCircles: ApiCircleOverview[] }>(STUDY_CIRCLES, { includeCompleted, tutorId })).studyCircles.map(overview);
 
-interface ApiMember { attendeeKey: string; individualId: string | null; displayName: string; role: string }
+interface ApiMember { attendeeKey: string; individualId: string | null; displayName: string; role: string; inSrp: boolean; possibleMatch: boolean }
 interface ApiCircle {
   id: string; title: string; unitNumber: number | null; book: BookRef | null; sections: SectionRef[];
   roster: ApiMember[]; gatherings: { id: string; date: string; sectionIds: string[] }[];
@@ -235,9 +235,9 @@ export const api: TutorData = {
   getAreaCircles: includeCompleted => studyCircles(includeCompleted, null),
   getTutorCircles: individualId => studyCircles(true, individualId),
   getStudyTutors: async () => (await request<{ studyTutors: {
-    id: string; name: string; accountState: ApiAccountState; openCircles: number; completedCircles: number; lastGatheringOn: string | null;
+    id: string; name: string; accountState: ApiAccountState; inSrp: boolean; openCircles: number; completedCircles: number; lastGatheringOn: string | null;
   }[] }>(STUDY_TUTORS)).studyTutors.map(t => ({
-    individualId: t.id, displayName: t.name, account: accountState(t.accountState),
+    individualId: t.id, displayName: t.name, account: accountState(t.accountState), inSrp: t.inSrp,
     openCircles: t.openCircles, completedCircles: t.completedCircles, lastGatheringOn: t.lastGatheringOn,
   })),
 
@@ -248,12 +248,13 @@ export const api: TutorData = {
     const { gatherings, ...parts } = circleParts(c);
     const participants = c.roster.map(member).filter(m => m.role === 'participant');
     return {
-      ...parts, participantCount: participants.length, unheld: participants.filter(m => m.individualId === null),
+      // A possible match counts once, with the person SRP lists, as cluster-notebook counts (#616).
+      ...parts, participantCount: participants.filter(m => !m.possibleMatch).length, unheld: participants.filter(m => m.individualId === null),
       lastGathering: gatherings[0] ? { date: gatherings[0].date, sections: gatherings[0].sections } : null,
     };
   }),
 
-  getMyParticipants: async () => (await request<{ myParticipants: { individualId: string; displayName: string; circles: Titled[] }[] }>(MY_PARTICIPANTS)).myParticipants,
+  getMyParticipants: async () => (await request<{ myParticipants: { individualId: string; displayName: string; inSrp: boolean; circles: Titled[] }[] }>(MY_PARTICIPANTS)).myParticipants,
 
   getCircle: async id => {
     const c = found((await request<{ studyCircle: ApiStudyCircle | null }>(STUDY_CIRCLE, { id })).studyCircle);
@@ -282,7 +283,7 @@ export const api: TutorData = {
 
   getProgress: async individualId => {
     const data = await request<{ myStudyCircles: Titled[]; participantProgress: {
-      individualId: string; displayName: string; canAddNote: boolean; contact: Progress['contact'];
+      individualId: string; displayName: string; inSrp: boolean; canAddNote: boolean; contact: Progress['contact'];
       books: { book: BookRef; sectionsSetUp: boolean; studiedCount: number;
         sections: { studied: boolean; section: SectionRef; occasions: { circleId: string; circleTitle: string }[] }[] }[];
       notes: ApiNote[];
@@ -297,7 +298,7 @@ export const api: TutorData = {
       }
     }
     return {
-      individualId: p.individualId, displayName: p.displayName, contact: p.contact, canAddNote: p.canAddNote,
+      individualId: p.individualId, displayName: p.displayName, inSrp: p.inSrp, contact: p.contact, canAddNote: p.canAddNote,
       books: p.books.map(b => ({ ...b, sections: b.sections.map(({ section, studied }) => ({ section, studied })) })),
       notes: notes(p.notes, titles, sections),
     };

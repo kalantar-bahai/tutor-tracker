@@ -145,7 +145,7 @@ function CircleRow({ circle: c, today }: { circle: CircleOverview; today: string
           {c.tutors.length > 0 && (
             <span className="flex flex-wrap gap-x-3 text-sm">
               {c.tutors.map((tutor, i) => (
-                <TutorName key={tutor.individualId ?? `unheld-${i}`} name={tutor.displayName} account={tutor.account} held={tutor.individualId !== null} />
+                <TutorName key={tutor.individualId ?? `unheld-${i}`} name={tutor.displayName} account={tutor.account} held={tutor.individualId !== null} inSrp={tutor.inSrp} />
               ))}
             </span>
           )}

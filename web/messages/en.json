@@ -21,7 +21,7 @@
     "foundCount": "{count, plural, =0 {No one in your circles matches that name.} one {# person} other {# people}}",
     "circleCount": "{count, plural, one {# circle} other {# circles}}",
     "unheld": "Not in the cluster’s records yet, so they have no progress page. You can still tick them when they come:",
-    "fromSrp": "Circles and participants come from SRP. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor.",
+    "fromSrp": "Circles and participants come from SRP, plus anyone added here who SRP doesn’t have yet. A circle missing here? Ask your coordinator to check that SRP lists you as its tutor.",
     "tabs": "Views",
     "tabMine": "My circles",
     "tabAccompanying": "Accompanying",
@@ -255,7 +255,9 @@
     "none": "No contact details recorded."
   },
   "srp": {
-    "notInSrp": "Not linked to SRP yet"
+    "notInSrp": "Not linked to SRP yet",
+    "possibleMatch": "Possible match",
+    "possibleMatchWhy": "Same name and role as someone SRP lists on this circle"
   },
   "study": {
     "allBooks": "All books",

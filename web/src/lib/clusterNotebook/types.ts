@@ -23,6 +23,10 @@ export interface Member {
   individualId: string | null;
   displayName: string;
   role: 'tutor' | 'participant';
+  /** False for someone kept on the circle here only, whom SRP doesn't have on it yet (cluster-notebook #616). */
+  inSrp: boolean;
+  /** Here only, with the same name and role as someone SRP lists on this circle: they may be one person. */
+  possibleMatch: boolean;
 }
 
 /** Someone on a circle's roster, with their progress in its book. */
@@ -54,7 +58,7 @@ export interface CircleSummary {
   lastGathering: { date: string; sections: SectionRef[] } | null;
 }
 
-export interface MyParticipant { individualId: string; displayName: string; circles: { id: string; title: string }[] }
+export interface MyParticipant { individualId: string; displayName: string; inSrp: boolean; circles: { id: string; title: string }[] }
 
 export interface Circle {
   id: string;
@@ -133,6 +137,8 @@ export interface BookProgress {
 export interface Progress {
   individualId: string;
   displayName: string;
+  /** False for someone SRP doesn't have yet (cluster-notebook #616). */
+  inSrp: boolean;
   /** Null when the caller may not see them. */
   contact: Contact | null;
   canAddNote: boolean;
@@ -168,6 +174,8 @@ export interface CircleTutor {
   individualId: string | null;
   displayName: string;
   account: AccountState;
+  /** False for a tutor kept on the circle here only (cluster-notebook #616). */
+  inSrp: boolean;
 }
 
 /** A circle in the Accompanying lists: counts only, no roster or gatherings. */
@@ -195,6 +203,7 @@ export interface StudyTutor {
   individualId: string;
   displayName: string;
   account: AccountState;
+  inSrp: boolean;
   openCircles: number;
   completedCircles: number;
   lastGatheringOn: string | null;

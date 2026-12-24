@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import type { Circle } from '@/lib/clusterNotebook/types';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
+import SrpMarks from './SrpMarks';
 import { useText } from './useText';
 
 const gatheringHref = (circleId: string, id: string) => `/circles/${encodeURIComponent(circleId)}/gatherings/${encodeURIComponent(id)}`;
@@ -11,7 +12,7 @@ const gatheringHref = (circleId: string, id: string) => `/circles/${encodeURICom
 export function CircleCovers({ circle }: { circle: Circle }) {
   const t = useTranslations('home');
   const text = useText();
-  return <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant').length })}</p>;
+  return <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant' && !m.possibleMatch).length })}</p>;
 }
 
 /** The sections the circle covers, as a grid by unit: which it has studied. Retired ones only where studied. */
@@ -73,7 +74,7 @@ export function CircleRoster({ circle }: { circle: Circle }) {
         const progress = m.studiedCount !== null && total > 0 ? t('studied', { studied: m.studiedCount, total }) : null;
         const label = (
           <span className="flex flex-col">
-            <span>{m.displayName}{m.role === 'tutor' && <span className="text-[13px] text-[#4a5568]"> · {tRecord('tutor')}</span>}</span>
+            <span>{m.displayName}<SrpMarks inSrp={m.inSrp} possibleMatch={m.possibleMatch} />{m.role === 'tutor' && <span className="text-[13px] text-[#4a5568]"> · {tRecord('tutor')}</span>}</span>
             {m.individualId === null && <span className="text-[13px] text-[#4a5568]">{t('unheld')}</span>}
           </span>
         );

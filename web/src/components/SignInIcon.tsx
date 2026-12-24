@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import type { AccountState } from '@/lib/clusterNotebook/types';
+import { SrpDot } from './SrpMarks';
 
 /** Whether a tutor can sign in: a green person with a tick, a grey envelope for an invitation, else nothing. */
 export default function SignInIcon({ account }: { account: AccountState }) {
@@ -27,7 +28,7 @@ export default function SignInIcon({ account }: { account: AccountState }) {
   );
 }
 
-/** A tutor's name with the icon; someone cluster-notebook doesn't hold gets the name only. */
-export function TutorName({ name, account, held }: { name: string; account: AccountState; held: boolean }) {
-  return <span className="inline-flex items-center gap-1">{name}{held && <SignInIcon account={account} />}</span>;
+/** A tutor's name with the icon; someone cluster-notebook doesn't hold gets the name only. A red dot for one SRP doesn't have yet. */
+export function TutorName({ name, account, held, inSrp }: { name: string; account: AccountState; held: boolean; inSrp: boolean }) {
+  return <span className="inline-flex items-center gap-1">{name}<SrpDot inSrp={inSrp} />{held && <SignInIcon account={account} />}</span>;
 }

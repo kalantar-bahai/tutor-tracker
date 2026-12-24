@@ -9,6 +9,7 @@ import { firstUnit, offeredUnits, people, toggled } from '@/lib/gatheringForm';
 import AddNote from './AddNote';
 import Card from './Card';
 import { Hint } from './Page';
+import SrpMarks from './SrpMarks';
 import { useText } from './useText';
 
 const noChanges = () => () => {};
@@ -113,7 +114,7 @@ export default function GatheringForm({ circle, gathering }: { circle: Circle; g
           <label key={p.attendeeKey} className="flex min-h-11 items-center gap-3 border-b border-[#edf2f7] px-4 py-1 text-[15px]">
             <input type="checkbox" checked={ticked.includes(p.attendeeKey)} disabled={locked} onChange={() => setCame(toggled(ticked, p.attendeeKey))}
               className="h-[22px] w-[22px] shrink-0 accent-[#2c5282]" />
-            <span className="flex-1">{p.displayName}</span>
+            <span className="flex-1">{p.displayName}<SrpMarks inSrp={p.inSrp} possibleMatch={p.possibleMatch} /></span>
             <span className="text-xs text-[#4a5568]">{[p.role === 'tutor' && t('tutor'), p.offRoster && t('offRoster')].filter(Boolean).join(' · ')}</span>
           </label>
         ))}

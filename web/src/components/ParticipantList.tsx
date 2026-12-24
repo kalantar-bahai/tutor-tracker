@@ -6,6 +6,7 @@ import type { Member, MyParticipant } from '@/lib/clusterNotebook/types';
 import { nameMatches } from '@/lib/search';
 import { useViewState } from '@/lib/viewState';
 import Card from './Card';
+import { SrpDot } from './SrpMarks';
 
 /** The caller's participants; `unheld` are those cluster-notebook doesn't hold, listed without a progress page. */
 export default function ParticipantList({ people, unheld }: { people: MyParticipant[]; unheld: Member[] }) {
@@ -28,7 +29,7 @@ export default function ParticipantList({ people, unheld }: { people: MyParticip
       {found.map(p => (
         <Link key={p.individualId} href={`/people/${encodeURIComponent(p.individualId)}`}
           className="flex min-h-11 items-center justify-between gap-2 border-t border-[#edf2f7] px-4 py-3 text-[15px]">
-          <span>{p.displayName}</span>
+          <span>{p.displayName}<SrpDot inSrp={p.inSrp} /></span>
           <span className="shrink-0 text-[13px] text-[#4a5568]">
             {p.circles.length === 1 ? p.circles[0].title : t('circleCount', { count: p.circles.length })} ›
           </span>

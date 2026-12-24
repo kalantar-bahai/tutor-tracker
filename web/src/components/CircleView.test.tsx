@@ -4,11 +4,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, test } from 'vitest';
 import messages from '../../messages/en.json';
 import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
-import { CircleRoster, CircleSections, GatheringNotes } from './CircleView';
+import { CircleCovers, CircleRoster, CircleSections, GatheringNotes } from './CircleView';
 
 const s = (number: number, retired = false) => ({ id: `s${number}`, unitNumber: 1, unitTitle: null, number, retired });
 const m = (name: string, individualId: string | null, studiedCount: number | null, role: CircleMember['role'] = 'participant'): CircleMember =>
-  ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount });
+  ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount, inSrp: true, possibleMatch: false });
 const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
   sections: [s(1), s(2, true), s(3, true), s(4)], canRecord: true, canAddNote: true, rosterOthers: 2,
@@ -43,6 +43,21 @@ describe('circle page', () => {
   test('without any progress to show, the roster has no explanation of it', () => {
     show(<CircleRoster circle={{ ...circle, roster: circle.roster.map(r => ({ ...r, studiedCount: null })) }} />);
     expect(screen.queryByText(/Beside each name/)).toBeNull();
+  });
+
+  test('someone SRP does not have yet gets a red dot; a possible match also gets a chip and counts once', () => {
+    const roster = [m('Ana', 'a', 1), m('Nia New', 'n', 0), m('Ben Sample', 'b', 1), m('Ben Sample', 'b2', 0)];
+    roster[1] = { ...roster[1], inSrp: false };
+    roster[3] = { ...roster[3], attendeeKey: 'k-Ben-here', inSrp: false, possibleMatch: true };
+    show(<><CircleCovers circle={{ ...circle, roster }} /><CircleRoster circle={{ ...circle, roster }} /></>);
+    const links = screen.getAllByRole('link');
+    const dots = (i: number) => within(links[i]).queryAllByRole('img', { name: 'Not linked to SRP yet' });
+    expect(links.map((_, i) => dots(i).length)).toEqual([0, 1, 0, 1]);
+    expect(dots(1)[0].getAttribute('title')).toBe('Not linked to SRP yet');
+    const chip = within(links[3]).getByText('Possible match');
+    expect(chip.getAttribute('title')).toBe('Same name and role as someone SRP lists on this circle');
+    expect(within(links[2]).queryByText('Possible match')).toBeNull();
+    expect(screen.getByText(/3 participants/)).toBeTruthy();
   });
 
   test('only gatherings with a note are listed, closed to their first line', () => {

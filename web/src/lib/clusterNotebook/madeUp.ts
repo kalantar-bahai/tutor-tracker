@@ -12,8 +12,9 @@ import type {
 // MADE_UP_VIEWER picks who is signed in: "both" (the default) tutors circles and accompanies the areas, "tutor" only
 // tutors (no Accompanying tab), "accompanier" tutors none.
 
-// left: no longer on the roster now; their gatherings still name them.
-interface StoredMember { key: string; personId: string | null; name: string; role: Member['role']; left?: true }
+// possibleMatch: kept here only, with the same name and role as someone SRP lists on the circle (#616). left: no longer on
+// the roster now; their gatherings still name them.
+interface StoredMember { key: string; personId: string | null; name: string; role: Member['role']; possibleMatch?: true; left?: true }
 // others: people on it the caller can't see by name.
 interface StoredCircle {
   id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean;
@@ -25,7 +26,7 @@ interface StoredNote { id: string; personId: string; authorId: string; createdAt
 const ME = 'made-up-sam';
 
 /** People SRP doesn't have yet, kept on circles here only (cluster-notebook #616). */
-const NOT_IN_SRP = new Set(['made-up-nia']);
+const NOT_IN_SRP = new Set(['made-up-nia', 'made-up-ben-2', 'made-up-kim']);
 const inSrp = (personId: string | null) => personId === null || !NOT_IN_SRP.has(personId);
 
 type Viewer = 'both' | 'tutor' | 'accompanier';
@@ -50,6 +51,7 @@ const NAMES: Record<string, string> = {
   'made-up-jo': 'Jo Placeholder',
   // Kept here only: SRP doesn't have them yet (cluster-notebook #616).
   'made-up-nia': 'Nia Newcomer',
+  'made-up-ben-2': 'Ben Sample',
   [ME]: 'Sam Tutor',
 };
 
@@ -100,7 +102,9 @@ const person = (circleId: string, personId: string, role: Member['role'] = 'part
 
 const CIRCLES: StoredCircle[] = [
   { id: 'made-up-riverside', title: 'Riverside Book 1', place: 'Northside', startedOn: '2026-10-20', bookKey: '1', unitNumber: null, completed: false, members: [
-    person('riverside', ME, 'tutor'), ...['made-up-ana', 'made-up-ben', 'made-up-cara', 'made-up-dev', 'made-up-eli'].map(p => person('riverside', p)),
+    person('riverside', ME, 'tutor'), ...['made-up-ana', 'made-up-ben', 'made-up-cara', 'made-up-dev', 'made-up-eli', 'made-up-nia'].map(p => person('riverside', p)),
+    // Added here, and maybe the Ben Sample SRP lists: the two stay apart.
+    { ...person('riverside', 'made-up-ben-2'), possibleMatch: true },
     // On SRP's roster, but cluster-notebook doesn't hold them: no progress page.
     { key: 'made-up-k-riverside-gus', personId: null, name: 'Gus Unheld', role: 'participant' },
   ] },
@@ -213,8 +217,11 @@ const gatheringsOf = (circleId: string) =>
 const unique = (ids: string[]) => [...new Set(ids)];
 const allSections = () => BOOKS.flatMap(b => sectionsOfBook(b).map(s => ({ ...s, book: bookRef(b) })));
 const sectionRef = (id: string) => find(allSections(), s => s.id === id);
-const member = (m: StoredMember): Member => ({ attendeeKey: m.key, individualId: m.personId, displayName: m.name, role: m.role });
-const participantsOf = (c: StoredCircle) => c.members.filter(m => m.role === 'participant' && !m.left);
+const member = (m: StoredMember): Member => ({
+  attendeeKey: m.key, individualId: m.personId, displayName: m.name, role: m.role, inSrp: inSrp(m.personId), possibleMatch: m.possibleMatch ?? false,
+});
+/** Participants as cluster-notebook counts them: a possible match counts once, with the one SRP lists. */
+const participantsOf = (c: StoredCircle) => c.members.filter(m => m.role === 'participant' && !m.possibleMatch && !m.left);
 const onRoster = (c: StoredCircle) => c.members.filter(m => !m.left);
 /** Whom a gathering's key names: every circle's members, so a key stays readable after its person left the roster. */
 const byKey = (k: string) => find(CIRCLES.flatMap(c => c.members), m => m.key === k);
@@ -277,7 +284,7 @@ function overview(c: StoredCircle): CircleOverview {
   return {
     id: c.id, title: c.title, completed: c.completed, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
     placeId: `made-up-place-${c.place.toLowerCase().replace(/\W+/g, '-')}`, startedOn: c.startedOn,
-    tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId) })),
+    tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId), inSrp: inSrp(m.personId) })),
     participantCount: participantsOf(c).length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
   };
 }
@@ -296,7 +303,7 @@ export const madeUp: TutorData = {
     const last = gatheringsOf(c.id)[0];
     const participants = c.members.filter(m => m.role === 'participant');
     return {
-      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, participantCount: participants.length,
+      id: c.id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, participantCount: participantsOf(c).length,
       unheld: participants.filter(m => m.personId === null).map(member),
       lastGathering: last ? { date: last.date, sections: last.sectionIds.map(sectionRef) } : null,
     };
@@ -304,7 +311,7 @@ export const madeUp: TutorData = {
 
   getMyParticipants: async () => unique(myCircles().flatMap(c => c.members.filter(m => m.role === 'participant' && m.personId).map(m => m.personId!)))
     .map(id => ({
-      individualId: id, displayName: NAMES[id],
+      individualId: id, displayName: NAMES[id], inSrp: inSrp(id),
       circles: myCircles().filter(c => c.members.some(m => m.personId === id)).map(c => ({ id: c.id, title: c.title })),
     }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName)),
@@ -349,7 +356,7 @@ export const madeUp: TutorData = {
     ]);
     return {
       // Contact details and adding notes for the caller's own participants only.
-      individualId: personId, displayName, contact: own ? CONTACTS[personId] ?? { address: null, phones: [], emails: [] } : null,
+      individualId: personId, displayName, inSrp: inSrp(personId), contact: own ? CONTACTS[personId] ?? { address: null, phones: [], emails: [] } : null,
       canAddNote: own, notes: notesAbout(personId),
       books: BOOKS.filter(b => bookKeys.includes(b.key)).map(b => {
         const sections = sectionsOfBook(b).filter(s => !s.retired || studiedIds.includes(s.id))
@@ -420,7 +427,7 @@ export const madeUp: TutorData = {
       const theirs = CIRCLES.filter(c => tutors(c).some(m => m.personId === id));
       const last = theirs.map(lastGatheringOn).filter(d => d !== null).sort().at(-1) ?? null;
       return {
-        individualId: id, displayName: NAMES[id], account: account(id), lastGatheringOn: last,
+        individualId: id, displayName: NAMES[id], account: account(id), inSrp: inSrp(id), lastGatheringOn: last,
         openCircles: theirs.filter(c => !c.completed).length, completedCircles: theirs.filter(c => c.completed).length,
       };
     });
