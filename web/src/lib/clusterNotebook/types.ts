@@ -152,7 +152,13 @@ export type CircleEnding =
 export interface NewPerson { cluster: string; patch: PersonDetailsPatch; moveTo: string | null }
 
 /** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
-export interface CircleStarts { places: CreatePlace[]; creates: CircleCreate[] }
+/**
+ * An Area of the caller's clusters (cluster-notebook's circleCreateAreas, #650; owner's Q34 A): never a circle's place
+ * itself, only a way to its nuclei and localities, each one of `places`.
+ */
+export interface CreateArea { id: string; name: string; places: CreatePlace[] }
+
+export interface CircleStarts { places: CreatePlace[]; areas: CreateArea[]; creates: CircleCreate[] }
 
 export interface Circle {
   id: string;

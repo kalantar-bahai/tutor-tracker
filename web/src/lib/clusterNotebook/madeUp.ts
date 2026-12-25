@@ -2,7 +2,7 @@ import type { PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -54,6 +54,18 @@ function createPlaces(): CreatePlace[] {
   if (viewer() === 'accompanier' || asked === 'none') return [];
   const all = Object.keys(PLACE_KINDS).sort().map(placeOf);
   return asked === 'one' ? all.filter(p => p.name === 'Hilltop') : all;
+}
+
+/**
+ * The made-up Areas (cluster-notebook #650): North Valley, a locality Area, leads to two nuclei and its locality; Made-up
+ * Cluster Area, a cluster Area, to one nucleus and the cluster's localities. Only those Sam may start at are listed.
+ */
+function createAreas(places: CreatePlace[]): CreateArea[] {
+  const at = (names: string[]) => names.flatMap(n => places.filter(p => p.name === n));
+  return [
+    { id: 'made-up-area-north-valley', name: 'North Valley', places: at(['Eastgate', 'Northside', 'Hilltop']) },
+    { id: 'made-up-area-cluster', name: 'Made-up Cluster Area', places: at(['Southside', 'Hilltop']) },
+  ].filter(a => a.places.length > 0);
 }
 
 const NAMES: Record<string, string> = {
@@ -535,9 +547,10 @@ export const madeUp: TutorData = {
 
   getCircleStarts: async () => {
     const places = createPlaces();
-    if (places.length === 0) return { places, creates: [] };
+    if (places.length === 0) return { places, areas: [], creates: [] };
     return {
       places,
+      areas: createAreas(places),
       creates: store.creates,
     };
   },

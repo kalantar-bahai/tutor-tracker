@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import type { CreatePlace } from '@/lib/clusterNotebook/types';
+import type { CreateArea, CreatePlace } from '@/lib/clusterNotebook/types';
 
 const { router } = vi.hoisted(() => ({ router: { replace: vi.fn(), refresh: vi.fn(), back: vi.fn() } }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/circles/new', useSearchParams: () => new URLSearchParams() }));
@@ -28,7 +28,7 @@ const next = (name: RegExp) => act(async () => fireEvent.click(screen.getByRole(
 
 describe('a new study circle', () => {
   test('with one place it starts there, at step 1 in the activity screens\' words, under this app\'s header', async () => {
-    await act(async () => { show(<NewCircle places={[hill]} back="/" />); });
+    await act(async () => { show(<NewCircle places={[hill]} areas={[]} back="/" />); });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New study circle');
     expect(screen.getByText('Step 1 of 4')).toBeTruthy();
     expect(screen.getByText('Hilltop').tagName).toBe('STRONG');
@@ -38,13 +38,13 @@ describe('a new study circle', () => {
   });
 
   test('Cancel under the Where list leaves to where + Add was tapped, as the header\'s back does', async () => {
-    show(<NewCircle places={[hill, north]} back="/?tab=accompanying" />);
+    show(<NewCircle places={[hill, north]} areas={[]} back="/?tab=accompanying" />);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(router.replace).toHaveBeenCalledWith('/?tab=accompanying');
   });
 
   test("Cancel on a step leaves the whole flow, even after choosing where; step 1's Back returns to the choice", async () => {
-    show(<NewCircle places={[hill, north]} back="/?tab=accompanying" />);
+    show(<NewCircle places={[hill, north]} areas={[]} back="/?tab=accompanying" />);
     await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
     expect(screen.getByText('Step 1 of 4')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -52,7 +52,7 @@ describe('a new study circle', () => {
   });
 
   test('with several, where comes first, found by typing; back from step 1 returns to the choice', async () => {
-    show(<NewCircle places={[hill, north, { ...north, id: 'n2', name: 'Eastgate', locationId: 'set-n2' }]} back="/?tab=accompanying" />);
+    show(<NewCircle places={[hill, north, { ...north, id: 'n2', name: 'Eastgate', locationId: 'set-n2' }]} areas={[]} back="/?tab=accompanying" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Start a study circle');
     // Before typing, every place in cluster-notebook's order, nuclei and localities apart.
     const choices = () => screen.getByRole('listbox', { name: 'Where choices' });
@@ -69,13 +69,46 @@ describe('a new study circle', () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
+  test('an Area (#68) opens a list of just the places it leads to; Back returns to the full list; a place opens the flow there', async () => {
+    const east: CreatePlace = { ...north, id: 'n2', name: 'Eastgate', locationId: 'set-n2' };
+    const valley: CreateArea = { id: 'a1', name: 'North Valley', places: [north, hill] };
+    show(<NewCircle places={[hill, north, east]} areas={[valley]} back="/?tab=accompanying" />);
+    const choices = (name = 'Where choices') => screen.getByRole('listbox', { name });
+    expect(within(choices()).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNorthsideEastgate', 'LocalitiesHilltop', 'AreasNorth Valley']);
+    // Found by typing, as any place.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Where' }), { target: { value: 'valley' } });
+    fireEvent.click(screen.getByRole('option', { name: 'North Valley' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Start a study circle');
+    expect(within(choices('Where in North Valley choices')).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNorthside', 'LocalitiesHilltop']);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(within(choices()).getAllByRole('option')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('option', { name: 'North Valley' }));
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Hilltop' })));
+    // The flow at that real place, as from the first list: its step 1's Back returns to the Area's list.
+    expect(screen.getByText('Hilltop').tagName).toBe('STRONG');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(choices('Where in North Valley choices')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
+    for (const label of [/^Next: tutors/, /^Next: participants/, /^Next: review/]) await next(label);
+    await next(/^Save/);
+    expect(JSON.parse(fetchMock.mock.calls.find(c => c[0] === '/api/activity/changes')![1].body)).toMatchObject({ place: 'n1', action: 'create' });
+    expect(router.replace).toHaveBeenCalledWith('/?tab=accompanying');
+  });
+
+  test('Cancel on an Area\'s list leaves the whole flow', () => {
+    show(<NewCircle places={[hill, north]} areas={[{ id: 'a1', name: 'North Valley', places: [north] }]} back="/" />);
+    fireEvent.click(screen.getByRole('option', { name: 'North Valley' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(router.replace).toHaveBeenCalledWith('/');
+  });
+
   test('with none, it says so', () => {
-    show(<NewCircle places={[]} back="/" />);
+    show(<NewCircle places={[]} areas={[]} back="/" />);
     expect(screen.getByText('You can’t start a study circle anywhere now.')).toBeTruthy();
   });
 
   test('Save sends the circle at its place, then goes back and reads the card again', async () => {
-    await act(async () => { show(<NewCircle places={[hill]} back="/" />); });
+    await act(async () => { show(<NewCircle places={[hill]} areas={[]} back="/" />); });
     await next(/Next: tutors/);
     await next(/Next: participants/);
     await next(/Next: review/);
@@ -88,7 +121,7 @@ describe('a new study circle', () => {
   });
 
   test('a refusal is shown in this app\'s words, and the step stays', async () => {
-    await act(async () => { show(<NewCircle places={[hill]} back="/" />); });
+    await act(async () => { show(<NewCircle places={[hill]} areas={[]} back="/" />); });
     fetchMock.mockImplementation((url: string) => (url.startsWith('/api/activity/study-items')
       ? json({ items: [{ name: 'Book 1', shortName: '1', title: null, sequence: 1 }] }) : json({ problem: 'forbidden' }, 403)));
     for (const step of [/Next: tutors/, /Next: participants/, /Next: review/, /^Save$/]) await next(step);
@@ -99,7 +132,7 @@ describe('a new study circle', () => {
 
 describe('the person search on a step', () => {
   const toTutors = async () => {
-    await act(async () => { show(<NewCircle places={[north]} back="/" />); });
+    await act(async () => { show(<NewCircle places={[north]} areas={[]} back="/" />); });
     await next(/Next: tutors/);
   };
 

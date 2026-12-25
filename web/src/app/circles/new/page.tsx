@@ -11,5 +11,5 @@ export default async function NewCirclePage({ searchParams }: PageProps<'/circle
   const back = newCircleBack((await searchParams).tab);
   const starts = await load('getCircleStarts', getCircleStarts);
   if (starts.problem) return <ProblemPage problem={starts.problem} back={back} />;
-  return <NewCircle places={starts.data.places} back={back} />;
+  return <NewCircle places={starts.data.places} areas={starts.data.areas} back={back} />;
 }
