@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -37,13 +37,18 @@ describe('a new study circle', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/activity/study-items?type=sc', expect.anything());
   });
 
-  test('with several, where comes first; back from step 1 returns to the choice', async () => {
-    show(<NewCircle places={[hill, north]} back="/?tab=accompanying" />);
+  test('with several, where comes first, found by typing; back from step 1 returns to the choice', async () => {
+    show(<NewCircle places={[hill, north, { ...north, id: 'n2', name: 'Eastgate', locationId: 'set-n2' }]} back="/?tab=accompanying" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Start a study circle');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Northside/ })));
+    // Before typing, every place in cluster-notebook's order, nuclei and localities apart.
+    const choices = () => screen.getByRole('listbox', { name: 'Where choices' });
+    expect(within(choices()).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNorthsideEastgate', 'LocalitiesHilltop']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Where' }), { target: { value: 'north' } });
+    expect(within(choices()).getAllByRole('option').map(o => o.textContent)).toEqual(['Northside']);
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
     expect(screen.getByText('Northside').tagName).toBe('STRONG');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('button', { name: /Hilltop/ })).toBeTruthy();
+    expect(within(choices()).getAllByRole('option')).toHaveLength(3);
     expect(router.replace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(router.replace).toHaveBeenCalledWith('/?tab=accompanying');
@@ -99,7 +104,7 @@ describe('the person search on a step', () => {
     expect(screen.getAllByRole('img', { name: /SRP/ })).toHaveLength(1);
     await act(async () => fireEvent.click(screen.getByText('Hilltop')));
     expect(screen.getByRole('button', { name: 'Remove Ben Sample' })).toBeTruthy();
-    // No "Add “ben s”…": a person SRP doesn't have comes with the create-person form.
+    // The box is cleared after a pick, so no "Add “ben s”…" is left to tap twice.
     expect(screen.queryByText(/Add “/)).toBeNull();
   });
 
