@@ -341,8 +341,17 @@ export interface MyStudySection extends SectionRef {
   fromRecords: boolean; record: StudyRecordRef | null;
 }
 
-/** Every book in the book list, in its order; `sections` is empty for one not set up yet. */
-export interface MyStudyBook { book: BookRef; sections: MyStudySection[] }
+/**
+ * One ended book of the person's, as rosters record it (cluster-notebook's StudyRecord, #652): completed (all its
+ * sections count) or only taken part; endedOn null when SRP has no end date. circleId null: a circle they can't see.
+ */
+export interface StudyRecord {
+  circleId: string | null; circleTitle: string | null; role: StudyRole; completed: boolean; endedOn: string | null;
+  source: 'roster' | 'keptHere'; unitNumber: number | null;
+}
+
+/** Every book in the book list, in its order; `sections` is empty for one not set up yet; `records`, its ended books, oldest first. */
+export interface MyStudyBook { book: BookRef; sections: MyStudySection[]; records: StudyRecord[] }
 
 /** A note only its writer sees, on a section of their own study. */
 export interface MySectionNote { sectionId: string; text: string; updatedAt: string }
