@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecordRef, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -260,7 +260,7 @@ const MY_STUDY = gql('MyStudy', `query MyStudy {
     circles { circle { ${SUMMARY} } role current }
     books {
       book { ${BOOK} } sections { studied fromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors } }
-      records { circle { title } role completed endedOn unitNumber }
+      records { circle { id title } role completed endedOn source unitNumber }
     }
   }
   mySectionNotes { sectionId text updatedAt }
@@ -283,7 +283,12 @@ const studyRole = (role: string): StudyRole => (role === 'facilitator' ? 'tutor'
 const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCircle =>
   ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn, participantsCompleted: c.participantsCompleted, participantsOnLastBook: c.participantsOnLastBook });
 
-interface ApiStudyRecord { circle: { title: string } | null; role: string; completed: boolean; endedOn: string | null; unitNumber: number | null }
+interface ApiStudyRecord { circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; source: string; unitNumber: number | null }
+
+const studyRecord = (r: ApiStudyRecord): StudyRecord => ({
+  circleId: r.circle?.id ?? null, circleTitle: r.circle?.title ?? null, role: studyRole(r.role), completed: r.completed, endedOn: r.endedOn,
+  source: r.source === 'KEPT_HERE' ? 'keptHere' : 'roster', unitNumber: r.unitNumber,
+});
 
 /** The completed book of the records that counts a section (its unit's, or the whole book's): the latest, records being oldest first. */
 function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
@@ -385,7 +390,7 @@ export const api: TutorData = {
     } }>(MY_STUDY);
     return {
       circles: data.myStudy.circles.map(c => myStudyCircle(c.circle, c.role, c.current)), notes: data.mySectionNotes,
-      books: data.myStudy.books.map(b => ({ book: b.book, sections: b.sections.map(({ section, studied, fromRecords, occasions }) => ({
+      books: data.myStudy.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, occasions }) => ({
         ...section, studied, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
         fromRecords, record: fromRecords ? recordOf(b.records, section) : null,
       })) })),

@@ -382,7 +382,7 @@ describe('my study with SRP\'s records (#72)', () => {
   const section = (id: string, unitNumber: number, fromRecords: boolean) =>
     ({ studied: fromRecords, fromRecords, section: { id, unitNumber, unitTitle: null, number: 1, retired: false }, occasions: [] });
   const record = (title: string | null, completed: boolean, unitNumber: number | null, endedOn: string | null = null) =>
-    ({ circle: title ? { title } : null, role: 'facilitator', completed, endedOn, unitNumber, source: 'ROSTER' });
+    ({ circle: title ? { id: `id-${title}`, title } : null, role: 'facilitator', completed, endedOn, unitNumber, source: title === 'Left' ? 'KEPT_HERE' : 'ROSTER' });
 
   test('a completed circle\'s counts, and each records-only section names the latest completed book covering its unit', async () => {
     request.mockResolvedValue({ mySectionNotes: [], myStudy: {
@@ -402,6 +402,9 @@ describe('my study with SRP\'s records (#72)', () => {
       ['s4', false, null],
     ]);
     expect(request.mock.calls[0][0]).toMatch(/participantsCompleted participantsOnLastBook/);
-    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ title \} role completed endedOn unitNumber \}/);
+    expect(study.books[0].records.map(r => [r.circleId, r.completed, r.source, r.unitNumber])).toEqual([
+      ['id-Old', true, 'roster', null], ['id-Unit 2', true, 'roster', 2], ['id-Left', false, 'keptHere', null], [null, true, 'roster', 3],
+    ]);
+    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn source unitNumber \}/);
   });
 });

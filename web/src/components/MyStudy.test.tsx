@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[], number?: number): MyStudyBook => ({
-  book: book(key, number),
+  book: book(key, number), records: [],
   sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({

@@ -1,7 +1,8 @@
+import { ActivityRecordRow, activityLines, DATE_NOT_RECORDED, formatActivityDate } from '@kalantar-bahai/activity-ui';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection } from '@/lib/clusterNotebook/types';
-import { bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
+import { bookHistory, bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
 import { useText } from './useText';
@@ -98,11 +99,12 @@ export function YourBooks({ study }: { study: MyStudy }) {
  */
 export function useCircleDates() {
   const t = useTranslations('study');
-  const text = useText();
+  // History dates in activity-ui's one wording (formatActivityDate, #72 step A2): never a made-up day.
+  const day = (d: string | null) => formatActivityDate(d);
   return (c: MyStudyCircle) => {
-    if (c.completed && !c.completedOn) return [c.startedOn && t('started', { date: text.day(c.startedOn) }), t('dateNotRecorded')].filter(Boolean).join(' · ');
-    return c.completed && c.startedOn && c.completedOn ? t('dates', { from: text.day(c.startedOn), to: text.day(c.completedOn) })
-      : c.startedOn ? t('started', { date: text.day(c.startedOn) }) : null;
+    if (c.completed && !c.completedOn) return [c.startedOn && t('started', { date: day(c.startedOn) }), DATE_NOT_RECORDED].filter(Boolean).join(' · ');
+    return c.completed && c.startedOn && c.completedOn ? t('dates', { from: day(c.startedOn), to: day(c.completedOn) })
+      : c.startedOn ? t('started', { date: day(c.startedOn) }) : null;
   };
 }
 
@@ -117,22 +119,6 @@ export function CircleFacts({ circle }: { circle: MyStudyCircle }) {
       {[circle.place, dates(circle), tutors.length ? t('tutors', { count: tutors.length, names: format.list(tutors) }) : t('noTutor')]
         .filter(Boolean).join(' · ')}
     </span>
-  );
-}
-
-export function StudyCircleRow({ circle }: { circle: MyStudyCircle }) {
-  const t = useTranslations('study');
-  return (
-    <Link href={`/study/circles/${encodeURIComponent(circle.id)}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-      <span className="flex justify-between gap-2 text-[15px] font-semibold">
-        {circle.unitNumber === null ? t('wholeBook') : t('unit', { unit: circle.unitNumber })}
-        <span aria-hidden="true" className="text-[#2c5282]">›</span>
-      </span>
-      <span className="text-sm text-[#4a5568]">{circle.title}</span>
-      <CircleFacts circle={circle} />
-      {circle.role === 'tutor' && <span className="text-[13px] text-[#4a5568]">{t('youTutored')}</span>}
-      {!circle.completed && circle.current && <StudyingNow />}
-    </Link>
   );
 }
 
@@ -194,7 +180,7 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
       {fromRecords && (
         <p className="p-4 text-[15px]">
           {record?.circleTitle
-            ? t('fromRecordsIn', { studied: t('studiedIn', { role: record.role, circle: record.circleTitle, date: record.endedOn ? text.day(record.endedOn) : t('dateNotRecorded') }) })
+            ? t('fromRecordsIn', { studied: t('studiedIn', { role: record.role, circle: record.circleTitle, date: formatActivityDate(record.endedOn) }) })
             : t('fromRecords')}
         </p>
       )}
@@ -203,6 +189,40 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
           {t('studiedIn', { role: o.role, circle: o.circleTitle, date: text.day(o.date) })}
         </p>
       ))}
+    </Card>
+  );
+}
+
+/**
+ * Their circles for a book and its records, one list in activity-ui's history rows (#72 step A2): 🎓 tutored or 📖 took
+ * part, the place, the book and dates, a tutor's "6 of 8 completed", and where a record comes from. A circle they can
+ * see opens; one only taken part in, not completed, is grey.
+ */
+export function BookHistory({ circles, book }: { circles: MyStudyCircle[]; book: MyStudyBook }) {
+  const t = useTranslations();
+  const studyItem = (unit: number | null) => {
+    const name = t('text.book', { book: book.book.number });
+    return unit === null ? name : t('text.bookUnit', { book: name, unit });
+  };
+  const entries = bookHistory(circles, book, studyItem);
+  const lines = activityLines(entries.map(e => e.record));
+  // activityLines puts current ones first; keep each line with its entry.
+  const ordered = [...entries.filter(e => e.record.current), ...entries.filter(e => !e.record.current)];
+  return (
+    <Card title={t('study.yourCircles')}>
+      {ordered.length === 0 && <p className="p-4 text-[15px]">{t('study.noCircles')}</p>}
+      <ul>
+        {ordered.map((e, i) => {
+          const c = e.circle;
+          const count = c?.role === 'tutor' && c.participantsOnLastBook ? t('home.participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
+          return (
+            <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
+              <ActivityRecordRow line={lines[i]} count={count} note={e.source ? t(`study.source.${e.source}`) : undefined}
+                done={e.record.personCompleted === false ? false : undefined} href={c ? `/study/circles/${encodeURIComponent(c.id)}` : undefined} />
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }

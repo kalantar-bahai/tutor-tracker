@@ -528,8 +528,8 @@ export const madeUp: TutorData = {
     const studied = new Set(mine.flatMap(o => o.g.sectionIds));
     // SRP's records (#652): a completed circle Sam tutored, or was marked completed in, counts its sections; the latest wins.
     const records = new Map<string, StudyRecordRef>();
-    for (const c of CIRCLES.filter(x => x.completed && meOn(x) && meOn(x)!.marked !== false)
-      .sort((a, b) => (a.completedOn ?? '').localeCompare(b.completedOn ?? ''))) {
+    const ended = CIRCLES.filter(x => x.completed && meOn(x)).sort((a, b) => (a.completedOn ?? '').localeCompare(b.completedOn ?? ''));
+    for (const c of ended.filter(x => meOn(x)!.marked !== false)) {
       const book = BOOKS.find(b => b.key === c.bookKey);
       for (const sec of book ? sectionsOfBook(book, c.unitNumber) : []) {
         records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null });
@@ -539,6 +539,10 @@ export const madeUp: TutorData = {
       circles: CIRCLES.filter(meOn).map(studyCircle),
       books: BOOKS.map(b => ({
         book: bookRef(b),
+        records: ended.filter(c => c.bookKey === b.key).map(c => ({
+          circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
+          source: 'roster' as const, unitNumber: c.unitNumber,
+        })),
         sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
           ...s, studied: studied.has(s.id) || records.has(s.id),
           fromRecords: !studied.has(s.id) && records.has(s.id), record: studied.has(s.id) ? null : records.get(s.id) ?? null,

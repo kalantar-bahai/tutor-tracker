@@ -1,4 +1,5 @@
-import type { BookRef, MyStudy, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
+import type { ActivityRecord } from '@kalantar-bahai/activity-ui';
+import type { BookRef, MyStudy, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
 
 // My study (#36): a person's own record, books first, counted across all their circles.
 
@@ -43,4 +44,36 @@ export function findSection(study: MyStudy, sectionId: string) {
     if (section) return { book: b.book, section };
   }
   return null;
+}
+
+/**
+ * A book's history in one list (#72 step A2; owner's nucleus Q287: every source in one list): each of their circles for
+ * it with what its record says (their completion, SRP's end date, where the record comes from), and any record of a
+ * circle not among them. In activity-ui's ActivityRecord shape, for its ActivityRecordRow; `studyItem` is the book as
+ * this app names it ("Book 3", "Book 3 · Unit 2").
+ */
+export type BookHistoryEntry = {
+  record: ActivityRecord; circle: MyStudyCircle | null; source: StudyRecord['source'] | null;
+};
+export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyItem: (unitNumber: number | null) => string): BookHistoryEntry[] {
+  const mine = circlesFor(circles, book.book.key);
+  const recordOf = (id: string) => book.records.filter(r => r.circleId === id).at(-1);
+  const entry = (c: MyStudyCircle | null, r: StudyRecord | undefined, i: number): BookHistoryEntry => {
+    const role = (c?.role ?? r?.role) === 'tutor' ? 'FACILITATOR' : 'PARTICIPANT';
+    const completed = c ? c.completed : true;
+    return {
+      circle: c, source: r?.source ?? null,
+      record: {
+        activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? null, role,
+        studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
+        startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
+        current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
+      },
+    };
+  };
+  const seen = new Set(mine.map(c => c.id));
+  return [
+    ...mine.map((c, i) => entry(c, recordOf(c.id), i)),
+    ...book.records.flatMap((r, i) => (r.circleId && seen.has(r.circleId) ? [] : [entry(null, r, mine.length + i)])),
+  ];
 }

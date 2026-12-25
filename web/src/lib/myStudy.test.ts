@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
-import { bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
+import { bookHistory, bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
-  book: book(key),
+  book: book(key), records: [],
   sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
@@ -40,4 +40,29 @@ test("a book's circles, earliest start first, undated last", () => {
 test('your books: those with a section studied, in the book list order', () => {
   const study = { circles: [], notes: [], books: [studyBook('1', [false]), studyBook('2', [true, false]), studyBook('3', [true])] };
   expect(yourBooks(study).map(b => b.book.key)).toEqual(['2', '3']);
+});
+
+test("a book's history (#72 A2): each circle with its record, then records of circles not among them, in activity-ui's shape", () => {
+  const b: MyStudyBook = {
+    ...studyBook('2', []),
+    records: [
+      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', source: 'roster', unitNumber: 1 },
+      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, source: 'keptHere', unitNumber: null },
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', source: 'roster', unitNumber: null },
+    ],
+  };
+  const circles = [
+    circle('camp', { completed: true, completedOn: '2026-06-15', startedOn: '2026-06-12', unitNumber: 1 }),
+    circle('now', { startedOn: '2026-12-06', unitNumber: 3 }), circle('other book', { book: book('1') }),
+  ];
+  const item = (u: number | null) => (u === null ? 'Book 2' : `Book 2 · Unit ${u}`);
+  expect(bookHistory(circles, b, item).map(e => [e.circle?.id ?? null, e.source, e.record])).toEqual([
+    ['camp', 'roster', expect.objectContaining({
+      activityId: 'camp', role: 'PARTICIPANT', heldAt: 'Northside', studyItem: 'Book 2 · Unit 1', studyItemTitle: 'Title 2',
+      startDate: '2026-06-12', endDate: '2026-06-14', completed: true, current: false, personCompleted: true,
+    })],
+    ['now', null, expect.objectContaining({ studyItem: 'Book 2 · Unit 3', endDate: null, completed: false, current: true, personCompleted: null })],
+    [null, 'keptHere', expect.objectContaining({ heldAt: null, studyItem: 'Book 2', completed: true, personCompleted: false })],
+    [null, 'roster', expect.objectContaining({ role: 'FACILITATOR', endDate: '2020-03-01', personCompleted: true })],
+  ]);
 });

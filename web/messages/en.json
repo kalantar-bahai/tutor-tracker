@@ -317,13 +317,11 @@
     "notSetUp": "This book’s sections aren’t set up yet.",
     "yourCircles": "Your circles for this book",
     "noCircles": "None of your circles is for this book.",
-    "wholeBook": "Whole book",
     "unit": "Unit {unit}",
     "started": "Started {date}",
     "dates": "{from} – {to}",
     "tutors": "{count, plural, one {Tutor} other {Tutors}}: {names}",
     "noTutor": "No tutor recorded",
-    "youTutored": "You tutored it",
     "sectionTitle": "Book {book}, Unit {unit}, Section {section}",
     "studiedIn": "{role, select, tutor {Tutored} other {Studied}} in {circle}, {date}",
     "notStudied": "Not studied yet.",
@@ -345,10 +343,13 @@
     "came": "There: {names}",
     "cameOthers": "{count, plural, one {# other} other {# others}}",
     "tutorRole": "tutor",
-    "dateNotRecorded": "date not recorded",
     "fromRecords": "Studied, from SRP’s records",
     "fromRecordsIn": "{studied} · from SRP’s records",
-    "fromRecordsCount": "{count, plural, one {# section counted} other {# sections counted}} from SRP’s records, with no gathering recorded here."
+    "fromRecordsCount": "{count, plural, one {# section counted} other {# sections counted}} from SRP’s records, with no gathering recorded here.",
+    "source": {
+      "roster": "from SRP’s records",
+      "keptHere": "kept here only, not in SRP"
+    }
   },
   "picker": {
     "age": {
