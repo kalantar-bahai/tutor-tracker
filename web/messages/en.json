@@ -43,9 +43,11 @@
     "kinds": {
       "nucleus": "Nuclei",
       "locality": "Localities",
-      "other": "Other places"
+      "other": "Other places",
+      "area": "Areas"
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "areaWhere": "Where in {area}"
   },
   "accompanying": {
     "circles": "Circles in your areas",

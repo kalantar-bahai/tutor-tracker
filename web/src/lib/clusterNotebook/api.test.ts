@@ -224,10 +224,30 @@ describe('starting a study circle (cluster-notebook #625)', () => {
   });
 
   test('places keep their kind', async () => {
-    request.mockResolvedValue({ circleCreatePlaces: [{ id: 'n1', name: 'North', kind: 'NUCLEUS' }, { id: 'l1', name: 'Hill', kind: 'LOCALITY' }], myCircleCreates: [change()] });
+    request.mockResolvedValue({ circleCreatePlaces: [{ id: 'n1', name: 'North', kind: 'NUCLEUS' }, { id: 'l1', name: 'Hill', kind: 'LOCALITY' }], circleCreateAreas: [], myCircleCreates: [change()] });
     const starts = await api.getCircleStarts();
     expect(starts.places.map(p => p.kind)).toEqual(['nucleus', 'locality']);
+    expect(starts.areas).toEqual([]);
     expect(starts.creates).toHaveLength(1);
+  });
+
+  test('Areas (#68) lead to places of circleCreatePlaces: nuclei, then a locality or localities; an Area left with none is left out', async () => {
+    const place = (id: string, kind: string) => ({ id, name: id, kind, locationId: null, clusterName: 'C' });
+    const areaPlaces = (nuclei: string[], locality: string | null, localities: string[] | null) =>
+      ({ nuclei: nuclei.map(id => ({ id })), locality: locality && { id: locality }, localities: localities && localities.map(id => ({ id })) });
+    request.mockResolvedValue({
+      circleCreatePlaces: [place('n1', 'NUCLEUS'), place('n2', 'NUCLEUS'), place('l1', 'LOCALITY'), place('l2', 'LOCALITY')],
+      circleCreateAreas: [
+        { id: 'a1', name: 'Valley', kind: 'AREA', areaPlaces: areaPlaces(['n2', 'gone'], 'l1', null) },
+        { id: 'a2', name: 'Whole cluster', kind: 'AREA', areaPlaces: areaPlaces(['n1'], null, ['l1', 'l2']) },
+        { id: 'a3', name: 'Nowhere', kind: 'AREA', areaPlaces: areaPlaces(['gone'], null, null) },
+      ],
+      myCircleCreates: [],
+    });
+    const { areas } = await api.getCircleStarts();
+    expect(areas.map(a => [a.id, a.name, a.places.map(p => p.id)])).toEqual([['a1', 'Valley', ['n2', 'l1']], ['a2', 'Whole cluster', ['n1', 'l1', 'l2']]]);
+    expect(areas[0].places[1]).toMatchObject({ kind: 'locality', clusterName: 'C' });
+    expect(request.mock.calls[0][0]).toMatch(/circleCreateAreas \{ id name areaPlaces/);
   });
 
   test('a new circle goes to a nucleus by nucleusId, and anywhere else by placeId', async () => {

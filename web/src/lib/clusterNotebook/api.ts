@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  CircleRosters, FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -71,6 +71,7 @@ const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
 // Starting a study circle (cluster-notebook #625).
 const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
   circleCreatePlaces { id name kind locationId clusterName }
+  circleCreateAreas { id name areaPlaces { nuclei { id } locality { id } localities { id } } }
   myCircleCreates { id status code summary activityType startDate item { name } people { role firstName } }
 }`);
 
@@ -192,8 +193,26 @@ export function foundPerson(p: ApiFoundPerson): FoundPerson {
   return { id: p.id, name, place: p.place?.name ?? '', homeNucleus: p.place?.homeNucleus ?? null, inSrp: p.inSrp, ageCategory };
 }
 
-type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER';
+type ApiPlaceKind = 'NUCLEUS' | 'LOCALITY' | 'OTHER' | 'AREA';
 const placeKind = (kind: ApiPlaceKind): StudyPlaceRef['kind'] => (kind === 'NUCLEUS' ? 'nucleus' : kind === 'LOCALITY' ? 'locality' : 'other');
+
+interface ApiCreateArea {
+  id: string; name: string;
+  areaPlaces: { nuclei: { id: string }[]; locality: { id: string } | null; localities: { id: string }[] | null } | null;
+}
+
+/**
+ * Each Area with the places it leads to, as circleCreatePlaces gives them (cluster-notebook says each is one): its
+ * nuclei, then its locality or its cluster's localities. Any it doesn't list is left out, and so is an Area left with none.
+ */
+export function createAreas(areas: ApiCreateArea[], places: CreatePlace[]): CreateArea[] {
+  const byId = new Map(places.map(p => [p.id, p]));
+  return areas.flatMap(a => {
+    const offered = a.areaPlaces ? [...a.areaPlaces.nuclei, ...(a.areaPlaces.locality ? [a.areaPlaces.locality] : []), ...(a.areaPlaces.localities ?? [])] : [];
+    const led = offered.flatMap(o => byId.get(o.id) ?? []);
+    return led.length > 0 ? [{ id: a.id, name: a.name, places: led }] : [];
+  });
+}
 
 interface ApiCircleCreate {
   id: string; status: string; code: string | null; summary: string; activityType: string | null; startDate: string | null; item: { name: string } | null;
@@ -381,9 +400,11 @@ export const api: TutorData = {
     (await request<{ setMySectionNote: MySectionNote | null }>(SET_MY_SECTION_NOTE, { sectionId, text })).setMySectionNote,
 
   getCircleStarts: async () => {
-    const data = await request<{ circleCreatePlaces: ApiStudyPlace[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);
+    const data = await request<{ circleCreatePlaces: ApiStudyPlace[]; circleCreateAreas: ApiCreateArea[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);
+    const places = data.circleCreatePlaces.map(p => ({ id: p.id, name: p.name, kind: placeKind(p.kind), locationId: p.locationId, clusterName: p.clusterName }));
     return {
-      places: data.circleCreatePlaces.map(p => ({ id: p.id, name: p.name, kind: placeKind(p.kind), locationId: p.locationId, clusterName: p.clusterName })),
+      places,
+      areas: createAreas(data.circleCreateAreas, places),
       creates: data.myCircleCreates.flatMap(c => circleCreate(c) ?? []),
     };
   },
