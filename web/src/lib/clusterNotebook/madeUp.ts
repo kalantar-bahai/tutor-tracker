@@ -594,7 +594,8 @@ export const madeUp: TutorData = {
     return { id };
   },
 
-  // Everyone placed in the cluster, for a tutor (an empty list for anyone else), as cluster-notebook's `individuals`.
+  // Everyone placed in the cluster, as cluster-notebook's `individuals` with forCircle (#639): with their age group, for
+  // whoever may start a circle at the place (an empty list for anyone else).
   searchPeople: async (placeId, search, limit) => {
     if (!createPlaces().some(p => p.id === placeId)) return [];
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);

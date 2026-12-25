@@ -246,7 +246,7 @@ describe('starting a study circle (cluster-notebook #625)', () => {
     expect(await api.getStudyItems()).toEqual([{ name: 'Book 1', shortName: '1', title: 'Reflections', sequence: 1 }]);
   });
 
-  test('a found person has a name, their place and age group', async () => {
+  test('a found person has a name, their place and age group, asked as the circle screens\' search', async () => {
     request.mockResolvedValue({ individuals: [
       { id: 'p1', firstName: 'Ana', familyName: 'Example', nickname: null, ageCategory: 'JUNIOR_YOUTH', inSrp: true, place: { name: 'North', homeNucleus: 'North' } },
       { id: 'p2', firstName: null, familyName: null, nickname: 'Bo', ageCategory: 'ELDER', inSrp: false, place: null },
@@ -256,6 +256,8 @@ describe('starting a study circle (cluster-notebook #625)', () => {
       { id: 'p2', name: 'Bo', place: '', homeNucleus: null, inSrp: false, ageCategory: null },
     ]);
     expect(request.mock.calls[0][1]).toEqual({ placeId: 'l1', search: 'a', limit: 21 });
+    // The circle screens' search: without forCircle, cluster-notebook gives no age group (#639).
+    expect(request.mock.calls[0][0]).toMatch(/individuals\(placeId: \$placeId, search: \$search, limit: \$limit, forCircle: true\)/);
   });
 });
 
