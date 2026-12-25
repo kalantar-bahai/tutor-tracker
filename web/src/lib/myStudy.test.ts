@@ -5,11 +5,11 @@ import { bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStud
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
   book: book(key),
-  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [] })),
+  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
-  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, ...more,
+  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, participantsCompleted: null, participantsOnLastBook: null, ...more,
 });
 
 test('a square is labelled by the book number, a branch course as "3·1"', () => {

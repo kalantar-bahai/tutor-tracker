@@ -2,7 +2,7 @@ import type { PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -16,7 +16,8 @@ import type {
 
 // possibleMatch: kept here only, with the same name and role as someone SRP lists on the circle (#616). left: no longer on
 // the roster now; their gatherings still name them.
-interface StoredMember { key: string; personId: string | null; name: string; role: Member['role']; possibleMatch?: true; left?: true }
+// marked false: took part in a completed circle and was not marked completed (#652).
+interface StoredMember { key: string; personId: string | null; name: string; role: Member['role']; possibleMatch?: true; left?: true; marked?: false }
 // others: people on it the caller can't see by name.
 interface StoredCircle {
   id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean;
@@ -171,6 +172,13 @@ const CIRCLES: StoredCircle[] = [
   // Sam studied Book 1 here before tutoring it.
   { id: 'made-up-willow', title: 'Willow Book 1', place: 'Eastgate', startedOn: '2025-05-01', bookKey: '1', unitNumber: null, completed: true,
     completedOn: '2025-07-20', members: [person('willow', 'made-up-lee', 'tutor'), person('willow', 'made-up-hal'), person('willow', ME)] },
+  // Circles Sam tutored before (#72): one with SRP's end date and one marked not completed; one with no end date
+  // recorded. No gatherings were recorded here, so they count from SRP's records.
+  { id: 'made-up-linden', title: 'Linden Book 3 Unit 2', place: 'Northside', startedOn: '2025-02-02', bookKey: '3', unitNumber: 2, completed: true,
+    completedOn: '2025-05-18', members: [person('linden', ME, 'tutor'), person('linden', 'made-up-ana'), person('linden', 'made-up-ben'),
+      { ...person('linden', 'made-up-cara'), marked: false }] },
+  { id: 'made-up-aspen', title: 'Aspen Book 1', place: 'Southside', startedOn: '2024-09-01', bookKey: '1', unitNumber: null, completed: true,
+    members: [person('aspen', ME, 'tutor'), person('aspen', 'made-up-dev'), person('aspen', 'made-up-eli')] },
   // Sam's Book 2, in three short camps of one unit each; the last is under way.
   { id: 'made-up-camp-1', title: 'Summer Camp Book 2 Unit 1', place: 'Southside', startedOn: '2026-06-12', bookKey: '2', unitNumber: 1, completed: true,
     completedOn: '2026-06-14', members: [person('camp-1', 'made-up-lee', 'tutor'), person('camp-1', ME), person('camp-1', 'made-up-hal'), person('camp-1', 'made-up-ivy')],
@@ -349,7 +357,12 @@ const account = (personId: string | null): AccountState => (personId && ACCOUNTS
 const meOn = (c: StoredCircle) => c.members.find(m => m.personId === ME);
 
 function studyCircle(c: StoredCircle): MyStudyCircle {
-  return { ...overview(c), role: meOn(c)!.role, current: !meOn(c)!.left, completedOn: c.completedOn ?? null };
+  const participants = c.members.filter(m => m.role === 'participant');
+  return {
+    ...overview(c), role: meOn(c)!.role, current: !meOn(c)!.left, completedOn: c.completedOn ?? null,
+    participantsCompleted: c.completed ? participants.filter(m => m.marked !== false).length : null,
+    participantsOnLastBook: c.completed ? participants.length : null,
+  };
 }
 
 function overview(c: StoredCircle): CircleOverview {
@@ -513,12 +526,22 @@ export const madeUp: TutorData = {
   getMyStudy: async () => {
     const mine = occasions(ME);
     const studied = new Set(mine.flatMap(o => o.g.sectionIds));
+    // SRP's records (#652): a completed circle Sam tutored, or was marked completed in, counts its sections; the latest wins.
+    const records = new Map<string, StudyRecordRef>();
+    for (const c of CIRCLES.filter(x => x.completed && meOn(x) && meOn(x)!.marked !== false)
+      .sort((a, b) => (a.completedOn ?? '').localeCompare(b.completedOn ?? ''))) {
+      const book = BOOKS.find(b => b.key === c.bookKey);
+      for (const sec of book ? sectionsOfBook(book, c.unitNumber) : []) {
+        records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null });
+      }
+    }
     return {
       circles: CIRCLES.filter(meOn).map(studyCircle),
       books: BOOKS.map(b => ({
         book: bookRef(b),
         sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
-          ...s, studied: studied.has(s.id),
+          ...s, studied: studied.has(s.id) || records.has(s.id),
+          fromRecords: !studied.has(s.id) && records.has(s.id), record: studied.has(s.id) ? null : records.get(s.id) ?? null,
           occasions: mine.filter(o => o.g.sectionIds.includes(s.id)).sort((x, y) => y.g.date.localeCompare(x.g.date)).map(({ g, circle, tutored }) => ({
             date: g.date, circleId: circle.id, circleTitle: circle.title, tutorNames: tutors(circle).map(m => m.name),
             role: tutored ? 'tutor' as const : 'participant' as const,

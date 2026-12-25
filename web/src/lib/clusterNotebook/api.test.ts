@@ -372,3 +372,36 @@ describe("a circle's people (#42 step 2)", () => {
     expect(request.mock.calls[1][0]).not.toMatch(/note/);
   });
 });
+
+describe('my study with SRP\'s records (#72)', () => {
+  const summary = (over: Record<string, unknown> = {}) => ({
+    id: 'c', title: 'Linden', completed: true, unitNumber: null, book: { key: '1', number: 1, title: 'Reflections' }, startedOn: '2025-02-02',
+    place: { id: 'n', name: 'Northside' }, tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 4, lastGatheringOn: null,
+    completedOn: '2025-05-18', participantsCompleted: 2, participantsOnLastBook: 3, ...over,
+  });
+  const section = (id: string, unitNumber: number, fromRecords: boolean) =>
+    ({ studied: fromRecords, fromRecords, section: { id, unitNumber, unitTitle: null, number: 1, retired: false }, occasions: [] });
+  const record = (title: string | null, completed: boolean, unitNumber: number | null, endedOn: string | null = null) =>
+    ({ circle: title ? { title } : null, role: 'facilitator', completed, endedOn, unitNumber, source: 'ROSTER' });
+
+  test('a completed circle\'s counts, and each records-only section names the latest completed book covering its unit', async () => {
+    request.mockResolvedValue({ mySectionNotes: [], myStudy: {
+      circles: [{ circle: summary(), role: 'facilitator', current: false }],
+      books: [{
+        book: { key: '1', number: 1, title: 'Reflections' },
+        sections: [section('s1', 1, true), section('s2', 2, true), section('s3', 3, true), section('s4', 1, false)],
+        records: [record('Old', true, null, '2020-01-01'), record('Unit 2', true, 2, '2025-05-18'), record('Left', false, null), record(null, true, 3)],
+      }],
+    } });
+    const study = await api.getMyStudy();
+    expect(study.circles[0]).toMatchObject({ role: 'tutor', completed: true, participantsCompleted: 2, participantsOnLastBook: 3 });
+    expect(study.books[0].sections.map(s => [s.id, s.fromRecords, s.record])).toEqual([
+      ['s1', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01' }],
+      ['s2', true, { circleTitle: 'Unit 2', role: 'tutor', endedOn: '2025-05-18' }],
+      ['s3', true, { circleTitle: null, role: 'tutor', endedOn: null }],
+      ['s4', false, null],
+    ]);
+    expect(request.mock.calls[0][0]).toMatch(/participantsCompleted participantsOnLastBook/);
+    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ title \} role completed endedOn unitNumber \}/);
+  });
+});

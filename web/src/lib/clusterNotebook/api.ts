@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  CircleRosters, CreateArea, CreatePlace, FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecordRef, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -253,12 +253,15 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
 });
 
 // My study (cluster-notebook #618).
-const SUMMARY = `${CIRCLE_OVERVIEW} completedOn`;
+const SUMMARY = `${CIRCLE_OVERVIEW} completedOn participantsCompleted participantsOnLastBook`;
 
 const MY_STUDY = gql('MyStudy', `query MyStudy {
   myStudy {
     circles { circle { ${SUMMARY} } role current }
-    books { book { ${BOOK} } sections { studied section { ${SECTION} } occasions { date role circleId circleTitle tutors } } }
+    books {
+      book { ${BOOK} } sections { studied fromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors } }
+      records { circle { title } role completed endedOn unitNumber }
+    }
   }
   mySectionNotes { sectionId text updatedAt }
 }`);
@@ -275,10 +278,18 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
   setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
 }`);
 
-type ApiSummary = ApiCircleOverview & { completedOn: string | null };
+type ApiSummary = ApiCircleOverview & { completedOn: string | null; participantsCompleted: number | null; participantsOnLastBook: number | null };
 const studyRole = (role: string): StudyRole => (role === 'facilitator' ? 'tutor' : 'participant');
 const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCircle =>
-  ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn });
+  ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn, participantsCompleted: c.participantsCompleted, participantsOnLastBook: c.participantsOnLastBook });
+
+interface ApiStudyRecord { circle: { title: string } | null; role: string; completed: boolean; endedOn: string | null; unitNumber: number | null }
+
+/** The completed book of the records that counts a section (its unit's, or the whole book's): the latest, records being oldest first. */
+function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
+  const r = records.filter(x => x.completed && (x.unitNumber === null || x.unitNumber === section.unitNumber)).at(-1);
+  return r ? { circleTitle: r.circle?.title ?? null, role: studyRole(r.role), endedOn: r.endedOn } : null;
+}
 
 const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>
   (await request<{ studyCircles: ApiCircleOverview[] }>(STUDY_CIRCLES, { includeCompleted, tutorId })).studyCircles.map(overview);
@@ -369,13 +380,14 @@ export const api: TutorData = {
   getMyStudy: async () => {
     const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: {
       circles: { circle: ApiSummary; role: string; current: boolean }[];
-      books: { book: BookRef; sections: { studied: boolean; section: SectionRef;
+      books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; section: SectionRef;
         occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[] }[] }[] }[];
     } }>(MY_STUDY);
     return {
       circles: data.myStudy.circles.map(c => myStudyCircle(c.circle, c.role, c.current)), notes: data.mySectionNotes,
-      books: data.myStudy.books.map(b => ({ book: b.book, sections: b.sections.map(({ section, studied, occasions }) => ({
+      books: data.myStudy.books.map(b => ({ book: b.book, sections: b.sections.map(({ section, studied, fromRecords, occasions }) => ({
         ...section, studied, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
+        fromRecords, record: fromRecords ? recordOf(b.records, section) : null,
       })) })),
     } satisfies MyStudy;
   },

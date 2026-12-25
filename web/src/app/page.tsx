@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import AreaCircles from '@/components/AreaCircles';
 import CircleList from '@/components/CircleList';
+import PastCircles from '@/components/PastCircles';
 import HomeTabs from '@/components/HomeTabs';
 import { AllBooks, YourBooks } from '@/components/MyStudy';
 import Page, { Hint } from '@/components/Page';
@@ -39,11 +40,15 @@ async function circleStarts(tab: string | undefined): Promise<{ addHref: string 
 
 async function MyCircles({ circles, tab }: { circles: CircleSummary[]; tab: string | undefined }) {
   const t = await getTranslations('home');
-  const [people, starts] = await Promise.all([load('getMyParticipants', getMyParticipants), circleStarts(tab)]);
+  const [people, starts, study] = await Promise.all([
+    load('getMyParticipants', getMyParticipants), circleStarts(tab), load('getMyStudy', getMyStudy),
+  ]);
   if (people.problem) return <ProblemCard problem={people.problem} />;
   return (
     <>
       <CircleList circles={circles} {...starts} />
+      {/* Circles they tutored before (#72); left out when their study can't be read, the rest still shown. */}
+      {study.data && <PastCircles circles={study.data.circles} />}
       <ParticipantList people={people.data} unheld={unheld(circles)} />
       <Hint>{t('fromSrp')}</Hint>
     </>

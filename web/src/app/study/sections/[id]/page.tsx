@@ -24,7 +24,7 @@ export default async function MySection({ params }: PageProps<'/study/sections/[
       <AppHeader title={t('sectionTitle', { book: book.number, unit: section.unitNumber, section: section.number })}
         subtitle={book.title} back={bookHref(book.key)} />
       <Page>
-        <StudiedWhen occasions={section.occasions} />
+        <StudiedWhen section={section} />
         <MyNote sectionId={id} initial={note?.text ?? ''} />
       </Page>
     </>
