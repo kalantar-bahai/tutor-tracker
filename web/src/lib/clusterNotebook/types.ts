@@ -1,4 +1,4 @@
-import type { EndingActivity, PersonDetails, PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
 
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
@@ -324,6 +324,8 @@ export interface MyStudyCircle extends CircleOverview {
   current: boolean;
   /** A completed circle's end date; null: not completed, or not recorded. */
   completedOn: string | null;
+  /** How precisely SRP holds startedOn and completedOn (cn #657, Q36); null: show the date as it is. */
+  startedOnPrecision: DatePrecision | null; completedOnPrecision: DatePrecision | null;
   /** A completed circle's participants marked completed on its last book, of those on it (#652): "6 of 8 completed". Null while open. */
   participantsCompleted: number | null;
   participantsOnLastBook: number | null;
@@ -333,7 +335,7 @@ export interface MyStudyCircle extends CircleOverview {
 export interface StudyOccasion { date: string; circleId: string; circleTitle: string; tutorNames: string[]; role: StudyRole }
 
 /** A completed book of SRP's records that counts a section with no gathering (#652): its circle and end date, when known. */
-export interface StudyRecordRef { circleTitle: string | null; role: StudyRole; endedOn: string | null }
+export interface StudyRecordRef { circleTitle: string | null; role: StudyRole; endedOn: string | null; endedOnPrecision: DatePrecision | null }
 
 export interface MyStudySection extends SectionRef {
   studied: boolean; occasions: StudyOccasion[];
@@ -347,7 +349,7 @@ export interface MyStudySection extends SectionRef {
  */
 export interface StudyRecord {
   circleId: string | null; circleTitle: string | null; role: StudyRole; completed: boolean; endedOn: string | null;
-  source: 'roster' | 'keptHere'; unitNumber: number | null;
+  endedOnPrecision: DatePrecision | null; source: 'roster' | 'keptHere'; unitNumber: number | null;
 }
 
 /** Every book in the book list, in its order; `sections` is empty for one not set up yet; `records`, its ended books, oldest first. */
