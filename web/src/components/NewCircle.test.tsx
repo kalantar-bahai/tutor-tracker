@@ -32,7 +32,8 @@ describe('a new study circle', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New study circle');
     expect(screen.getByText('Step 1 of 4')).toBeTruthy();
     expect(screen.getByText('Hilltop').tagName).toBe('STRONG');
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('Book 1');
+    // The book is found by typing (activity-ui v0.4.0); the first is chosen, with ✕ to clear it.
+    expect(screen.getByRole('button', { name: /^Clear / }).parentElement!.textContent).toMatch(/^Book 1/);
     expect(fetchMock).toHaveBeenCalledWith('/api/activity/study-items?type=sc', expect.anything());
   });
 

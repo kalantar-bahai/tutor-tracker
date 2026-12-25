@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -128,9 +128,10 @@ describe("a circle's people", () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add “Rae Example”…' })));
     expect(fetchMock.mock.calls.map(([u]) => u)).toContain('/api/activity/person-template?cluster=Example%20Cluster');
     // A tutor's form: "Where" from their places in this cluster, and no note.
-    const where = screen.getByLabelText('Where *') as HTMLSelectElement;
-    expect([...where.options].map(o => o.textContent)).toEqual(['Choose…', 'Hilltop', 'Northside']);
-    fireEvent.change(where, { target: { value: 'set-n1' } });
+    // Found by typing (activity-ui v0.4.0): the whole list shows before typing.
+    const where = screen.getByRole('listbox', { name: 'Where choices' });
+    expect(within(where).getAllByRole('option').map(o => o.textContent)).toEqual(['Hilltop', 'Northside']);
+    fireEvent.click(within(where).getByRole('option', { name: 'Northside' }));
     fireEvent.click(screen.getByLabelText(/^Female/));
     fireEvent.click(screen.getByRole('button', { name: 'Estimated age' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Estimated age' }), { target: { value: '30' } });
