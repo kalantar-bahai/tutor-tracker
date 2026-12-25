@@ -120,7 +120,11 @@ export interface ActivityRoster {
 }
 
 /** A change to a circle's people asked for and not read back from SRP yet, or refused or failed until dismissed. */
-export interface CircleChange { id: string; status: CircleCreate['status']; summary: string }
+export interface CircleChange {
+  id: string; status: CircleCreate['status']; summary: string;
+  /** A completion or suspension: who it keeps here only, since SRP doesn't have them (cn #647); names the caller can see. */
+  keptHere?: string[];
+}
 
 /** Who is on a circle, for its tutor to add and take off (cluster-notebook's activity(id), #625). */
 export interface CircleRosters {

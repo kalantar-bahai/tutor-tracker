@@ -269,4 +269,12 @@ describe('ending a circle on its page (#60)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onPage()).toBeTruthy();
   });
+
+  test('a waiting or refused ending names whom it keeps here only (cn #647)', () => {
+    show(circle({ ending: ends, changes: [
+      { id: 'w', status: 'waiting', summary: 'Complete Riverside Book 1 (2 completed)', keptHere: ['Nia Example', 'Gus Example'] },
+      { id: 'r', status: 'refused', summary: 'Suspend Riverside Book 1', keptHere: [] },
+    ] }));
+    expect(screen.getAllByText(/^Kept here only/).map(e => e.textContent)).toEqual(['Kept here only, not sent to SRP: Nia Example, Gus Example']);
+  });
 });

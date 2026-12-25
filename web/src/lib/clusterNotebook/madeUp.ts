@@ -592,6 +592,10 @@ export const madeUp: TutorData = {
     const change: CircleChange = {
       id: `made-up-change-${c.id}-${Date.now()}`, status: 'waiting',
       summary: ending.action === 'complete' ? `Complete ${c.title} (${done} completed)` : `Suspend ${c.title}`,
+      // As cluster-notebook marks them (#647): those SRP doesn't have are kept here only.
+      keptHere: ending.action === 'complete'
+        ? ending.marks.filter(m => !inSrp(m.individualId)).flatMap(m => onRoster(c).filter(r => r.personId === m.individualId).map(r => r.name))
+        : [],
     };
     (store.changes[c.id] ??= []).push(change);
     store.changeKinds[change.id] = kind;
