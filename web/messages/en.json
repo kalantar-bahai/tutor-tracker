@@ -39,7 +39,12 @@
     "notDismissed": "Not dismissed.",
     "addLabel": "Start a study circle",
     "where": "Where",
-    "nowhere": "You can’t start a study circle anywhere now."
+    "nowhere": "You can’t start a study circle anywhere now.",
+    "kinds": {
+      "nucleus": "Nuclei",
+      "locality": "Localities",
+      "other": "Other places"
+    }
   },
   "accompanying": {
     "circles": "Circles in your areas",

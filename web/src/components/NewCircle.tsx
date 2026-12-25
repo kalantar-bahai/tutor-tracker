@@ -1,6 +1,6 @@
 'use client';
 
-import { ACTIVITY_TYPES, ActivityUiProvider, CreateFlow } from '@kalantar-bahai/activity-ui';
+import { ACTIVITY_TYPES, ActivityUiProvider, CreateFlow, FindPicker, type FindGroup } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -11,6 +11,10 @@ import { useTutorActivityUi } from './ActivitySlots';
 import { backReaches } from './BackLink';
 
 const STUDY_CIRCLE = ACTIVITY_TYPES.find(type => type.code === 'sc')!;
+// The place list's groups, in this order; one left empty isn't shown.
+const KINDS = ['nucleus', 'locality', 'other'] as const;
+// As the shared screens' own field labels (activity-ui's CreateFlow), above the search box.
+const WHERE_LABEL = { fontSize: 13, fontWeight: 600, color: '#4a5568', textTransform: 'uppercase', letterSpacing: '0.03em' } as const;
 
 /**
  * A new study circle (#42): the activity screens' CreateFlow, at one of the places cluster-notebook lets the caller
@@ -34,6 +38,10 @@ export default function NewCircle({ places, back }: { places: CreatePlace[]; bac
   };
   const only = places.length === 1 ? places[0] : null;
   const at = chosen ?? only;
+  // A tutor may have every nucleus and locality in the cluster: found by typing (#50), nuclei and localities apart.
+  const groups: FindGroup[] = KINDS
+    .map(kind => ({ label: t(`starts.kinds.${kind}`), options: places.filter(p => p.kind === kind).map(p => ({ value: p.id, label: p.name })) }))
+    .filter(g => g.options.length > 0);
 
   return (
     <ActivityUiProvider value={ui}>
@@ -49,16 +57,8 @@ export default function NewCircle({ places, back }: { places: CreatePlace[]; bac
       ) : (
         <ActivityScreen title={t('starts.addLabel')} onBack={leave} backLabel={t('app.back')} stay={() => false}>
           {places.length === 0 ? <p className="text-[15px]">{t('starts.nowhere')}</p> : (
-            <div className="flex flex-col">
-              <h2 className="text-[13px] font-semibold uppercase tracking-[0.03em] text-[#4a5568]">{t('starts.where')}</h2>
-              {places.map(p => (
-                <button key={p.id} type="button" onClick={() => setChosen(p)}
-                  className="flex min-h-11 items-center justify-between border-b border-[#edf2f7] py-2 text-left text-[15px] last:border-b-0">
-                  <span>{p.name}</span>
-                  <span aria-hidden="true" className="text-[#a0aec0]">›</span>
-                </button>
-              ))}
-            </div>
+            <FindPicker id="new-circle-where" label={t('starts.where')} labelStyle={WHERE_LABEL} groups={groups} value=""
+              onChange={id => setChosen(places.find(p => p.id === id) ?? null)} />
           )}
         </ActivityScreen>
       )}
