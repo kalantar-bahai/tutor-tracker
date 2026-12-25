@@ -324,12 +324,22 @@ export interface MyStudyCircle extends CircleOverview {
   current: boolean;
   /** A completed circle's end date; null: not completed, or not recorded. */
   completedOn: string | null;
+  /** A completed circle's participants marked completed on its last book, of those on it (#652): "6 of 8 completed". Null while open. */
+  participantsCompleted: number | null;
+  participantsOnLastBook: number | null;
 }
 
 /** A gathering where the caller studied (or tutored) a section. */
 export interface StudyOccasion { date: string; circleId: string; circleTitle: string; tutorNames: string[]; role: StudyRole }
 
-export interface MyStudySection extends SectionRef { studied: boolean; occasions: StudyOccasion[] }
+/** A completed book of SRP's records that counts a section with no gathering (#652): its circle and end date, when known. */
+export interface StudyRecordRef { circleTitle: string | null; role: StudyRole; endedOn: string | null }
+
+export interface MyStudySection extends SectionRef {
+  studied: boolean; occasions: StudyOccasion[];
+  /** Counted by a completed book of SRP's records, with no gathering (#652); `record` is that book, when it can be told. */
+  fromRecords: boolean; record: StudyRecordRef | null;
+}
 
 /** Every book in the book list, in its order; `sections` is empty for one not set up yet. */
 export interface MyStudyBook { book: BookRef; sections: MyStudySection[] }

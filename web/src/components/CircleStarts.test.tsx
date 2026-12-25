@@ -32,7 +32,7 @@ describe('starting a study circle', () => {
     show(<CircleList circles={[mine]} addHref={ADD} />);
     expect(startLink()?.getAttribute('href')).toBe(ADD);
     expect(startLink()?.textContent).toBe('+ Add');
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Study circles I tutor');
+    expect(screen.getByRole('heading', { level: 2, name: 'Study circles I tutor' })).toBeTruthy();
     cleanup();
     show(<CircleList circles={[mine]} addHref={null} />);
     expect(startLink()).toBeNull();

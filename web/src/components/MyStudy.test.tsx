@@ -18,11 +18,11 @@ afterEach(cleanup);
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[], number?: number): MyStudyBook => ({
   book: book(key, number),
-  sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [] })),
+  sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
-  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, ...more,
+  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, participantsCompleted: null, participantsOnLastBook: null, ...more,
 });
 
 describe('my study', () => {

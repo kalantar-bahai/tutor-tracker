@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, StudyOccasion } from '@/lib/clusterNotebook/types';
+import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection } from '@/lib/clusterNotebook/types';
 import { bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
@@ -92,12 +92,18 @@ export function YourBooks({ study }: { study: MyStudy }) {
   );
 }
 
-/** "Started Sep 7, 2026", or "Jun 12, 2026 – Jun 14, 2026" once completed. */
+/**
+ * "Started Sep 7, 2026", or "Jun 12, 2026 – Jun 14, 2026" once completed; a completed one with no end date in SRP says
+ * so, never making one up (#72).
+ */
 export function useCircleDates() {
   const t = useTranslations('study');
   const text = useText();
-  return (c: MyStudyCircle) => c.completed && c.startedOn && c.completedOn ? t('dates', { from: text.day(c.startedOn), to: text.day(c.completedOn) })
-    : c.startedOn ? t('started', { date: text.day(c.startedOn) }) : null;
+  return (c: MyStudyCircle) => {
+    if (c.completed && !c.completedOn) return [c.startedOn && t('started', { date: text.day(c.startedOn) }), t('dateNotRecorded')].filter(Boolean).join(' · ');
+    return c.completed && c.startedOn && c.completedOn ? t('dates', { from: text.day(c.startedOn), to: text.day(c.completedOn) })
+      : c.startedOn ? t('started', { date: text.day(c.startedOn) }) : null;
+  };
 }
 
 /** Place, dates and tutors, on one line. */
@@ -159,6 +165,9 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
               </div>
             </div>
           ))}
+          {book.sections.some(s => s.fromRecords) && (
+            <p className="text-[13px] text-[#4a5568]">{t('fromRecordsCount', { count: book.sections.filter(s => s.fromRecords).length })}</p>
+          )}
           <div className="legend" aria-hidden="true">
             <span><i className="cell cell-on" />{tProgress('legendStudied')}</span>
             <span><i className="cell" /><span className="-ml-1 text-[11px]">✎</span>{t('yourNotes')}</span>
@@ -170,13 +179,25 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
   );
 }
 
-/** Where and when they studied a section: "Studied in Winter Camp, Sun, Dec 20, 2026". */
-export function StudiedWhen({ occasions }: { occasions: StudyOccasion[] }) {
+/**
+ * Where and when they studied a section: "Studied in Winter Camp, Sun, Dec 20, 2026". One counted by SRP's records alone
+ * (#72) says so, with its circle and end date when the record has them.
+ */
+export function StudiedWhen({ section }: { section: MyStudySection }) {
   const t = useTranslations('study');
   const text = useText();
+  const { occasions, record } = section;
+  const fromRecords = occasions.length === 0 && section.fromRecords;
   return (
     <Card>
-      {occasions.length === 0 && <p className="p-4 text-[15px]">{t('notStudied')}</p>}
+      {occasions.length === 0 && !fromRecords && <p className="p-4 text-[15px]">{t('notStudied')}</p>}
+      {fromRecords && (
+        <p className="p-4 text-[15px]">
+          {record?.circleTitle
+            ? t('fromRecordsIn', { studied: t('studiedIn', { role: record.role, circle: record.circleTitle, date: record.endedOn ? text.day(record.endedOn) : t('dateNotRecorded') }) })
+            : t('fromRecords')}
+        </p>
+      )}
       {occasions.map((o, i) => (
         <p key={`${o.circleId}-${o.date}-${i}`} className="border-b border-[#edf2f7] px-4 py-3 text-[15px] last:border-b-0">
           {t('studiedIn', { role: o.role, circle: o.circleTitle, date: text.day(o.date) })}

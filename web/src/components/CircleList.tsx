@@ -1,17 +1,20 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { CircleCreate, CircleSummary } from '@/lib/clusterNotebook/types';
-import Card from './Card';
+import CollapsibleCard from './CollapsibleCard';
 import { CircleStartRows, StartCircleLink } from './CircleStarts';
 import { useText } from './useText';
 
-/** The caller's circles; with addHref, "+ Add" for a new one, and `creates`, the new ones SRP doesn't show yet, first. */
+/**
+ * The caller's circles; with addHref, "+ Add" for a new one, and `creates`, the new ones SRP doesn't show yet, first.
+ * Open at first; it closes like "Circles I tutored before" under it (#72).
+ */
 export default function CircleList({ circles, addHref = null, creates = [] }:
   { circles: CircleSummary[]; addHref?: string | null; creates?: CircleCreate[] }) {
   const t = useTranslations('home');
   const text = useText();
   return (
-    <Card title={t('circles')} action={addHref ? <StartCircleLink href={addHref} /> : undefined}>
+    <CollapsibleCard title={t('circles')} defaultOpen action={addHref ? <StartCircleLink href={addHref} /> : undefined}>
       <CircleStartRows creates={creates} />
       {circles.length === 0 && creates.length === 0 && <p className="p-4 text-[15px]">{t('noCircles')}</p>}
       {circles.map(c => (
@@ -29,6 +32,6 @@ export default function CircleList({ circles, addHref = null, creates = [] }:
           </span>
         </Link>
       ))}
-    </Card>
+    </CollapsibleCard>
   );
 }

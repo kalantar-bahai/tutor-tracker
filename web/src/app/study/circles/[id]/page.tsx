@@ -9,11 +9,13 @@ import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 
 /** One of the caller's circles, from their side: who is in it and its gatherings. Names only, no notes. */
-export default async function MyCirclePage({ params }: PageProps<'/study/circles/[id]'>) {
+// Opened from "Circles I tutored before" (#72), it goes back there; else to the book in their study.
+export default async function MyCirclePage({ params, searchParams }: PageProps<'/study/circles/[id]'>) {
   await requireSignedIn();
   const id = decodeURIComponent((await params).id);
+  const fromCircles = (await searchParams).from === 'circles';
   const { data: circle, problem } = await load('getMyCircle', () => getMyCircle(id));
-  if (problem) return <ProblemPage problem={problem} back="/?tab=study" />;
+  if (problem) return <ProblemPage problem={problem} back={fromCircles ? '/' : '/?tab=study'} />;
   const t = await getTranslations();
   const { summary } = circle;
   const covers = !summary.book ? summary.title
@@ -21,7 +23,7 @@ export default async function MyCirclePage({ params }: PageProps<'/study/circles
     : t('text.bookUnit', { book: t('text.book', { book: summary.book.number }), unit: summary.unitNumber });
   return (
     <>
-      <AppHeader title={covers} subtitle={summary.title} back={summary.book ? bookHref(summary.book.key) : '/?tab=study'} />
+      <AppHeader title={covers} subtitle={summary.title} back={fromCircles ? '/' : summary.book ? bookHref(summary.book.key) : '/?tab=study'} />
       <Page>
         <CircleFacts circle={summary} />
         <MyCircleRoster circle={circle} />

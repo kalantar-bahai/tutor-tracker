@@ -25,7 +25,9 @@
     "tabs": "Views",
     "tabMine": "My circles",
     "tabAccompanying": "Accompanying",
-    "tabStudy": "My study"
+    "tabStudy": "My study",
+    "pastCircles": "Circles I tutored before ({count})",
+    "participantsCompleted": "{completed} of {total} completed"
   },
   "starts": {
     "add": "+ Add",
@@ -342,7 +344,11 @@
     "youMissed": "You weren’t there",
     "came": "There: {names}",
     "cameOthers": "{count, plural, one {# other} other {# others}}",
-    "tutorRole": "tutor"
+    "tutorRole": "tutor",
+    "dateNotRecorded": "date not recorded",
+    "fromRecords": "Studied, from SRP’s records",
+    "fromRecordsIn": "{studied} · from SRP’s records",
+    "fromRecordsCount": "{count, plural, one {# section counted} other {# sections counted}} from SRP’s records, with no gathering recorded here."
   },
   "picker": {
     "age": {
