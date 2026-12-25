@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
-import { bookHistory, bookLabel, coarser, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
+import { bookHistory, bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
@@ -67,9 +67,3 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   ]);
 });
 
-test('the coarser of two precisions; none when neither is known', () => {
-  expect(coarser(null, null)).toBeUndefined();
-  expect(coarser('MONTH', null)).toBe('MONTH');
-  expect(coarser('DAY', 'YEAR')).toBe('YEAR');
-  expect(coarser(null, 'DAY')).toBe('DAY');
-});

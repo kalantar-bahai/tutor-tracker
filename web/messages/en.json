@@ -343,13 +343,8 @@
     "came": "There: {names}",
     "cameOthers": "{count, plural, one {# other} other {# others}}",
     "tutorRole": "tutor",
-    "fromRecords": "Studied, from SRP’s records",
-    "fromRecordsIn": "{studied} · from SRP’s records",
-    "fromRecordsCount": "{count, plural, one {# section counted} other {# sections counted}} from SRP’s records, with no gathering recorded here.",
-    "source": {
-      "roster": "from SRP’s records",
-      "keptHere": "kept here only, not in SRP"
-    }
+    "studiedOnly": "Studied",
+    "keptHere": "kept here only, not in SRP"
   },
   "picker": {
     "age": {
