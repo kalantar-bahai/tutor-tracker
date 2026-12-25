@@ -1,4 +1,4 @@
-import type { PersonDetails, PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
+import type { EndingActivity, PersonDetails, PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
 
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
@@ -130,9 +130,19 @@ export interface CircleRosters {
   /** Someone the cluster has no record of may be added with Add person (kept here only until SRP has them). */
   canAddNew: boolean;
   changes: CircleChange[];
+  /** What the ending screens read (#60): its book in progress and its rosters, changeKinds and pending changes. */
+  ending: EndingActivity;
 }
 
 export type PersonChange = { action: 'add' | 'remove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
+
+/**
+ * Ending a circle (#60): its book completed, with who completed it (the tutor's call, Q31), or suspended. Either ends
+ * the circle once SRP has it.
+ */
+export type CircleEnding =
+  | { action: 'complete'; circleId: string; endDate: string; marks: { individualId: string; completed: boolean }[]; addedBefore: { individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' }[] }
+  | { action: 'suspend'; circleId: string; endDate: string };
 
 /** A new person to make (createPerson), kept here only: the person form's patch, at one of the caller's places. */
 export interface NewPerson { cluster: string; patch: PersonDetailsPatch; moveTo: string | null }
@@ -376,6 +386,8 @@ export interface TutorData {
   getCircleRosters(id: string): Promise<CircleRosters>;
   /** Asks to add someone to a circle or take them off; cluster-notebook sends it to SRP. Returns the change's id. */
   changeCirclePerson(change: PersonChange): Promise<{ id: string }>;
+  /** Asks for the circle to be completed or suspended; it waits for SRP. */
+  endCircle(ending: CircleEnding): Promise<{ id: string }>;
   /** The person form for someone not made yet in `cluster` (by name). */
   newPersonTemplate(cluster: string): Promise<PersonDetails>;
   /** Makes the person, all or nothing, kept here only: nothing goes to SRP until an administrator sends them. */

@@ -196,7 +196,13 @@
     "noNotes": "No gathering has a note yet.",
     "notesWhoSees": "Anyone who can see this circle can read these notes.",
     "openGathering": "Open this gathering",
-    "addTutor": "+ Add {tutor}"
+    "addTutor": "+ Add {tutor}",
+    "complete": "Complete {book}",
+    "suspend": "Suspend",
+    "guideTitle": "Sections recorded",
+    "guideNote": "A guide only: who completed it is your call.",
+    "guideCount": "{studied} of {total} sections",
+    "guideNone": "none recorded"
   },
   "progress": {
     "books": "Book",
@@ -259,7 +265,12 @@
     "personDetailsMissing": "Someone you chose isn’t in SRP yet, and SRP needs more of their details first. Ask your coordinator.",
     "alreadyOn": "They’re already on this circle.",
     "notOn": "They’re no longer on this circle. Reload to see who is on it now.",
-    "changePending": "Another change to this circle is still being sent to SRP. Try again once it’s done."
+    "changePending": "Another change to this circle is still being sent to SRP. Try again once it’s done.",
+    "circleEnded": "This circle has already ended.",
+    "badEndDate": "That date can’t be used: it is in the future, or before the circle began.",
+    "notYetAvailable": "This can’t be sent to SRP yet. Try again later, or ask your coordinator.",
+    "notInSrpYet": "This circle isn’t in SRP yet, so it can’t be ended. Try again once it is.",
+    "personNotInSrp": "Someone you marked isn’t in SRP yet. Leave them unmarked, or ask your coordinator."
   },
   "text": {
     "book": "Book {book}",

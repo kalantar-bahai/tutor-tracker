@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('@/app/actions', () => ({ dismissCircleCreateAction: vi.fn() }));
 
 import Card from './Card';
-import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging } from './CircleChanges';
+import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging, EndCircle } from './CircleChanges';
 import { CircleRoster } from './CircleView';
 
 type Person = ActivityRoster['people'][number];
@@ -19,11 +19,16 @@ const person = (individualId: string | null, firstName: string, more: Partial<Pe
   possibleMatch: false, canRemove: individualId !== null, ...more,
 });
 const roster = (people: Person[], others = 0): ActivityRoster => ({ people, others, outsideRegion: 0, total: people.length + others });
+const tutors = roster([person('sam', 'Sam'), person('lee', 'Lee', { canRemove: false })]);
+const participants = roster([person('ana', 'Ana'), person('nia', 'Nia', { inSrp: false }), person(null, 'Gus')], 2);
+type Ending = CircleRosters['ending'];
+const ending = (more: Partial<Ending> = {}): Ending => ({
+  id: 'c', activityType: 'sc', completed: false, canAddPeopleNotInSrp: false, participants: { others: 2 },
+  currentStudyItem: { name: 'Book 1', startDate: '2026-10-01', facilitators: tutors, participants }, completedStudyItems: [],
+  changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], pendingChanges: [], ...more,
+});
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
-  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [],
-  tutors: roster([person('sam', 'Sam'), person('lee', 'Lee', { canRemove: false })]),
-  participants: roster([person('ana', 'Ana'), person('nia', 'Nia', { inSrp: false }), person(null, 'Gus')], 2),
-  ...more,
+  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], tutors, participants, ending: ending(), ...more,
 });
 // The circle page's own roster (getCircle), the same people as the rosters above.
 const member = (displayName: string, individualId: string | null, role: CircleMember['role'], more: Partial<CircleMember> = {}): CircleMember =>
@@ -36,12 +41,17 @@ const page: Circle = {
     member('Nia Example', 'nia', 'participant', { inSrp: false }), member('Gus Example', null, 'participant'),
   ],
 };
+const GUIDE = { total: 10, people: [
+  { key: 'k-ana', name: 'Ana Example', inSrp: true, possibleMatch: false, studied: 7 },
+  { key: 'k-nia', name: 'Nia Example', inSrp: false, possibleMatch: false, studied: null },
+] };
 // As the circle page puts them together.
 const show = (c = circle()) => render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-    <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster">
+    <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster" guide={GUIDE}>
       <CircleChangeRows />
       <Card title="Who is participating now" action={<AddParticipant />}><CircleRoster circle={page} /><AddTutor /></Card>
+      <EndCircle />
     </CircleChanging>
   </NextIntlClientProvider>,
 );
@@ -202,5 +212,58 @@ describe("changing a circle's people on its page (#59)", () => {
     expect(screen.getByText('SRP refused “Remove Ana Example”. It was undone.')).toBeTruthy();
     expect(screen.getByText(/SRP didn’t answer, so “Add Bo Example” may or may not be in SRP/)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Dismiss' }).map(b => b.getAttribute('aria-describedby'))).toEqual(['change-b', 'change-c']);
+  });
+});
+
+describe('ending a circle on its page (#60)', () => {
+  const ends = ending({ changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'] });
+
+  test('"Complete <book>" and Suspend only where cluster-notebook offers them, and not while an ending waits for SRP', () => {
+    show();
+    expect(screen.queryByRole('button', { name: /^Complete / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+    cleanup();
+    show(circle({ ending: ends }));
+    expect(screen.getByRole('button', { name: 'Complete Book 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Suspend' })).toBeTruthy();
+    cleanup();
+    // A completion waiting for SRP: no ending, and no adding or taking off either (cluster-notebook takes nothing else).
+    show(circle({ ending: { ...ends, pendingChanges: [{ kind: 'COMPLETE', status: 'PENDING' }] } }));
+    expect(screen.queryByRole('button', { name: /^Complete / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a participant' })).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^Remove / })).toEqual([]);
+  });
+
+  test("Complete: the date, then who completed it with the guide above; Save sends it and reads the page again", async () => {
+    show(circle({ ending: ends }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Book 1' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Complete Book 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next: who completed it' }));
+    // The guide: what each participant recorded, a guide only.
+    expect(screen.getByText('Sections recorded')).toBeTruthy();
+    expect(screen.getByText('7 of 10 sections')).toBeTruthy();
+    expect(screen.getByText('none recorded')).toBeTruthy();
+    expect(screen.getByText('A guide only: who completed it is your call.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Nia Example/ }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Save: Book 1 completed/ })));
+    expect(posted()).toEqual([expect.objectContaining({
+      place: 'n1', action: 'complete', activityId: 'c', next: null,
+      marks: [{ individualId: 'ana', completed: true }, { individualId: 'nia', completed: false }], addedBefore: [],
+    })]);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(onPage()).toBeTruthy();
+  });
+
+  test('Suspend: a refusal stays on the screen in this app\'s words; Cancel returns to the circle', async () => {
+    show(circle({ ending: ends }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+    fetchMock.mockImplementation(() => json({ problem: 'notYetAvailable' }, 422));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Suspend / })));
+    expect(posted()).toEqual([expect.objectContaining({ action: 'suspend', activityId: 'c' })]);
+    expect(screen.getByRole('alert').textContent).toBe('This can’t be sent to SRP yet. Try again later, or ask your coordinator.');
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onPage()).toBeTruthy();
   });
 });

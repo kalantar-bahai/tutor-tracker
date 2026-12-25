@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
-import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging } from '@/components/CircleChanges';
+import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging, EndCircle } from '@/components/CircleChanges';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
@@ -46,6 +46,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
           <CircleRoster circle={circle} />
           <AddTutor />
         </Card>
+        <EndCircle />
         <Card title={t('circle.notes')}>
           <GatheringNotes circle={circle} />
         </Card>
@@ -53,5 +54,11 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
       </Page>
     </>
   );
-  return rosters ? <CircleChanging rosters={rosters} placeId={circle.place.id} clusterName={circle.place.clusterName}>{page}</CircleChanging> : page;
+  if (!rosters) return page;
+  // The completion guide: each participant's sections of this book, as the roster card counts them.
+  const guide = {
+    total: circle.sections.filter(s => !s.retired).length,
+    people: circle.roster.filter(m => m.role === 'participant').map(m => ({ key: m.attendeeKey, name: m.displayName, inSrp: m.inSrp, possibleMatch: m.possibleMatch, studied: m.studiedCount })),
+  };
+  return <CircleChanging rosters={rosters} placeId={circle.place.id} clusterName={circle.place.clusterName} guide={guide}>{page}</CircleChanging>;
 }
