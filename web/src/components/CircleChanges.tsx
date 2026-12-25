@@ -1,6 +1,8 @@
 'use client';
 
-import { ActivityUiProvider, AddPersonScreen, facilitatorWords, participantWords, type ActivityRole } from '@kalantar-bahai/activity-ui';
+import {
+  ActivityUiProvider, AddPersonScreen, facilitatorWords, participantWords, RemoveButton, removeLabel, type ActivityRole,
+} from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useState, useTransition, type ReactNode } from 'react';
@@ -137,5 +139,17 @@ export function AddTutor() {
       className="flex min-h-11 w-full items-center border-t border-[#edf2f7] px-4 text-left text-[13px] font-semibold text-[#2c5282]">
       {t('addTutor', { tutor: TUTORS.a })}
     </button>
+  );
+}
+
+/** The "−" beside a roster row, for whoever cluster-notebook lets the caller take off: one tap, then the page is read again. */
+export function RowRemove({ member }: { member: CircleMember }) {
+  const changing = useCircleChanging();
+  if (!changing?.canRemove(member)) return null;
+  return (
+    <span className="shrink-0 pr-2">
+      <RemoveButton label={removeLabel(member.displayName, member.role === 'tutor' ? 'facilitator' : 'participant', 'sc')}
+        disabled={changing.busy} onClick={() => changing.remove(member)} />
+    </span>
   );
 }

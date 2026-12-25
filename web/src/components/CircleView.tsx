@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import type { Circle } from '@/lib/clusterNotebook/types';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
+import { RowRemove } from './CircleChanges';
 import EarlierGatherings from './EarlierGatherings';
 import SrpMarks from './SrpMarks';
 import { useText } from './useText';
@@ -90,19 +91,21 @@ export function CircleRoster({ circle }: { circle: Circle }) {
         );
         // A progress page only for those whose record the caller may read (cluster-notebook gives their count).
         return (
-          <li key={m.attendeeKey} className="border-b border-[#edf2f7] last:border-b-0">
+          <li key={m.attendeeKey} className="flex items-center border-b border-[#edf2f7] last:border-b-0">
             {m.individualId !== null && m.studiedCount !== null ? (
               <Link href={`/people/${encodeURIComponent(m.individualId)}`}
-                className="flex min-h-11 items-center justify-between gap-2 px-4 py-3 text-[15px]">
+                className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-4 py-3 text-[15px]">
                 {label}
                 <span className="shrink-0 text-[13px] text-[#4a5568]">{progress} ›</span>
               </Link>
             ) : (
-              <div className="flex min-h-11 items-center justify-between gap-2 px-4 py-3 text-[15px]">
+              <div className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-4 py-3 text-[15px]">
                 {label}
                 {progress && <span className="shrink-0 text-[13px] text-[#4a5568]">{progress}</span>}
               </div>
             )}
+            {/* A separate target from the row's link (#59): shown only where the caller may take them off. */}
+            <RowRemove member={m} />
           </li>
         );
       })}

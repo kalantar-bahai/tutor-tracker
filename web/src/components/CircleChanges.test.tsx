@@ -32,7 +32,7 @@ const page: Circle = {
   id: 'c', title: 'Riverside Book 1', book: null, unitNumber: null, sections: [], place: { id: 'n1', kind: 'nucleus', clusterName: 'Example Cluster' },
   canChangePeople: true, canRecord: true, canAddNote: true, rosterOthers: 2, studiedSectionIds: [], gatherings: [],
   roster: [
-    member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant'),
+    member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant', { studiedCount: 1 }),
     member('Nia Example', 'nia', 'participant', { inSrp: false }), member('Gus Example', null, 'participant'),
   ],
 };
@@ -65,6 +65,32 @@ beforeEach(() => { Element.prototype.scrollIntoView = () => {}; vi.stubGlobal('f
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetchMock.mockReset(); Object.values(router).forEach(f => f.mockReset()); vi.useRealTimers(); });
 
 describe("changing a circle's people on its page (#59)", () => {
+  test('"−" on each roster row cluster-notebook lets them take off, beside the row\'s own link', () => {
+    show();
+    const removes = screen.getAllByRole('button', { name: /^Remove / }).map(b => b.getAttribute('aria-label'));
+    // Lee: canRemove false. Gus: no record here.
+    expect(removes).toEqual([
+      'Remove Sam Example (no longer tutoring)', 'Remove Ana Example (no longer attending)', 'Remove Nia Example (no longer attending)',
+    ]);
+    const remove = screen.getByRole('button', { name: 'Remove Ana Example (no longer attending)' });
+    const link = within(remove.closest('li')!).getByRole('link');
+    expect(link.getAttribute('href')).toBe('/people/ana');
+    expect(link.contains(remove)).toBe(false);
+    expect(screen.getAllByRole('img', { name: /SRP/ })).toHaveLength(1);
+  });
+
+  test('"−" asks cluster-notebook to take them off, then reads the page again; a refusal says why', async () => {
+    show();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove Ana Example (no longer attending)' })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'remove', activityId: 'c', individualId: 'ana', role: 'PARTICIPANT' }]);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    fetchMock.mockImplementation(() => json({ problem: 'changePending' }, 422));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove Sam Example (no longer tutoring)' })));
+    expect(posted()[1]).toMatchObject({ individualId: 'sam', role: 'FACILITATOR' });
+    expect(screen.getByRole('alert').textContent).toBe('Another change to this circle is still being sent to SRP. Try again once it’s done.');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
   test('"+ Add" in the header adds a participant, "+ Add a tutor" at the end of the card; only when cluster-notebook allows adding', () => {
     show();
     expect(screen.getByRole('button', { name: 'Add a participant' }).textContent).toBe('+ Add');
