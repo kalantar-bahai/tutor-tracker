@@ -20,7 +20,7 @@ In every other mode the app reads from and saves to cluster-notebook. With made-
 containing "stale!" shows what happens when a co-tutor saved first, and "fail!" a failed save.
 `MADE_UP_VIEWER` picks who is signed in: unset, Sam tutors circles and also has the Accompanying tab (every made-up
 circle is in their areas); `tutor` has no Accompanying tab; `accompanier` tutors no circle, so home opens on Accompanying.
-"Circles I tutored before" (closed at first) lists two finished circles Sam tutored, with no gatherings, so their sections count from SRP's records in My study, and one has no end date recorded (#72). Starting a study circle ("+ Add" on a card) offers Sam four places, and two Areas that lead to some of them (#68); `MADE_UP_CREATE_PLACES=one` or `none` shows one, or
+"Circles I tutored before" (closed at first) lists two finished circles Sam tutored, with no gatherings, so their sections count in My study with no gathering, and one has no end date recorded (#72). Starting a study circle ("+ Add" on a card) offers Sam four places, and two Areas that lead to some of them (#68); `MADE_UP_CREATE_PLACES=one` or `none` shows one, or
 none. A start dated before 2000 is refused, to show that state. On Sam's open circles, the Tutors and Participants cards have
 a "−" on each row and their own "+ Add": a change waits for SRP (shown above the cards, the roster as it was), and Riverside has one SRP refused, to dismiss. Under the Participants card, "Complete <book>" and Suspend end the
 circle (as cluster-notebook will offer them, #60); the ending then waits for SRP, and nothing else changes it meanwhile. A name the search doesn't find can be added ("Add “name”…"), in either place: the tutor's person

@@ -153,9 +153,6 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
               </div>
             </div>
           ))}
-          {book.sections.some(s => s.fromRecords) && (
-            <p className="text-[13px] text-[#4a5568]">{t('fromRecordsCount', { count: book.sections.filter(s => s.fromRecords).length })}</p>
-          )}
           <div className="legend" aria-hidden="true">
             <span><i className="cell cell-on" />{tProgress('legendStudied')}</span>
             <span><i className="cell" /><span className="-ml-1 text-[11px]">✎</span>{t('yourNotes')}</span>
@@ -168,8 +165,9 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
 }
 
 /**
- * Where and when they studied a section: "Studied in Winter Camp, Sun, Dec 20, 2026". One counted by SRP's records alone
- * (#72) says so, with its circle and end date when the record has them.
+ * Where and when they studied a section: "Studied in Winter Camp, Sun, Dec 20, 2026". One counted by a completed book
+ * with no gathering (#72) reads the same, with that circle and its end date; "Studied" when no circle is known (owner's
+ * Q38: no word of where the record comes from).
  */
 export function StudiedWhen({ section }: { section: MyStudySection }) {
   const t = useTranslations('study');
@@ -182,8 +180,8 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
       {fromRecords && (
         <p className="p-4 text-[15px]">
           {record?.circleTitle
-            ? t('fromRecordsIn', { studied: t('studiedIn', { role: record.role, circle: record.circleTitle, date: formatActivityDate(record.endedOn, record.endedOnPrecision ?? undefined) }) })
-            : t('fromRecords')}
+            ? t('studiedIn', { role: record.role, circle: record.circleTitle, date: formatActivityDate(record.endedOn, record.endedOnPrecision ?? undefined) })
+            : t('studiedOnly')}
         </p>
       )}
       {occasions.map((o, i) => (
@@ -219,7 +217,7 @@ export function BookHistory({ circles, book }: { circles: MyStudyCircle[]; book:
           const count = c?.role === 'tutor' && c.participantsOnLastBook ? t('home.participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
-              <ActivityRecordRow line={lines[i]} count={count} note={e.source ? t(`study.source.${e.source}`) : undefined}
+              <ActivityRecordRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
                 done={e.record.personCompleted === false ? false : undefined} href={c ? `/study/circles/${encodeURIComponent(c.id)}` : undefined} />
             </li>
           );
