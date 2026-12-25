@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { CircleCreate } from './clusterNotebook/types';
-import { circleBack, circlePeopleBack, circlePeopleHref, newCircleBack, newCircleHref, shownCreates } from './circleStarts';
+import { circleBack, circleHref, newCircleBack, newCircleHref, shownCreates } from './circleStarts';
 
 describe('starting a study circle', () => {
   test('"+ Add" opens the new circle page, which comes back to the tab it was opened from', () => {
@@ -12,11 +12,9 @@ describe('starting a study circle', () => {
     expect(newCircleBack(['accompanying'])).toBe('/');
   });
 
-  test("a circle's people page keeps where the circle was opened from, and goes back to it", () => {
-    expect(circlePeopleHref('c 1', undefined)).toBe('/circles/c%201/people');
-    expect(circlePeopleHref('c', 'accompanying')).toBe('/circles/c/people?from=accompanying');
-    expect(circlePeopleBack('c', undefined)).toBe('/circles/c');
-    expect(circlePeopleBack('c', 'accompanying')).toBe('/circles/c?from=accompanying');
+  test("a circle's page keeps where it was opened from, and goes back to it", () => {
+    expect(circleHref('c 1', undefined)).toBe('/circles/c%201');
+    expect(circleHref('c', 'accompanying')).toBe('/circles/c?from=accompanying');
     expect(circleBack('accompanying')).toBe('/?tab=accompanying');
     expect(circleBack(undefined)).toBe('/');
   });

@@ -179,7 +179,6 @@
   },
   "circle": {
     "record": "Record a gathering",
-    "changePeople": "Add or remove participants",
     "saved": "Gathering saved.",
     "deleted": "Gathering deleted.",
     "done": "What has been done · {book}",
@@ -196,7 +195,8 @@
     "notes": "Notes on gatherings",
     "noNotes": "No gathering has a note yet.",
     "notesWhoSees": "Anyone who can see this circle can read these notes.",
-    "openGathering": "Open this gathering"
+    "openGathering": "Open this gathering",
+    "addTutor": "+ Add {tutor}"
   },
   "progress": {
     "books": "Book",
@@ -341,12 +341,10 @@
     }
   },
   "people": {
-    "subtitle": "Add or take off tutors and participants",
     "waiting": "Sending to SRP: “{summary}”.",
     "refused": "SRP refused “{summary}”. It was undone.",
     "failed": "“{summary}” couldn’t be sent to SRP. It was undone.",
     "unknown": "SRP didn’t answer, so “{summary}” may or may not be in SRP. Check SRP, or ask your coordinator, before trying again.",
-    "fromSrp": "Who is on it comes from SRP: a change shows here once SRP has it.",
     "addNew": "Add “{name}”…"
   }
 }

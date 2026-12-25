@@ -3,13 +3,15 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import type { ActivityRoster, CircleRosters } from '@/lib/clusterNotebook/types';
+import type { ActivityRoster, Circle, CircleMember, CircleRosters } from '@/lib/clusterNotebook/types';
 
 const { router } = vi.hoisted(() => ({ router: { replace: vi.fn(), refresh: vi.fn(), back: vi.fn() } }));
-vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/circles/c/people', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/circles/c', useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/app/actions', () => ({ dismissCircleCreateAction: vi.fn() }));
 
-import CirclePeople from './CirclePeople';
+import Card from './Card';
+import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging } from './CircleChanges';
+import { CircleRoster } from './CircleView';
 
 type Person = ActivityRoster['people'][number];
 const person = (individualId: string | null, firstName: string, more: Partial<Person> = {}): Person => ({
@@ -23,9 +25,27 @@ const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
   participants: roster([person('ana', 'Ana'), person('nia', 'Nia', { inSrp: false }), person(null, 'Gus')], 2),
   ...more,
 });
+// The circle page's own roster (getCircle), the same people as the rosters above.
+const member = (displayName: string, individualId: string | null, role: CircleMember['role'], more: Partial<CircleMember> = {}): CircleMember =>
+  ({ attendeeKey: `k-${displayName}`, individualId, displayName, role, studiedCount: null, inSrp: true, possibleMatch: false, ...more });
+const page: Circle = {
+  id: 'c', title: 'Riverside Book 1', book: null, unitNumber: null, sections: [], place: { id: 'n1', kind: 'nucleus', clusterName: 'Example Cluster' },
+  canChangePeople: true, canRecord: true, canAddNote: true, rosterOthers: 2, studiedSectionIds: [], gatherings: [],
+  roster: [
+    member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant', { studiedCount: 1 }),
+    member('Nia Example', 'nia', 'participant', { inSrp: false }), member('Gus Example', null, 'participant'),
+  ],
+};
+// As the circle page puts them together.
 const show = (c = circle()) => render(
-  <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><CirclePeople circle={c} placeId="n1" clusterName="Example Cluster" back="/circles/c" /></NextIntlClientProvider>,
+  <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+    <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster">
+      <CircleChangeRows />
+      <Card title="Who is participating now" action={<AddParticipant />}><CircleRoster circle={page} /><AddTutor /></Card>
+    </CircleChanging>
+  </NextIntlClientProvider>,
 );
+const onPage = () => screen.getByRole('heading', { level: 2, name: 'Who is participating now' });
 const TEMPLATE = {
   individual: { id: '', firstName: null, familyName: null, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null, ageCategory: null, household: null },
   firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [], devotionalHost: null,
@@ -44,26 +64,19 @@ const posted = () => fetchMock.mock.calls.filter(([u]) => u === '/api/activity/c
 beforeEach(() => { Element.prototype.scrollIntoView = () => {}; vi.stubGlobal('fetch', fetchMock); fetchMock.mockImplementation(() => json({ change: { id: 'ch9' } })); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetchMock.mockReset(); Object.values(router).forEach(f => f.mockReset()); vi.useRealTimers(); });
 
-describe("a circle's people", () => {
-  test('tutors and participants, with "−" only where cluster-notebook allows, and who else there is', () => {
+describe("changing a circle's people on its page (#59)", () => {
+  test('"−" on each roster row cluster-notebook lets them take off, beside the row\'s own link', () => {
     show();
-    expect(screen.getByRole('heading', { level: 2, name: 'Tutors' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Participants' })).toBeTruthy();
     const removes = screen.getAllByRole('button', { name: /^Remove / }).map(b => b.getAttribute('aria-label'));
+    // Lee: canRemove false. Gus: no record here.
     expect(removes).toEqual([
       'Remove Sam Example (no longer tutoring)', 'Remove Ana Example (no longer attending)', 'Remove Nia Example (no longer attending)',
     ]);
-    expect(screen.getByText("and 2 others you can't see")).toBeTruthy();
+    const remove = screen.getByRole('button', { name: 'Remove Ana Example (no longer attending)' });
+    const link = within(remove.closest('li')!).getByRole('link');
+    expect(link.getAttribute('href')).toBe('/people/ana');
+    expect(link.contains(remove)).toBe(false);
     expect(screen.getAllByRole('img', { name: /SRP/ })).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/circles/c');
-  });
-
-  test('"+ Add" only when cluster-notebook allows adding', () => {
-    show();
-    expect(screen.getAllByRole('button', { name: /^Add a / }).map(b => b.getAttribute('aria-label'))).toEqual(['Add a tutor', 'Add a participant']);
-    cleanup();
-    show(circle({ canAdd: false }));
-    expect(screen.queryAllByRole('button', { name: /^Add a / })).toEqual([]);
   });
 
   test('"−" asks cluster-notebook to take them off, then reads the page again; a refusal says why', async () => {
@@ -76,6 +89,15 @@ describe("a circle's people", () => {
     expect(posted()[1]).toMatchObject({ individualId: 'sam', role: 'FACILITATOR' });
     expect(screen.getByRole('alert').textContent).toBe('Another change to this circle is still being sent to SRP. Try again once it’s done.');
     expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test('"+ Add" in the header adds a participant, "+ Add a tutor" at the end of the card; only when cluster-notebook allows adding', () => {
+    show();
+    expect(screen.getByRole('button', { name: 'Add a participant' }).textContent).toBe('+ Add');
+    expect(screen.getByRole('button', { name: '+ Add a tutor' })).toBeTruthy();
+    cleanup();
+    show(circle({ canAdd: false }));
+    expect(screen.queryAllByRole('button', { name: /Add a / })).toEqual([]);
   });
 
   test('"+ Add" opens the search; a tap adds them and comes back, read again', async () => {
@@ -98,7 +120,8 @@ describe("a circle's people", () => {
     await act(async () => fireEvent.click(screen.getByText('Hilltop · Adult')));
     expect(posted()).toEqual([{ place: 'n1', action: 'add', activityId: 'c', individualId: 'jo', role: 'PARTICIPANT' }]);
     expect(router.refresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('heading', { level: 2, name: 'Participants' })).toBeTruthy();
+    // Back on the circle page.
+    expect(onPage()).toBeTruthy();
   });
 
   test('no "Add “name”…" where cluster-notebook doesn\'t allow someone SRP doesn\'t have', async () => {
@@ -144,7 +167,7 @@ describe("a circle's people", () => {
 
   test("a refused add stays on the search, in this app's words", async () => {
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a tutor' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a tutor' }));
     vi.useFakeTimers();
     fetchMock.mockImplementation((url: string) => (url.startsWith('/api/activity/people')
       ? json({ people: [{ id: 'jo', name: 'Jo Example', place: 'Hilltop', homeNucleus: null, inSrp: true, ageCategory: null }] })
@@ -156,10 +179,21 @@ describe("a circle's people", () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add a tutor');
     // Back leaves the search.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Tutors' })).toBeTruthy();
+    expect(onPage()).toBeTruthy();
   });
 
-  test('changes waiting for SRP show above the lists; refused and failed ones in full sentences, with Dismiss', () => {
+  test('where the caller may not change its people (no rosters read), nothing to add or change shows', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <CircleChangeRows />
+        <Card title="Who is participating now" action={<AddParticipant />}><CircleRoster circle={page} /><AddTutor /></Card>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.getByText('Ana Example')).toBeTruthy();
+  });
+
+  test('changes waiting for SRP show above the roster; refused and failed ones in full sentences, with Dismiss', () => {
     show(circle({ changes: [
       { id: 'a', status: 'waiting', summary: 'Add Jo Example' }, { id: 'b', status: 'refused', summary: 'Remove Ana Example' },
       { id: 'c', status: 'unknown', summary: 'Add Bo Example' },
