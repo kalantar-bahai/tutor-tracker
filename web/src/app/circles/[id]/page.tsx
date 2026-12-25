@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
-import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging, EndCircle } from '@/components/CircleChanges';
+import { facilitatorWords, participantWords } from '@kalantar-bahai/activity-ui';
+import { AddPerson, CircleChangeRows, CircleChanging, EndCircle } from '@/components/CircleChanges';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
@@ -42,9 +43,12 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         <CircleSections circle={circle} />
         <CircleGatherings circle={circle} />
         <CircleChangeRows />
-        <Card title={t('circle.participating')} action={<AddParticipant />}>
-          <CircleRoster circle={circle} />
-          <AddTutor />
+        {/* Two cards, as nucleus-assistant's activity page (#64), in the activity screens' words. */}
+        <Card title={facilitatorWords('sc').Many} action={<AddPerson role="FACILITATOR" />}>
+          <CircleRoster circle={circle} role="tutor" />
+        </Card>
+        <Card title={participantWords('sc').Many} action={<AddPerson role="PARTICIPANT" />}>
+          <CircleRoster circle={circle} role="participant" />
         </Card>
         <EndCircle />
         <Card title={t('circle.notes')}>

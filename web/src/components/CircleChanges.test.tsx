@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('@/app/actions', () => ({ dismissCircleCreateAction: vi.fn() }));
 
 import Card from './Card';
-import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging, EndCircle } from './CircleChanges';
+import { AddPerson, CircleChangeRows, CircleChanging, EndCircle } from './CircleChanges';
 import { CircleRoster } from './CircleView';
 
 type Person = ActivityRoster['people'][number];
@@ -50,12 +50,13 @@ const show = (c = circle()) => render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
     <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster" guide={GUIDE}>
       <CircleChangeRows />
-      <Card title="Who is participating now" action={<AddParticipant />}><CircleRoster circle={page} /><AddTutor /></Card>
+      <Card title="Tutors" action={<AddPerson role="FACILITATOR" />}><CircleRoster circle={page} role="tutor" /></Card>
+      <Card title="Participants" action={<AddPerson role="PARTICIPANT" />}><CircleRoster circle={page} role="participant" /></Card>
       <EndCircle />
     </CircleChanging>
   </NextIntlClientProvider>,
 );
-const onPage = () => screen.getByRole('heading', { level: 2, name: 'Who is participating now' });
+const onPage = () => screen.getByRole('heading', { level: 2, name: 'Participants' });
 const TEMPLATE = {
   individual: { id: '', firstName: null, familyName: null, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null, ageCategory: null, household: null },
   firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [], devotionalHost: null,
@@ -101,10 +102,11 @@ describe("changing a circle's people on its page (#59)", () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
-  test('"+ Add" in the header adds a participant, "+ Add a tutor" at the end of the card; only when cluster-notebook allows adding', () => {
+  test('each card\'s "+ Add" adds its role (#64); only when cluster-notebook allows adding', () => {
     show();
     expect(screen.getByRole('button', { name: 'Add a participant' }).textContent).toBe('+ Add');
-    expect(screen.getByRole('button', { name: '+ Add a tutor' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a tutor' }).textContent).toBe('+ Add');
+    expect(screen.queryByText('+ Add a tutor')).toBeNull();
     cleanup();
     show(circle({ canAdd: false }));
     expect(screen.queryAllByRole('button', { name: /Add a / })).toEqual([]);
@@ -177,7 +179,7 @@ describe("changing a circle's people on its page (#59)", () => {
 
   test("a refused add stays on the search, in this app's words", async () => {
     show();
-    fireEvent.click(screen.getByRole('button', { name: '+ Add a tutor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a tutor' }));
     vi.useFakeTimers();
     fetchMock.mockImplementation((url: string) => (url.startsWith('/api/activity/people')
       ? json({ people: [{ id: 'jo', name: 'Jo Example', place: 'Hilltop', homeNucleus: null, inSrp: true, ageCategory: null }] })
@@ -196,7 +198,8 @@ describe("changing a circle's people on its page (#59)", () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <CircleChangeRows />
-        <Card title="Who is participating now" action={<AddParticipant />}><CircleRoster circle={page} /><AddTutor /></Card>
+        <Card title="Tutors" action={<AddPerson role="FACILITATOR" />}><CircleRoster circle={page} role="tutor" /></Card>
+        <Card title="Participants" action={<AddPerson role="PARTICIPANT" />}><CircleRoster circle={page} role="participant" /></Card>
       </NextIntlClientProvider>,
     );
     expect(screen.queryAllByRole('button')).toEqual([]);
