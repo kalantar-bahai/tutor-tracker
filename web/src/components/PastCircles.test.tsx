@@ -147,3 +147,9 @@ describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 });
+
+test("left a circle that still goes on: its start, then \"· left\" (activity-ui #38)", () => {
+  show(<BookHistory circles={[circle('grade-2', { completed: false, completedOn: null, current: false, startedOn: '2026-09-05' })]}
+    book={{ book: { key: '1', number: 1, title: 'R' }, sections: [], records: [] }} />);
+  expect(screen.getByRole('listitem').textContent).toContain('Sep 5, 2026 · left');
+});

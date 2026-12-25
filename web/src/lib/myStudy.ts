@@ -69,6 +69,8 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
         startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
         current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
+        // Off the roster of a circle still going, with no end date: "· left" (activity-ui #38).
+        left: !!c && !c.completed && !c.current && !(r?.endedOn ?? c.completedOn),
         // The circle's own name (activity-ui #34), so two at one place differ.
         title: c?.title ?? r?.circleTitle ?? null,
         // Each date as precisely as SRP holds it (cn #657, activity-ui #36).
