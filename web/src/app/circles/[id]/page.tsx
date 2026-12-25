@@ -2,12 +2,11 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
-import { CardAddLink } from '@/components/CircleStarts';
+import { AddParticipant, AddTutor, CircleChangeRows, CircleChanging } from '@/components/CircleChanges';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
-import { getCircle } from '@/lib/clusterNotebook';
-import { circlePeopleHref } from '@/lib/circleStarts';
+import { getCircle, getCircleRosters } from '@/lib/clusterNotebook';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 
@@ -18,7 +17,10 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   const { data: circle, problem } = await load('getCircle', () => getCircle(decodeURIComponent(id)));
   if (problem) return <ProblemPage problem={problem} />;
   const t = await getTranslations();
-  return (
+  // Who may be taken off, and the changes waiting for SRP (#59): only for whoever may change who is on it. If they
+  // can't be read, the page still shows, without changing anyone.
+  const rosters = circle.canChangePeople ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
+  const page = (
     <>
       {/* Opened from the Accompanying lists: back goes to them. */}
       <AppHeader title={circle.title} back={from === 'accompanying' ? '/?tab=accompanying' : '/'} />
@@ -39,9 +41,10 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         </div>
         <CircleSections circle={circle} />
         <CircleGatherings circle={circle} />
-        <Card title={t('circle.participating')}
-          action={circle.canChangePeople ? <CardAddLink href={circlePeopleHref(circle.id, from)} label={t('circle.changePeople')}>{t('starts.add')}</CardAddLink> : undefined}>
+        <CircleChangeRows />
+        <Card title={t('circle.participating')} action={<AddParticipant />}>
           <CircleRoster circle={circle} />
+          <AddTutor />
         </Card>
         <Card title={t('circle.notes')}>
           <GatheringNotes circle={circle} />
@@ -50,4 +53,5 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
       </Page>
     </>
   );
+  return rosters ? <CircleChanging rosters={rosters} placeId={circle.place.id} clusterName={circle.place.clusterName}>{page}</CircleChanging> : page;
 }

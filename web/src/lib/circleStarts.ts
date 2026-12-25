@@ -18,12 +18,8 @@ export const newCircleBack = (tab: string | string[] | undefined) => (tab === 'a
 export const shownCreates = (creates: CircleCreate[], showUndone = SHOW_UNDONE_CREATES) =>
   creates.filter(c => c.status === 'waiting' || showUndone);
 
-/** "+ Add" on "Who is participating now": the circle's people page, keeping where the circle was opened from. */
-export const circlePeopleHref = (circleId: string, from: string | string[] | undefined) =>
-  `/circles/${encodeURIComponent(circleId)}/people${from === 'accompanying' ? '?from=accompanying' : ''}`;
-
-/** Where the people page goes back to: the circle, as it was opened. */
-export const circlePeopleBack = (circleId: string, from: string | string[] | undefined) =>
+/** A circle's page, as it was opened (from the Accompanying lists or not): where its old people page now goes (#59). */
+export const circleHref = (circleId: string, from: string | string[] | undefined) =>
   `/circles/${encodeURIComponent(circleId)}${from === 'accompanying' ? '?from=accompanying' : ''}`;
 
 /** Where a circle's own page goes back to. */
