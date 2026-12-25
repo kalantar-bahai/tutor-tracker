@@ -38,7 +38,7 @@ export default function NewCircle({ places, back }: { places: CreatePlace[]; bac
   return (
     <ActivityUiProvider value={ui}>
       {at ? (
-        <CreateFlow key={at.id} owner={{ place: at.id, name: at.name, cluster: '' }} code="sc" singular={STUDY_CIRCLE.singular} allowNew={false}
+        <CreateFlow key={at.id} owner={{ place: at.id, name: at.name, cluster: at.clusterName ?? '' }} code="sc" singular={STUDY_CIRCLE.singular} allowNew
           onClose={() => { if (sent.current || only) leave(); else setChosen(null); }}
           send={async body => {
             const problem = await sendChange(body);

@@ -233,9 +233,9 @@ describe('starting a study circle (cluster-notebook #625)', () => {
   test('a new circle goes to a nucleus by nucleusId, and anywhere else by placeId', async () => {
     request.mockResolvedValue({ createActivity: { id: 'ch9' } });
     const input = { startDate: '2027-01-10', studyItem: 'Book 2', facilitators: ['t'], participants: ['a', 'b'] };
-    expect(await api.startCircle({ ...input, place: { id: 'n1', kind: 'nucleus' } })).toEqual({ id: 'ch9' });
+    expect(await api.startCircle({ ...input, place: { id: 'n1', kind: 'nucleus', clusterName: null } })).toEqual({ id: 'ch9' });
     expect(request.mock.calls[0][1]).toEqual({ ...input, nucleusId: 'n1' });
-    await api.startCircle({ ...input, place: { id: 'l1', kind: 'locality' } });
+    await api.startCircle({ ...input, place: { id: 'l1', kind: 'locality', clusterName: null } });
     expect(request.mock.calls[1][1]).toEqual({ ...input, placeId: 'l1' });
   });
 
@@ -300,5 +300,16 @@ describe("a circle's people (#42 step 2)", () => {
       ['AddCirclePerson', { activityId: 'c', individualId: 'p', role: 'PARTICIPANT' }],
       ['RemoveCirclePerson', { activityId: 'c', individualId: 't', role: 'FACILITATOR' }],
     ]);
+  });
+
+  test('Add person: the form for a cluster, and a create at a place with no note (a tutor\'s, cluster-notebook #625)', async () => {
+    request.mockResolvedValue({ newPersonTemplate: { addsAsTutor: true }, createPerson: { individual: { id: 'p9' } } });
+    expect(await api.newPersonTemplate('Example Cluster')).toEqual({ addsAsTutor: true });
+    expect(await api.createPerson({ cluster: 'Example Cluster', patch: { firstName: 'Rae' }, moveTo: 'set-n1' })).toEqual({ individual: { id: 'p9' } });
+    expect(request.mock.calls.map(call => [/(?:query|mutation) (\w+)/.exec(call[0])![1], call[1]])).toEqual([
+      ['NewPersonTemplate', { cluster: 'Example Cluster' }],
+      ['CreatePerson', { cluster: 'Example Cluster', patch: { firstName: 'Rae' }, moveTo: 'set-n1' }],
+    ]);
+    expect(request.mock.calls[1][0]).not.toMatch(/note/);
   });
 });

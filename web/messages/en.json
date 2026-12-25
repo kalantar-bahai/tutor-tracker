@@ -340,6 +340,7 @@
     "refused": "SRP refused “{summary}”. It was undone.",
     "failed": "“{summary}” couldn’t be sent to SRP. It was undone.",
     "unknown": "SRP didn’t answer, so “{summary}” may or may not be in SRP. Check SRP, or ask your coordinator, before trying again.",
-    "fromSrp": "Who is on it comes from SRP: a change shows here once SRP has it."
+    "fromSrp": "Who is on it comes from SRP: a change shows here once SRP has it.",
+    "addNew": "Add “{name}”…"
   }
 }

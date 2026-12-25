@@ -18,19 +18,30 @@ const person = (individualId: string | null, firstName: string, more: Partial<Pe
 });
 const roster = (people: Person[], others = 0): ActivityRoster => ({ people, others, outsideRegion: 0, total: people.length + others });
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
-  id: 'c', title: 'Riverside Book 1', canAdd: true, changes: [],
+  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [],
   tutors: roster([person('sam', 'Sam'), person('lee', 'Lee', { canRemove: false })]),
   participants: roster([person('ana', 'Ana'), person('nia', 'Nia', { inSrp: false }), person(null, 'Gus')], 2),
   ...more,
 });
 const show = (c = circle()) => render(
-  <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><CirclePeople circle={c} placeId="n1" back="/circles/c" /></NextIntlClientProvider>,
+  <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC"><CirclePeople circle={c} placeId="n1" clusterName="Example Cluster" back="/circles/c" /></NextIntlClientProvider>,
 );
+const TEMPLATE = {
+  individual: { id: '', firstName: null, familyName: null, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null, ageCategory: null, household: null },
+  firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [], devotionalHost: null,
+  estimatedAge: null, canEdit: true, srp: null, fieldSync: [], addressParts: null, location: null, items: [], contacts: [], canEditContacts: true,
+  homeNucleus: null, rolesAt: [], comment: null, canMove: true, canAddNote: false, addsAsTutor: true,
+};
+const PLACES = [
+  { id: 'n1', name: 'Northside', kind: 'NUCLEUS', locationId: 'set-n1', clusterName: 'Example Cluster' },
+  { id: 'l1', name: 'Hilltop', kind: 'LOCALITY', locationId: 'l1', clusterName: 'Example Cluster' },
+  { id: 'n9', name: 'Faraway', kind: 'NUCLEUS', locationId: 'set-n9', clusterName: 'Other Cluster' },
+];
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 const fetchMock = vi.fn();
 const posted = () => fetchMock.mock.calls.filter(([u]) => u === '/api/activity/changes').map(([, init]) => JSON.parse(init.body));
 
-beforeEach(() => { vi.stubGlobal('fetch', fetchMock); fetchMock.mockImplementation(() => json({ change: { id: 'ch9' } })); });
+beforeEach(() => { Element.prototype.scrollIntoView = () => {}; vi.stubGlobal('fetch', fetchMock); fetchMock.mockImplementation(() => json({ change: { id: 'ch9' } })); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetchMock.mockReset(); Object.values(router).forEach(f => f.mockReset()); vi.useRealTimers(); });
 
 describe("a circle's people", () => {
@@ -88,6 +99,46 @@ describe("a circle's people", () => {
     expect(posted()).toEqual([{ place: 'n1', action: 'add', activityId: 'c', individualId: 'jo', role: 'PARTICIPANT' }]);
     expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('heading', { level: 2, name: 'Participants' })).toBeTruthy();
+  });
+
+  test('no "Add “name”…" where cluster-notebook doesn\'t allow someone SRP doesn\'t have', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a participant' }));
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(() => json({ people: [] }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find a person' }), { target: { value: 'Rae' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(screen.queryByRole('button', { name: /Add “Rae”/ })).toBeNull();
+  });
+
+  test('"Add “name”…" opens the tutor\'s person form; Save makes them here only, then adds them to the circle', async () => {
+    show(circle({ canAddNew: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a participant' }));
+    vi.useFakeTimers();
+    const made = { ...TEMPLATE, firstName: 'Rae', individual: { ...TEMPLATE.individual, id: 'new-1', firstName: 'Rae', familyName: 'Example', place: { name: 'Northside', type: 'SETTING' } } };
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/activity/people?')) return json({ people: [] });
+      if (url.startsWith('/api/activity/person-template?')) return json({ details: TEMPLATE });
+      if (url === '/api/activity/create-places') return json({ places: PLACES });
+      if (url === '/api/activity/people' && init?.method === 'POST') return json({ details: made });
+      return json({ change: { id: 'ch9' } });
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find a person' }), { target: { value: 'Rae Example' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add “Rae Example”…' })));
+    expect(fetchMock.mock.calls.map(([u]) => u)).toContain('/api/activity/person-template?cluster=Example%20Cluster');
+    // A tutor's form: "Where" from their places in this cluster, and no note.
+    const where = screen.getByLabelText('Where *') as HTMLSelectElement;
+    expect([...where.options].map(o => o.textContent)).toEqual(['Choose…', 'Hilltop', 'Northside']);
+    fireEvent.change(where, { target: { value: 'set-n1' } });
+    fireEvent.click(screen.getByLabelText(/^Female/));
+    fireEvent.click(screen.getByRole('button', { name: 'Estimated age' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Estimated age' }), { target: { value: '30' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const sent = fetchMock.mock.calls.filter(([u, init]) => u === '/api/activity/people' && init?.method === 'POST').map(([, init]) => JSON.parse(init.body));
+    expect(sent).toEqual([{ cluster: 'Example Cluster', place: 'set-n1', patch: expect.objectContaining({ firstName: 'Rae', familyName: 'Example', sex: 'FEMALE' }) }]);
+    expect(posted()).toEqual([{ place: 'n1', action: 'add', activityId: 'c', individualId: 'new-1', role: 'PARTICIPANT' }]);
   });
 
   test("a refused add stays on the search, in this app's words", async () => {
