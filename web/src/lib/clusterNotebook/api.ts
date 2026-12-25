@@ -86,9 +86,11 @@ const CREATE_CIRCLE = gql('CreateCircle', `mutation CreateCircle($startDate: Dat
   createActivity(activityType: "sc", startDate: $startDate, studyItem: $studyItem, nucleusId: $nucleusId, placeId: $placeId, facilitators: $facilitators, participants: $participants) { id }
 }`);
 
-// People to put on a study circle: everyone placed in the place's cluster, for a tutor of a circle there (#625).
+// People to put on a study circle: everyone placed in the place's cluster, for whoever may start a circle there or
+// change who is on one (#625, #638). forCircle: the circle screens' search, so their age group comes too, to tell
+// same-named people apart (cluster-notebook #639; without it, names and place only).
 const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!, $search: String!, $limit: Int!) {
-  individuals(placeId: $placeId, search: $search, limit: $limit) { id firstName familyName nickname ageCategory inSrp place { name homeNucleus } }
+  individuals(placeId: $placeId, search: $search, limit: $limit, forCircle: true) { id firstName familyName nickname ageCategory inSrp place { name homeNucleus } }
 }`);
 
 // A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
