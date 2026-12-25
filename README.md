@@ -23,7 +23,8 @@ circle is in their areas); `tutor` has no Accompanying tab; `accompanier` tutors
 Starting a study circle ("+ Add" on a card) offers Sam four places; `MADE_UP_CREATE_PLACES=one` or `none` shows one, or
 none. A start dated before 2000 is refused, to show that state. On Sam's open circles, "Who is participating now" has a
 "−" on each row and "+ Add" (a participant; "+ Add a tutor" at the end): a change waits for SRP (shown above the card,
-the roster as it was), and Riverside has one SRP refused, to dismiss. A name the search doesn't find can be added ("Add “name”…"), in either place: the tutor's person
+the roster as it was), and Riverside has one SRP refused, to dismiss. Under the card, "Complete <book>" and Suspend end the
+circle (as cluster-notebook will offer them, #60); the ending then waits for SRP, and nothing else changes it meanwhile. A name the search doesn't find can be added ("Add “name”…"), in either place: the tutor's person
 form, with "Where" one of Sam's places. The person is kept here only (the red dot) until an administrator sends them to
 SRP; a first name with `fail!` fails, to show that state.
 

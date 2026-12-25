@@ -95,8 +95,21 @@ const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!,
 
 // A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
 const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total';
+const STUDY_ITEM = `name startDate facilitators { ${ROSTER} } participants { ${ROSTER} }`;
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
-  activity(id: $id) { id title changeKinds canAddPeopleNotInSrp facilitators { ${ROSTER} } participants { ${ROSTER} } pendingChanges { id status code summary } }
+  activity(id: $id) {
+    id title completed changeKinds canAddPeopleNotInSrp facilitators { ${ROSTER} } participants { ${ROSTER} }
+    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary }
+  }
+}`);
+
+// Ending a circle (#60): a study circle ends with its book, so a completion names no next item.
+const COMPLETE_CIRCLE = gql('CompleteCircle', `mutation CompleteCircle($activityId: String!, $endDate: Date!, $marks: [ActivityMarkInput!], $addedBefore: [ActivityPersonInput!]) {
+  completeStudyItem(activityId: $activityId, endDate: $endDate, marks: $marks, addedBefore: $addedBefore) { id }
+}`);
+
+const SUSPEND_CIRCLE = gql('SuspendCircle', `mutation SuspendCircle($activityId: String!, $endDate: Date!) {
+  suspendActivity(activityId: $activityId, endDate: $endDate) { id }
 }`);
 
 const ADD_CIRCLE_PERSON = gql('AddCirclePerson', `mutation AddCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
@@ -107,9 +120,12 @@ const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePer
   removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
 
+type ApiStudyItem = { name: string | null; startDate: string | null; facilitators: ActivityRoster; participants: ActivityRoster };
 interface ApiCircleRosters {
-  id: string; title: string; changeKinds: string[]; canAddPeopleNotInSrp: boolean; facilitators: ActivityRoster; participants: ActivityRoster;
-  pendingChanges: { id: string; status: string; code: string | null; summary: string }[];
+  id: string; title: string; completed: boolean; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
+  facilitators: ActivityRoster; participants: ActivityRoster;
+  currentStudyItem: ApiStudyItem | null; completedStudyItems: ApiStudyItem[];
+  pendingChanges: { id: string; kind: string; status: string; code: string | null; summary: string }[];
 }
 
 /** Its rosters, whether the caller may add, and its changes still to show. */
@@ -121,6 +137,12 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
       const status = changeStatus(c.status, c.code);
       return status ? [{ id: c.id, status, summary: c.summary }] : [];
     }),
+    ending: {
+      // Only study circles are read here: the circle page's own.
+      id: a.id, activityType: 'sc', completed: a.completed, canAddPeopleNotInSrp: a.canAddPeopleNotInSrp,
+      participants: { others: a.participants.others }, currentStudyItem: a.currentStudyItem, completedStudyItems: a.completedStudyItems,
+      changeKinds: a.changeKinds, pendingChanges: a.pendingChanges.map(c => ({ kind: c.kind, status: c.status })),
+    },
   };
 }
 
@@ -375,6 +397,14 @@ export const api: TutorData = {
     const variables = { activityId: circleId, individualId, role };
     if (action === 'add') return { id: (await request<{ addActivityPerson: { id: string } }>(ADD_CIRCLE_PERSON, variables)).addActivityPerson.id };
     return { id: (await request<{ removeActivityPerson: { id: string } }>(REMOVE_CIRCLE_PERSON, variables)).removeActivityPerson.id };
+  },
+
+  endCircle: async ending => {
+    if (ending.action === 'suspend') {
+      return { id: (await request<{ suspendActivity: { id: string } }>(SUSPEND_CIRCLE, { activityId: ending.circleId, endDate: ending.endDate })).suspendActivity.id };
+    }
+    const { circleId: activityId, endDate, marks, addedBefore } = ending;
+    return { id: (await request<{ completeStudyItem: { id: string } }>(COMPLETE_CIRCLE, { activityId, endDate, marks, addedBefore })).completeStudyItem.id };
   },
 
   newPersonTemplate: async cluster => (await request<{ newPersonTemplate: PersonDetails }>(NEW_PERSON_TEMPLATE, { cluster })).newPersonTemplate,

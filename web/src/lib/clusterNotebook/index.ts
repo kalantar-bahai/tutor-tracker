@@ -1,7 +1,7 @@
 import 'server-only';
 import { madeUpData } from '../madeUpSwitch';
 import { api } from './api';
-import type { CircleStartInput, GatheringInput, Me, NewPerson, NoteInput, PersonChange, TutorData } from './types';
+import type { CircleEnding, CircleStartInput, GatheringInput, Me, NewPerson, NoteInput, PersonChange, TutorData } from './types';
 
 // The cluster-notebook client: import from '@/lib/clusterNotebook'. Screens only use these functions.
 
@@ -32,6 +32,7 @@ export const getMyCircle = async (id: string) => (await source()).getMyCircle(id
 export const getCircleStarts = async () => (await source()).getCircleStarts();
 export const dismissCircleCreate = async (id: string) => (await source()).dismissCircleCreate(id);
 export const getCircleRosters = async (id: string) => (await source()).getCircleRosters(id);
+export const endCircle = async (ending: CircleEnding) => (await source()).endCircle(ending);
 export const changeCirclePerson = async (change: PersonChange) => (await source()).changeCirclePerson(change);
 export const newPersonTemplate = async (cluster: string) => (await source()).newPersonTemplate(cluster);
 export const createPerson = async (person: NewPerson) => (await source()).createPerson(person);

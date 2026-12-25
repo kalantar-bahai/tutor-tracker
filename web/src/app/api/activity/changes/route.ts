@@ -1,5 +1,5 @@
 import { parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
-import { changeCirclePerson, getCircleStarts, startCircle } from '@/lib/clusterNotebook';
+import { changeCirclePerson, endCircle, getCircleStarts, startCircle } from '@/lib/clusterNotebook';
 import { answer, badRequest, crossSite } from '@/lib/activityRoutes';
 
 /** The most people one new circle names: well above any real circle, to keep a request small. */
@@ -8,7 +8,8 @@ const MAX_PEOPLE = 100;
 const MAX_TEXT = 200;
 
 // One change from the activity screens, from a page on a place (by id): a new study circle (#42 step 1), or someone
-// added to a circle or taken off it (step 2). cluster-notebook decides whether the caller may.
+// added to a circle or taken off it (step 2), or a circle completed or suspended (#60). cluster-notebook decides whether
+// the caller may.
 export async function POST(request: Request) {
   const refused = crossSite(request);
   if (refused) return refused;
@@ -23,7 +24,29 @@ export async function POST(request: Request) {
       async () => ({ change: await changeCirclePerson({ action, circleId, individualId, role }) }),
       { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending' });
   }
+  if (change.action === 'complete' || change.action === 'suspend') return end(change);
   return badRequest();
+}
+
+// An ending's refusals (cluster-notebook's completeStudyItem and suspendActivity).
+const ENDING_CODES = {
+  ACTIVITY_COMPLETED: 'circleEnded', NO_CURRENT_ITEM: 'circleEnded', CHANGE_PENDING: 'changePending', BAD_DATE: 'badEndDate',
+  NOT_YET_AVAILABLE: 'notYetAvailable', ACTIVITY_NOT_IN_SRP: 'notInSrpYet', PERSON_NOT_IN_SRP: 'personNotInSrp', NOT_ON_ITEM: 'notOn',
+} as const;
+
+/** Completing a circle's book, with who completed it (the tutor's call, Q31), or suspending it (#60). */
+function end(change: Extract<ActivityChangeBody, { action: 'complete' | 'suspend' }> & { place: string }) {
+  if ([change.place, change.activityId].some(v => v.length > MAX_TEXT)) return badRequest();
+  if (change.action === 'suspend') {
+    return answer('suspendCircle', async () => ({ change: await endCircle({ action: 'suspend', circleId: change.activityId, endDate: change.endDate }) }), ENDING_CODES);
+  }
+  // A study circle ends with its book: nothing comes next.
+  if (change.next) return badRequest();
+  const people = [...change.marks.map(m => m.individualId), ...change.addedBefore.map(a => a.individualId)];
+  if (people.length > MAX_PEOPLE || people.some(v => v.length > MAX_TEXT)) return badRequest();
+  return answer('completeCircle', async () => ({
+    change: await endCircle({ action: 'complete', circleId: change.activityId, endDate: change.endDate, marks: change.marks, addedBefore: change.addedBefore }),
+  }), ENDING_CODES);
 }
 
 /** A new study circle at one of the caller's create places, by id: its kind says how cluster-notebook takes it. */

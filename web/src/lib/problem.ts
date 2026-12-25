@@ -5,7 +5,8 @@ export type Problem =
   | 'forbidden' | 'notFound' | 'signedOut' | 'failed'
   | 'stale' | 'notOnRoster' | 'badDate' | 'circleCompleted' | 'nothingRecorded' | 'sectionsChanged'
   | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage'
-  | 'badStartDate' | 'unknownBook' | 'personDetailsMissing' | 'alreadyOn' | 'notOn' | 'changePending';
+  | 'badStartDate' | 'unknownBook' | 'personDetailsMissing' | 'alreadyOn' | 'notOn' | 'changePending'
+  | 'circleEnded' | 'badEndDate' | 'notYetAvailable' | 'notInSrpYet' | 'personNotInSrp';
 
 // cluster-notebook's refusal codes; nothing was written for any of them.
 const CODES: Record<string, Problem> = {

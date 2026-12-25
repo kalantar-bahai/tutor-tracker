@@ -87,9 +87,11 @@ describe('the activity routes', () => {
     expect(await read(await change(post(create({ startDate: '1999-12-31' }))))).toEqual([422, { problem: 'badStartDate' }]);
   });
 
-  test('only a new study circle, or adding or taking off someone, from a place; anything else is refused unsent', async () => {
+  test('only a new study circle, adding or taking off someone, or ending a circle, from a place; anything else is refused unsent', async () => {
     const refused = [
-      { action: 'suspend', place: HILLTOP, activityId: 'c', endDate: '2027-01-10' },
+      // Correcting who completed one comes later (#62).
+      { action: 'correct', place: HILLTOP, activityId: 'c', studyItem: 'Book 1', itemStartDate: '2026-01-10', individualId: 'p', completed: true },
+      { action: 'suspend', nucleus: 'Northside', activityId: 'c', endDate: '2027-01-10' },
       { action: 'add', nucleus: 'Northside', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' },
       { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'x'.repeat(201), role: 'PARTICIPANT' },
       { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'TUTOR' },
@@ -199,5 +201,18 @@ describe('the activity routes', () => {
     expect((await addPerson(broken)).status).toBe(400);
     signedIn.value = false;
     expect(await read(await addPerson(newPerson()))).toEqual([401, { problem: 'signedOut' }]);
+  });
+
+  test('a tutor completes or suspends their circle: it waits for SRP, and nothing else ends it meanwhile (#60)', async () => {
+    const end = (body: Record<string, unknown>) => change(post({ place: NORTHSIDE, activityId: 'made-up-oak-hill', endDate: '2026-12-20', ...body }));
+    expect((await end({ action: 'complete', marks: [{ individualId: 'made-up-ana', completed: true }], addedBefore: [], next: null })).status).toBe(200);
+    expect((await getCircleRosters('made-up-oak-hill')).changes.at(-1)).toMatchObject({ status: 'waiting', summary: expect.stringMatching(/^Complete /) });
+    expect(await read(await end({ action: 'suspend' }))).toEqual([422, { problem: 'changePending' }]);
+    // A study circle ends with its book: no next item.
+    const next = { studyItem: 'Book 2', startDate: '2026-12-21', continuing: [] };
+    expect((await end({ action: 'complete', marks: [], addedBefore: [], next })).status).toBe(400);
+    expect((await end({ action: 'suspend', endDate: '20-12-2026' })).status).toBe(400);
+    expect(await read(await change(post({ place: NORTHSIDE, action: 'suspend', activityId: 'made-up-maple-court', endDate: '2026-12-20' }))))
+      .toEqual([403, { problem: 'forbidden' }]);
   });
 });

@@ -265,7 +265,8 @@ describe("a circle's people (#42 step 2)", () => {
   const roster = (people: Record<string, unknown>[] = []) => ({ people, others: 0, outsideRegion: 0, total: people.length });
   const activity = (over: Record<string, unknown> = {}) => ({
     id: 'c', title: 'Riverside', changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], facilitators: roster([{ individualId: 't', firstName: 'Sam' }]),
-    participants: roster(), pendingChanges: [], ...over,
+    participants: roster(), pendingChanges: [], completed: false, canAddPeopleNotInSrp: true,
+    currentStudyItem: { name: 'Book 1', startDate: '2026-10-01', facilitators: roster(), participants: roster() }, completedStudyItems: [], ...over,
   });
 
   test('its rosters come as cluster-notebook sends them; "+ Add" with ADD_PERSON', async () => {
@@ -287,6 +288,29 @@ describe("a circle's people (#42 step 2)", () => {
     expect((await api.getCircleRosters('c')).changes.map(c => [c.id, c.status])).toEqual([
       ['a', 'waiting'], ['b', 'waiting'], ['c', 'refused'], ['d', 'failed'], ['e', 'unknown'],
     ]);
+  });
+
+  test('what the ending screens read: its book in progress, changeKinds and pending changes by kind (#60)', async () => {
+    request.mockResolvedValue({ activity: activity({
+      changeKinds: ['COMPLETE', 'SUSPEND'], pendingChanges: [{ id: 'x', kind: 'COMPLETE', status: 'PENDING', code: null, summary: 'Complete' }],
+    }) });
+    expect((await api.getCircleRosters('c')).ending).toEqual({
+      id: 'c', activityType: 'sc', completed: false, canAddPeopleNotInSrp: true, participants: { others: 0 },
+      currentStudyItem: { name: 'Book 1', startDate: '2026-10-01', facilitators: roster(), participants: roster() }, completedStudyItems: [],
+      changeKinds: ['COMPLETE', 'SUSPEND'], pendingChanges: [{ kind: 'COMPLETE', status: 'PENDING' }],
+    });
+  });
+
+  test('completing sends who completed it and who took part unrecorded, no next item; suspending, the date only', async () => {
+    request.mockResolvedValue({ completeStudyItem: { id: 'ch1' }, suspendActivity: { id: 'ch2' } });
+    const marks = [{ individualId: 'a', completed: true }], addedBefore = [{ individualId: 'b', role: 'PARTICIPANT' as const }];
+    expect(await api.endCircle({ action: 'complete', circleId: 'c', endDate: '2026-12-20', marks, addedBefore })).toEqual({ id: 'ch1' });
+    expect(await api.endCircle({ action: 'suspend', circleId: 'c', endDate: '2026-12-21' })).toEqual({ id: 'ch2' });
+    expect(request.mock.calls.map(call => [/mutation (\w+)/.exec(call[0])![1], call[1]])).toEqual([
+      ['CompleteCircle', { activityId: 'c', endDate: '2026-12-20', marks, addedBefore }],
+      ['SuspendCircle', { activityId: 'c', endDate: '2026-12-21' }],
+    ]);
+    expect(request.mock.calls[0][0]).not.toMatch(/next/);
   });
 
   test('a completed circle, or one they no longer tutor, is not found', async () => {

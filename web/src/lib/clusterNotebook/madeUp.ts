@@ -227,6 +227,8 @@ function initialStore() {
     // Changes to Riverside's people asked for and not read back from SRP: one SRP refused, to dismiss.
     changes: { 'made-up-riverside': [{ id: 'made-up-change-r1', status: 'refused', summary: 'Add Jo Placeholder to Riverside Book 1' }] } as
       Record<string, CircleChange[]>,
+    // What each change on a circle asks for (cluster-notebook's ActivityChange.kind), by its id.
+    changeKinds: {} as Record<string, string>,
     // People Sam added with Add person: kept here only, so SRP doesn't have them (the red dot).
     madePeople: [] as { id: string; name: string; place: string }[],
     // Sam's own notes on sections, which only Sam sees.
@@ -236,7 +238,7 @@ function initialStore() {
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV6?: ReturnType<typeof initialStore> }).madeUpStoreV6 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV7?: ReturnType<typeof initialStore> }).madeUpStoreV7 ??= initialStore());
 
 function find<T>(items: T[], match: (item: T) => boolean): T {
   const item = items.find(match);
@@ -292,6 +294,9 @@ function visibleParticipant(id: string): string {
   if (!participantOf(visibleCircles(), id)) throw new NotFoundError('made-up: not found');
   return NAMES[id];
 }
+
+/** A change's status as cluster-notebook says it. */
+const STATUS_OF: Record<CircleChange['status'], string> = { waiting: 'PENDING', refused: 'REFUSED', failed: 'FAILED', unknown: 'FAILED' };
 
 /** A made-up person's name, whether one of the made-up people or one Sam added. */
 const nameOf = (id: string) => NAMES[id] ?? store.madePeople.find(p => p.id === id)?.name ?? 'Someone';
@@ -560,7 +565,37 @@ export const madeUp: TutorData = {
       const others = role === 'participant' ? c.others ?? 0 : 0;
       return { people, others, outsideRegion: 0, total: people.length + others };
     };
-    return { id, title: c.title, tutors: roster('tutor'), participants: roster('participant'), canAdd: true, canAddNew: true, changes: store.changes[id] ?? [] };
+    const tutors = roster('tutor'), participants = roster('participant');
+    const changes = store.changes[id] ?? [];
+    return {
+      id, title: c.title, tutors, participants, canAdd: true, canAddNew: true, changes,
+      // As cluster-notebook offers a tutor (#641) once the kinds are sent to SRP: they may complete or suspend it.
+      ending: {
+        id, activityType: 'sc', completed: false, canAddPeopleNotInSrp: true, participants: { others: participants.others },
+        currentStudyItem: { name: `Book ${c.bookKey}`, startDate: c.startedOn, facilitators: tutors, participants },
+        completedStudyItems: [], changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'],
+        pendingChanges: changes.map(ch => ({ kind: store.changeKinds[ch.id] ?? 'ADD_PERSON', status: STATUS_OF[ch.status] })),
+      },
+    };
+  },
+
+  // Completing or suspending one of Sam's open circles waits for SRP, as a change on it; while it waits, nothing else.
+  endCircle: async ending => {
+    const c = myCircles().find(circle => circle.id === ending.circleId);
+    if (!c) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    if (ending.endDate < '2000-01-01') throw refused('BAD_DATE');
+    if ((store.changes[c.id] ?? []).some(ch => ch.status === 'waiting' && ['COMPLETE', 'SUSPEND'].includes(store.changeKinds[ch.id] ?? ''))) {
+      throw refused('CHANGE_PENDING');
+    }
+    const kind = ending.action === 'complete' ? 'COMPLETE' : 'SUSPEND';
+    const done = ending.action === 'complete' ? ending.marks.filter(m => m.completed).length : 0;
+    const change: CircleChange = {
+      id: `made-up-change-${c.id}-${Date.now()}`, status: 'waiting',
+      summary: ending.action === 'complete' ? `Complete ${c.title} (${done} completed)` : `Suspend ${c.title}`,
+    };
+    (store.changes[c.id] ??= []).push(change);
+    store.changeKinds[change.id] = kind;
+    return { id: change.id };
   },
 
   changeCirclePerson: async ({ action, circleId, individualId, role }) => {

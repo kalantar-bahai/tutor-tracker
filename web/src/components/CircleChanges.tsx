@@ -1,17 +1,19 @@
 'use client';
 
 import {
-  ActivityUiProvider, AddPersonScreen, facilitatorWords, participantWords, RemoveButton, removeLabel, type ActivityRole,
+  ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, facilitatorWords, participantWords, RemoveButton, removeLabel, SuspendFlow,
+  type ActivityChangeBody, type ActivityRole,
 } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { createContext, useContext, useState, useTransition, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { sendChange } from '@/lib/activityClient';
 import type { CircleMember, CircleRosters } from '@/lib/clusterNotebook/types';
 import type { Problem } from '@/lib/problem';
 import { useTutorActivityUi } from './ActivitySlots';
 import Card from './Card';
 import DismissStart from './DismissStart';
+import SrpMarks from './SrpMarks';
 
 const TUTORS = facilitatorWords('sc');
 const PARTICIPANTS = participantWords('sc');
@@ -20,9 +22,15 @@ const PARTICIPANTS = participantWords('sc');
 // place of the page, a "−" on a roster row takes them off, and the changes still waiting for SRP show above the roster.
 // cluster-notebook decides who may do which (its rosters' canAdd and canRemove); the page is read again after each.
 
+/** What the completion guide shows (#60): the sections of the book each participant has recorded, as the roster card counts them. */
+export type CircleGuide = { people: { key: string; name: string; inSrp: boolean; possibleMatch: boolean; studied: number | null }[]; total: number };
+
 type Changing = {
   rosters: CircleRosters;
   busy: boolean;
+  /** What cluster-notebook lets the caller do now (activity-ui's allowedActions): nothing more while an ending waits. */
+  allowed: ReturnType<typeof allowedActions>;
+  end: (how: 'complete' | 'suspend') => void;
   problem: Problem | null;
   add: (role: ActivityRole) => void;
   /** Whether cluster-notebook lets the caller take this person off, in this role. */
@@ -40,13 +48,16 @@ const roleOf = (m: CircleMember): ActivityRole => (m.role === 'tutor' ? 'FACILIT
  * Around the circle page's content when the caller may change its people. While adding, the person search takes the
  * page's place (back returns to it); a tap adds them and the page is read again.
  */
-export function CircleChanging({ rosters, placeId, clusterName, children }: {
-  rosters: CircleRosters; placeId: string; clusterName: string | null; children: ReactNode;
+export function CircleChanging({ rosters, placeId, clusterName, guide, children }: {
+  rosters: CircleRosters; placeId: string; clusterName: string | null; guide: CircleGuide; children: ReactNode;
 }) {
   const t = useTranslations();
   const router = useRouter();
-  const ui = useTutorActivityUi();
+  const tutorUi = useTutorActivityUi();
+  // The ending screens' guide slot: what this app knows each participant studied (owner's Q31: a guide, not a requirement).
+  const ui = useMemo(() => ({ ...tutorUi, CompletionGuide: () => <CompletionGuide guide={guide} /> }), [tutorUi, guide]);
   const [adding, setAdding] = useState<ActivityRole | null>(null);
+  const [ending, setEnding] = useState<'complete' | 'suspend' | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, startTransition] = useTransition();
   // The circle's place, for the person search: a tutor's search is of its whole cluster, and Add person makes someone
@@ -62,16 +73,33 @@ export function CircleChanging({ rosters, placeId, clusterName, children }: {
     ...rosters.tutors.people.filter(p => p.canRemove && p.individualId).map(p => `FACILITATOR:${p.individualId}`),
     ...rosters.participants.people.filter(p => p.canRemove && p.individualId).map(p => `PARTICIPANT:${p.individualId}`),
   ]);
+  const allowed = allowedActions(rosters.ending);
   const value: Changing = {
-    rosters, busy, problem,
+    rosters, busy, problem, allowed,
     add: role => { setProblem(null); setAdding(role); },
-    canRemove: m => m.individualId !== null && removable.has(`${roleOf(m)}:${m.individualId}`),
+    end: how => { setProblem(null); setEnding(how); },
+    canRemove: m => allowed.remove && m.individualId !== null && removable.has(`${roleOf(m)}:${m.individualId}`),
     remove: m => startTransition(async () => {
       setProblem(null);
       setProblem(await change('remove', m.individualId!, roleOf(m)));
     }),
   };
 
+  if (ending) {
+    // Sent as the activity screens build it; refused, it stays on the screen in this app's words.
+    const send = async (body: ActivityChangeBody) => {
+      const refused = await sendChange(body);
+      if (refused) return t(`problem.${refused}`);
+      router.refresh();
+      return null;
+    };
+    const Flow = ending === 'complete' ? CompleteFlow : SuspendFlow;
+    return (
+      <ActivityUiProvider value={ui}>
+        <Flow owner={owner} activity={rosters.ending} send={send} onClose={() => setEnding(null)} />
+      </ActivityUiProvider>
+    );
+  }
   if (adding) {
     const current = (adding === 'FACILITATOR' ? rosters.tutors : rosters.participants).people;
     return (
@@ -120,7 +148,7 @@ export function CircleChangeRows() {
 export function AddParticipant() {
   const t = useTranslations('starts');
   const changing = useCircleChanging();
-  if (!changing?.rosters.canAdd) return null;
+  if (!changing?.rosters.canAdd || !changing.allowed.add) return null;
   return (
     <button type="button" aria-label={`Add ${PARTICIPANTS.a}`} disabled={changing.busy} onClick={() => changing.add('PARTICIPANT')}
       className="flex min-h-11 items-center px-4 text-[13px] font-semibold text-[#2c5282]">
@@ -133,7 +161,7 @@ export function AddParticipant() {
 export function AddTutor() {
   const t = useTranslations('circle');
   const changing = useCircleChanging();
-  if (!changing?.rosters.canAdd) return null;
+  if (!changing?.rosters.canAdd || !changing.allowed.add) return null;
   return (
     <button type="button" disabled={changing.busy} onClick={() => changing.add('FACILITATOR')}
       className="flex min-h-11 w-full items-center border-t border-[#edf2f7] px-4 text-left text-[13px] font-semibold text-[#2c5282]">
@@ -151,5 +179,54 @@ export function RowRemove({ member }: { member: CircleMember }) {
       <RemoveButton label={removeLabel(member.displayName, member.role === 'tutor' ? 'facilitator' : 'participant', 'sc')}
         disabled={changing.busy} onClick={() => changing.remove(member)} />
     </span>
+  );
+}
+
+/**
+ * Under the roster card (#60): "Complete <book>", and under it Suspend, red and smaller, as nucleus-assistant's activity
+ * page. Only what cluster-notebook offers the caller now; nothing while an ending waits for SRP.
+ */
+export function EndCircle() {
+  const t = useTranslations('circle');
+  const changing = useCircleChanging();
+  if (!changing) return null;
+  const { allowed, rosters, busy, end } = changing;
+  const book = rosters.ending.currentStudyItem?.name;
+  if (!book || (!allowed.complete && !allowed.suspend)) return null;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {allowed.complete && (
+        <button type="button" disabled={busy} onClick={() => end('complete')}
+          className="btn-primary flex h-12 w-full items-center justify-center rounded-lg text-base font-semibold">
+          {t('complete', { book })}
+        </button>
+      )}
+      {allowed.suspend && (
+        <button type="button" disabled={busy} onClick={() => end('suspend')}
+          className="flex min-h-11 items-center px-4 text-[14px] font-semibold text-[#c53030]">
+          {t('suspend')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Above "Who completed it": the sections each participant has recorded of this book. Shown, not required. */
+function CompletionGuide({ guide }: { guide: CircleGuide }) {
+  const t = useTranslations('circle');
+  if (guide.total === 0 || guide.people.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 rounded-md bg-[#f7fafc] px-3 py-2 text-[14px] text-[#2d3748]">
+      <div className="text-[13px] font-semibold text-[#4a5568]">{t('guideTitle')}</div>
+      <ul>
+        {guide.people.map(p => (
+          <li key={p.key} className="flex justify-between gap-2 py-0.5">
+            <span>{p.name}<SrpMarks inSrp={p.inSrp} possibleMatch={p.possibleMatch} /></span>
+            <span className="shrink-0 text-[#4a5568]">{p.studied === null ? t('guideNone') : t('guideCount', { studied: p.studied, total: guide.total })}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="text-[13px] text-[#4a5568]">{t('guideNote')}</div>
+    </div>
   );
 }
