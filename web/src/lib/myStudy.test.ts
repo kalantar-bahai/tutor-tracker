@@ -53,15 +53,16 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   };
   const circles = [
     circle('camp', { completed: true, completedOn: '2026-06-15', startedOn: '2026-06-12', unitNumber: 1 }),
-    circle('now', { startedOn: '2026-12-06', unitNumber: 3 }), circle('other book', { book: book('1') }),
+    circle('now', { startedOn: '2026-12-06', unitNumber: 3 }), circle('gone', { current: false, startedOn: '2026-12-07' }), circle('other book', { book: book('1') }),
   ];
   const item = (u: number | null) => (u === null ? 'Book 2' : `Book 2 · Unit ${u}`);
   expect(bookHistory(circles, b, item).map(e => [e.circle?.id ?? null, e.source, e.record])).toEqual([
     ['camp', 'roster', expect.objectContaining({
-      activityId: 'camp', role: 'PARTICIPANT', heldAt: 'Northside', studyItem: 'Book 2 · Unit 1', studyItemTitle: 'Title 2',
+      left: false, activityId: 'camp', role: 'PARTICIPANT', heldAt: 'Northside', studyItem: 'Book 2 · Unit 1', studyItemTitle: 'Title 2',
       startDate: '2026-06-12', endDate: '2026-06-14', completed: true, current: false, personCompleted: true,
     })],
-    ['now', null, expect.objectContaining({ studyItem: 'Book 2 · Unit 3', endDate: null, completed: false, current: true, personCompleted: null })],
+    ['now', null, expect.objectContaining({ studyItem: 'Book 2 · Unit 3', endDate: null, completed: false, current: true, personCompleted: null, left: false })],
+    ['gone', null, expect.objectContaining({ completed: false, current: false, left: true })],
     [null, 'keptHere', expect.objectContaining({ heldAt: null, studyItem: 'Book 2', completed: true, personCompleted: false })],
     [null, 'roster', expect.objectContaining({ role: 'FACILITATOR', endDate: '2020-03-01', personCompleted: true })],
   ]);
