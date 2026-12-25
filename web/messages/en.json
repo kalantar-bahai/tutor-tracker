@@ -44,7 +44,8 @@
       "nucleus": "Nuclei",
       "locality": "Localities",
       "other": "Other places"
-    }
+    },
+    "cancel": "Cancel"
   },
   "accompanying": {
     "circles": "Circles in your areas",

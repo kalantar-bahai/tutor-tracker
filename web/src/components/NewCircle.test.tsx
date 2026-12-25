@@ -37,6 +37,20 @@ describe('a new study circle', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/activity/study-items?type=sc', expect.anything());
   });
 
+  test('Cancel under the Where list leaves to where + Add was tapped, as the header\'s back does', async () => {
+    show(<NewCircle places={[hill, north]} back="/?tab=accompanying" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(router.replace).toHaveBeenCalledWith('/?tab=accompanying');
+  });
+
+  test("Cancel on a step leaves the whole flow, even after choosing where; step 1's Back returns to the choice", async () => {
+    show(<NewCircle places={[hill, north]} back="/?tab=accompanying" />);
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
+    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(router.replace).toHaveBeenCalledWith('/?tab=accompanying');
+  });
+
   test('with several, where comes first, found by typing; back from step 1 returns to the choice', async () => {
     show(<NewCircle places={[hill, north, { ...north, id: 'n2', name: 'Eastgate', locationId: 'set-n2' }]} back="/?tab=accompanying" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Start a study circle');
