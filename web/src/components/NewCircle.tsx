@@ -47,6 +47,8 @@ export default function NewCircle({ places, back }: { places: CreatePlace[]; bac
       {at ? (
         <CreateFlow key={at.id} owner={{ place: at.id, name: at.name, cluster: at.clusterName ?? '' }} code="sc" singular={STUDY_CIRCLE.singular} allowNew
           onClose={() => { if (sent.current || only) leave(); else setChosen(null); }}
+          // Cancel on any step leaves the whole flow; step 1's Back (onClose) returns to the Where list.
+          onCancel={leave}
           send={async body => {
             const problem = await sendChange(body);
             if (problem) return t(`problem.${problem}`);
