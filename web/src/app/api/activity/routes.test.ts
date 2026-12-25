@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const { signedIn } = vi.hoisted(() => ({ signedIn: { value: true } }));
 vi.mock('@/lib/session', () => ({ isSignedIn: async () => signedIn.value }));
 
-import { GET as people } from './people/route';
+import { GET as people, POST as addPerson } from './people/route';
+import { GET as personTemplate } from './person-template/route';
+import { GET as createPlaces } from './create-places/route';
 import { POST as change } from './changes/route';
 import { GET as studyItems } from './study-items/route';
 import { getCircleRosters, getCircleStarts } from '@/lib/clusterNotebook';
@@ -20,6 +22,12 @@ const create = (more: Record<string, unknown> = {}) => ({
   place: HILLTOP, action: 'create', activityType: 'sc', startDate: '2027-01-10', studyItem: 'Book 2', facilitators: [], participants: ['made-up-ana'], ...more,
 });
 const read = async (res: Response) => [res.status, await res.json()];
+const CLUSTER = 'Made-up Cluster';
+const HILLTOP_LOCATION = HILLTOP;
+const NORTHSIDE_LOCATION = 'made-up-setting-northside';
+const newPerson = (more: Record<string, unknown> = {}, headers: Record<string, string> = JSON_FROM_HERE) => new Request('http://localhost/api/activity/people', {
+  method: 'POST', headers, body: JSON.stringify({ cluster: CLUSTER, patch: { firstName: 'Rae', familyName: 'Example', phones: [] }, place: NORTHSIDE_LOCATION, ...more }),
+});
 
 beforeEach(() => {
   vi.stubEnv('MADE_UP_DATA', '1');
@@ -137,5 +145,59 @@ describe('the activity routes', () => {
     const forwarded = { 'Content-Type': 'application/json; charset=utf-8', Origin: 'https://tutors.example.org', 'X-Forwarded-Host': 'tutors.example.org' };
     expect((await change(post(create(), forwarded))).status).toBe(200);
     expect((await change(post(create(), { ...forwarded, 'X-Forwarded-Host': 'evil.example.org' }))).status).toBe(403);
+  });
+
+  test('a tutor gets the person form as theirs (addsAsTutor), in a cluster they tutor in', async () => {
+    const [status, body] = await read(await personTemplate(get(`/api/activity/person-template?cluster=${encodeURIComponent(CLUSTER)}`)));
+    expect(status).toBe(200);
+    expect(body.details).toMatchObject({ addsAsTutor: true, canAddNote: false, individual: { id: '', inSrp: false } });
+    expect((await personTemplate(get('/api/activity/person-template?cluster=Elsewhere'))).status).toBe(404);
+    expect((await personTemplate(get('/api/activity/person-template'))).status).toBe(400);
+    vi.stubEnv('MADE_UP_VIEWER', 'accompanier');
+    expect(await read(await personTemplate(get(`/api/activity/person-template?cluster=${encodeURIComponent(CLUSTER)}`)))).toEqual([403, { problem: 'forbidden' }]);
+  });
+
+  test('the places a tutor adds at, as the person form reads them, each with where someone is placed', async () => {
+    const [status, body] = await read(await createPlaces());
+    expect(status).toBe(200);
+    expect(body.places).toContainEqual({ id: HILLTOP, name: 'Hilltop', kind: 'LOCALITY', locationId: HILLTOP_LOCATION, clusterName: CLUSTER });
+    expect(body.places).toContainEqual({ id: NORTHSIDE, name: 'Northside', kind: 'NUCLEUS', locationId: NORTHSIDE_LOCATION, clusterName: CLUSTER });
+  });
+
+  test('Add person makes someone at one of the tutor\'s places, kept here only: then found, with the red dot', async () => {
+    const [status, body] = await read(await addPerson(newPerson()));
+    expect(status).toBe(200);
+    expect(body.details).toMatchObject({ firstName: 'Rae', individual: { firstName: 'Rae', familyName: 'Example', inSrp: false, place: { name: 'Northside' } } });
+    const found = await read(await people(get(`/api/activity/people?place=${HILLTOP}&q=rae%20example`)));
+    expect(found).toEqual([200, { people: [{ id: body.details.individual.id, name: 'Rae Example', place: 'Northside', homeNucleus: 'Northside', inSrp: false, ageCategory: null }] }]);
+  });
+
+  test('Add person: cluster-notebook\'s refusal comes back with its words and code, for the form to show by the field', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await read(await addPerson(newPerson({ patch: { firstName: ' ' } }))))
+      .toEqual([422, { error: 'A first name is required.', code: 'FIRST_NAME_REQUIRED' }]);
+    // Somewhere the tutor doesn't tutor, or no place at all: theirs to refuse.
+    expect(await read(await addPerson(newPerson({ place: 'made-up-setting-elsewhere' })))).toEqual([403, { problem: 'forbidden' }]);
+    expect(await read(await addPerson(newPerson({ place: null })))).toEqual([403, { problem: 'forbidden' }]);
+    // No answer: the form says it couldn't confirm (no code), and the log has the route only, never the person.
+    expect(await read(await addPerson(newPerson({ patch: { firstName: 'fail!' } })))).toEqual([502, { problem: 'failed' }]);
+    const logged = [...warn.mock.calls, ...error.mock.calls].map(c => c.join(' '));
+    expect(logged).toEqual(['createPerson refused (FIRST_NAME_REQUIRED)', 'createPerson failed: Error']);
+    expect(logged.join(' ')).not.toMatch(/fail!|Rae|Example|Made-up Cluster/);
+  });
+
+  test('Add person takes only the form\'s fields, as JSON from this app\'s own origin', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await addPerson(newPerson({}, { 'Content-Type': 'application/json', Origin: 'https://other.example.org' }))).status).toBe(403);
+    expect((await addPerson(newPerson({}, { 'Content-Type': 'text/plain', Origin: 'http://localhost' }))).status).toBe(403);
+    expect((await addPerson(newPerson({ patch: { firstName: 'Rae', note: 'x' } }))).status).toBe(400);
+    expect((await addPerson(newPerson({ patch: [] }))).status).toBe(400);
+    expect((await addPerson(newPerson({ cluster: '' }))).status).toBe(400);
+    expect((await addPerson(newPerson({ place: 7 }))).status).toBe(400);
+    const broken = new Request('http://localhost/api/activity/people', { method: 'POST', headers: JSON_FROM_HERE, body: '{' });
+    expect((await addPerson(broken)).status).toBe(400);
+    signedIn.value = false;
+    expect(await read(await addPerson(newPerson()))).toEqual([401, { problem: 'signedOut' }]);
   });
 });

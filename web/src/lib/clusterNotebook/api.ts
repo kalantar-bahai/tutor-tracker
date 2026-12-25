@@ -1,4 +1,5 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
+import type { PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
   CircleRosters, FoundPerson, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
@@ -22,7 +23,7 @@ const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticip
 
 const STUDY_CIRCLE = gql('StudyCircle', `query StudyCircle($id: String!) {
   studyCircle(id: $id) {
-    id title unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind } book { ${BOOK} } sections { ${SECTION} }
+    id title unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind clusterName } book { ${BOOK} } sections { ${SECTION} }
     roster { ${MEMBER} studiedCount } gatherings { id date sectionIds attendeeCount note }
   }
 }`);
@@ -69,7 +70,7 @@ const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
 
 // Starting a study circle (cluster-notebook #625).
 const CIRCLE_STARTS = gql('CircleStarts', `query CircleStarts {
-  circleCreatePlaces { id name kind }
+  circleCreatePlaces { id name kind locationId clusterName }
   myCircleCreates { id status code summary activityType startDate item { name } people { role firstName } }
 }`);
 
@@ -93,7 +94,7 @@ const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!,
 // A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
 const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total';
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
-  activity(id: $id) { id title changeKinds facilitators { ${ROSTER} } participants { ${ROSTER} } pendingChanges { id status code summary } }
+  activity(id: $id) { id title changeKinds canAddPeopleNotInSrp facilitators { ${ROSTER} } participants { ${ROSTER} } pendingChanges { id status code summary } }
 }`);
 
 const ADD_CIRCLE_PERSON = gql('AddCirclePerson', `mutation AddCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
@@ -105,7 +106,7 @@ const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePer
 }`);
 
 interface ApiCircleRosters {
-  id: string; title: string; changeKinds: string[]; facilitators: ActivityRoster; participants: ActivityRoster;
+  id: string; title: string; changeKinds: string[]; canAddPeopleNotInSrp: boolean; facilitators: ActivityRoster; participants: ActivityRoster;
   pendingChanges: { id: string; status: string; code: string | null; summary: string }[];
 }
 
@@ -113,12 +114,40 @@ interface ApiCircleRosters {
 export function circleRosters(a: ApiCircleRosters): CircleRosters {
   return {
     id: a.id, title: a.title, tutors: a.facilitators, participants: a.participants, canAdd: a.changeKinds.includes('ADD_PERSON'),
+    canAddNew: a.canAddPeopleNotInSrp,
     changes: a.pendingChanges.flatMap(c => {
       const status = changeStatus(c.status, c.code);
       return status ? [{ id: c.id, status, summary: c.summary }] : [];
     }),
   };
 }
+
+interface ApiStudyPlace { id: string; name: string; kind: ApiPlaceKind; locationId: string | null; clusterName: string | null }
+
+// The person form (activity-ui's PersonDetails): what it reads of cluster-notebook's PersonDetails, for Add person (#42).
+const PERSON_NAME = 'id firstName familyName middleNames nickname';
+const PERSON_VALUES = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
+const PERSON_DETAILS = `
+  individual { ${PERSON_NAME} inSrp ageCategory place { name type cluster } placeSync { code birthdatePerson { id } } household { members { ${PERSON_NAME} } } }
+  ${PERSON_VALUES} estimatedAge canEdit canEditContacts canMove canAddNote addsAsTutor
+  srp { ${PERSON_VALUES} }
+  fieldSync { field definitionId status code requestedAt }
+  addressParts { number street streetKey building buildingKey unit }
+  location { lat lng accuracy recordedAt }
+  items { definitionId name kind value values entries { year program name session ageCategory } options { key label } canEdit display }
+  contacts { id relationship name phone email }
+  homeNucleus { id name }
+  rolesAt { nucleus { id name } roles changeable }
+  comment { segments { text definitionId } }`;
+
+const NEW_PERSON_TEMPLATE = gql('NewPersonTemplate', `query NewPersonTemplate($cluster: String!) {
+  newPersonTemplate(cluster: $cluster) { ${PERSON_DETAILS} }
+}`);
+
+// A tutor gives a place (moveTo) and no note (cluster-notebook #625, #628).
+const CREATE_PERSON = gql('CreatePerson', `mutation CreatePerson($cluster: String!, $patch: PersonDetailsPatch!, $moveTo: String) {
+  createPerson(cluster: $cluster, patch: $patch, moveTo: $moveTo) { ${PERSON_DETAILS} }
+}`);
 
 const AGE_CATEGORIES: AgeCategory[] = ['CHILD', 'JUNIOR_YOUTH', 'YOUTH', 'ADULT'];
 
@@ -212,7 +241,7 @@ interface ApiCircle {
   roster: ApiMember[]; gatherings: { id: string; date: string; sectionIds: string[] }[];
 }
 type ApiStudyCircle = Omit<ApiCircle, 'roster' | 'gatherings'> & {
-  canRecord: boolean; canAddNote: boolean; changeKinds: string[]; rosterOthers: number; place: { id: string; kind: ApiPlaceKind };
+  canRecord: boolean; canAddNote: boolean; changeKinds: string[]; rosterOthers: number; place: { id: string; kind: ApiPlaceKind; clusterName: string | null };
   roster: (ApiMember & { studiedCount: number | null })[];
   gatherings: { id: string; date: string; sectionIds: string[]; attendeeCount: number; note: string | null }[];
 };
@@ -323,9 +352,9 @@ export const api: TutorData = {
     (await request<{ setMySectionNote: MySectionNote | null }>(SET_MY_SECTION_NOTE, { sectionId, text })).setMySectionNote,
 
   getCircleStarts: async () => {
-    const data = await request<{ circleCreatePlaces: { id: string; name: string; kind: ApiPlaceKind }[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);
+    const data = await request<{ circleCreatePlaces: ApiStudyPlace[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);
     return {
-      places: data.circleCreatePlaces.map(p => ({ id: p.id, name: p.name, kind: placeKind(p.kind) })),
+      places: data.circleCreatePlaces.map(p => ({ id: p.id, name: p.name, kind: placeKind(p.kind), locationId: p.locationId, clusterName: p.clusterName })),
       creates: data.myCircleCreates.flatMap(c => circleCreate(c) ?? []),
     };
   },
@@ -345,6 +374,11 @@ export const api: TutorData = {
     if (action === 'add') return { id: (await request<{ addActivityPerson: { id: string } }>(ADD_CIRCLE_PERSON, variables)).addActivityPerson.id };
     return { id: (await request<{ removeActivityPerson: { id: string } }>(REMOVE_CIRCLE_PERSON, variables)).removeActivityPerson.id };
   },
+
+  newPersonTemplate: async cluster => (await request<{ newPersonTemplate: PersonDetails }>(NEW_PERSON_TEMPLATE, { cluster })).newPersonTemplate,
+
+  createPerson: async ({ cluster, patch, moveTo }) =>
+    (await request<{ createPerson: PersonDetails }>(CREATE_PERSON, { cluster, patch, moveTo })).createPerson,
 
   getStudyItems: async () => (await request<{ studyItems: { name: string | null; shortName: string; title: string | null; sequence: number | null }[] }>(STUDY_ITEMS))
     .studyItems.flatMap(i => (i.name ? [{ name: i.name, shortName: i.shortName, title: i.title, sequence: i.sequence }] : [])),
@@ -393,7 +427,7 @@ export const api: TutorData = {
         id: g.id, date: g.date, sections: sectionsOf(c, g.sectionIds), attendeeCount: g.attendeeCount, note: g.note ?? '',
       })),
       canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'),
-      place: { id: c.place.id, kind: placeKind(c.place.kind) },
+      place: { id: c.place.id, kind: placeKind(c.place.kind), clusterName: c.place.clusterName },
       studiedSectionIds: [...new Set(c.gatherings.flatMap(g => g.sectionIds))],
     } satisfies Circle;
   },

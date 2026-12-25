@@ -1,3 +1,5 @@
+import type { PersonDetails, PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
+
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
 /** The signed-in person, as cluster-notebook knows them (Query.me). */
@@ -63,10 +65,18 @@ export interface CircleSummary {
 export interface MyParticipant { individualId: string; displayName: string; inSrp: boolean; circles: { id: string; title: string }[] }
 
 /** A nucleus or a locality (cluster-notebook's StudyPlace); "other" for any other kind of place. */
-export interface StudyPlaceRef { id: string; kind: 'nucleus' | 'locality' | 'other' }
+export interface StudyPlaceRef {
+  id: string; kind: 'nucleus' | 'locality' | 'other';
+  /** The cluster it is in, by name: where Add person makes someone. Null when cluster-notebook doesn't say. */
+  clusterName: string | null;
+}
 
 /** Where the caller may start a study circle as its tutor (cluster-notebook #625). */
-export interface CreatePlace extends StudyPlaceRef { name: string }
+export interface CreatePlace extends StudyPlaceRef {
+  name: string;
+  /** Where someone added here is placed (createPerson's moveTo); null for a nucleus at its cluster. */
+  locationId: string | null;
+}
 
 /**
  * A study circle the caller asked to start that SRP doesn't show yet (waiting), or that SRP refused, that couldn't be
@@ -117,10 +127,15 @@ export interface CircleRosters {
   id: string; title: string; tutors: ActivityRoster; participants: ActivityRoster;
   /** ADD_PERSON: "+ Add" shows; the "−" follows each person's canRemove. */
   canAdd: boolean;
+  /** Someone the cluster has no record of may be added with Add person (kept here only until SRP has them). */
+  canAddNew: boolean;
   changes: CircleChange[];
 }
 
 export type PersonChange = { action: 'add' | 'remove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
+
+/** A new person to make (createPerson), kept here only: the person form's patch, at one of the caller's places. */
+export interface NewPerson { cluster: string; patch: PersonDetailsPatch; moveTo: string | null }
 
 /** What a card needs to offer "+ Add" for a new circle, and to show the ones not made yet. */
 export interface CircleStarts { places: CreatePlace[]; creates: CircleCreate[] }
@@ -361,6 +376,10 @@ export interface TutorData {
   getCircleRosters(id: string): Promise<CircleRosters>;
   /** Asks to add someone to a circle or take them off; cluster-notebook sends it to SRP. Returns the change's id. */
   changeCirclePerson(change: PersonChange): Promise<{ id: string }>;
+  /** The person form for someone not made yet in `cluster` (by name). */
+  newPersonTemplate(cluster: string): Promise<PersonDetails>;
+  /** Makes the person, all or nothing, kept here only: nothing goes to SRP until an administrator sends them. */
+  createPerson(person: NewPerson): Promise<PersonDetails>;
   /** People in the cluster of `placeId` to put on a circle, by name; at most `limit`. */
   searchPeople(placeId: string, search: string, limit: number): Promise<FoundPerson[]>;
 }

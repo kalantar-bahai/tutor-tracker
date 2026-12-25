@@ -33,6 +33,28 @@ export async function answer<T>(what: string, run: () => Promise<T>, codes: Reco
 }
 
 /**
+ * A save from the person form, answered as activity-ui's saveAnswerError reads it: { details } once made; a refusal
+ * with cluster-notebook's words, code and index (the editor marks the field the code names); a failure with no code,
+ * so the form says it couldn't confirm. Logged by route and code only.
+ */
+export async function answerSave<T>(what: string, run: () => Promise<T>): Promise<Response> {
+  if (!(await isSignedIn())) return refusal('signedOut');
+  try {
+    return Response.json({ details: await run() });
+  } catch (error) {
+    const problem = problemOf(error);
+    if (error instanceof ClusterNotebookCodedError && problem === 'failed') {
+      console.warn(`${what} refused (${error.code})`);
+      const index = error.extensions.index;
+      return Response.json({ error: error.upstreamMessage, code: error.code, ...(typeof index === 'number' ? { index } : {}) }, { status: 422 });
+    }
+    // Not this caller's to do, or no answer: the app's own words, or (a failure) "couldn't confirm".
+    if (problem === 'failed') console.error(`${what} failed: ${error instanceof Error ? error.name : 'unknown error'}`);
+    return refusal(problem);
+  }
+}
+
+/**
  * The app's own origins for this request: the URL it was asked at, and the host it was forwarded for (http only on
  * localhost). A browser sets Origin itself, so a page elsewhere can't claim one of these.
  */

@@ -34,7 +34,7 @@ function create(change: Extract<ActivityChangeBody, { action: 'create' }> & { pl
   return answer('startCircle', async () => {
     const { places } = await getCircleStarts();
     // A place not among them goes as a place id, for cluster-notebook to refuse or not.
-    const place = places.find(p => p.id === change.place) ?? { id: change.place, kind: 'other' as const };
+    const place = places.find(p => p.id === change.place) ?? { id: change.place, kind: 'other' as const, clusterName: null };
     const { id } = await startCircle({
       place, startDate: change.startDate, studyItem: change.studyItem, facilitators: change.facilitators, participants: change.participants,
     });

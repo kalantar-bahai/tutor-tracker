@@ -10,8 +10,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 
 import NewCircle from './NewCircle';
 
-const hill: CreatePlace = { id: 'l1', name: 'Hilltop', kind: 'locality' };
-const north: CreatePlace = { id: 'n1', name: 'Northside', kind: 'nucleus' };
+const hill: CreatePlace = { id: 'l1', name: 'Hilltop', kind: 'locality', locationId: 'l1', clusterName: 'Example Cluster' };
+const north: CreatePlace = { id: 'n1', name: 'Northside', kind: 'nucleus', locationId: 'set-n1', clusterName: 'Example Cluster' };
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 const fetchMock = vi.fn();

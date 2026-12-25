@@ -13,5 +13,5 @@ export default async function CirclePeoplePage({ params, searchParams }: PagePro
   const back = circlePeopleBack(id, from);
   const [circle, rosters] = await Promise.all([load('getCircle', () => getCircle(id)), load('getCircleRosters', () => getCircleRosters(id))]);
   if (circle.problem || rosters.problem) return <ProblemPage problem={(circle.problem ?? rosters.problem)!} back={circleBack(from)} />;
-  return <CirclePeople circle={rosters.data} placeId={circle.data.place.id} back={back} />;
+  return <CirclePeople circle={rosters.data} placeId={circle.data.place.id} clusterName={circle.data.place.clusterName} back={back} />;
 }

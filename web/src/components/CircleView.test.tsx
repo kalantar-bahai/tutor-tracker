@@ -11,7 +11,7 @@ const m = (name: string, individualId: string | null, studiedCount: number | nul
   ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount, inSrp: true, possibleMatch: false });
 const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
-  sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus' }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 2,
+  sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 2,
   roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
   studiedSectionIds: ['s1', 's2'],
   gatherings: [

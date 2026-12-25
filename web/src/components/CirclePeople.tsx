@@ -23,15 +23,16 @@ const PARTICIPANTS = participantWords('sc');
  * "−" where cluster-notebook says they may take someone off, and "+ Add" (the screens' person search) when they may add.
  * A change waits for SRP: it shows above the lists until SRP has it, and the page is read again after each one.
  */
-export default function CirclePeople({ circle, placeId, back }: { circle: CircleRosters; placeId: string; back: string }) {
+export default function CirclePeople({ circle, placeId, clusterName, back }: { circle: CircleRosters; placeId: string; clusterName: string | null; back: string }) {
   const t = useTranslations();
   const router = useRouter();
   const ui = useTutorActivityUi();
   const [adding, setAdding] = useState<ActivityRole | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, startTransition] = useTransition();
-  // The circle's place, for the person search: a tutor's search is of its whole cluster. Its name isn't shown here.
-  const owner = { place: placeId, name: '', cluster: '' };
+  // The circle's place, for the person search: a tutor's search is of its whole cluster, and Add person makes someone
+  // in it. Its name isn't shown here.
+  const owner = { place: placeId, name: '', cluster: clusterName ?? '' };
 
   const change = async (action: 'add' | 'remove', individualId: string, role: ActivityRole) => {
     const refused = await sendChange({ place: placeId, action, activityId: circle.id, individualId, role });
@@ -47,7 +48,7 @@ export default function CirclePeople({ circle, placeId, back }: { circle: Circle
     const current = (adding === 'FACILITATOR' ? circle.tutors : circle.participants).people;
     return (
       <ActivityUiProvider value={ui}>
-        <AddPersonScreen owner={owner} role={adding} code="sc" title={circle.title} allowNew={false} busy={busy}
+        <AddPersonScreen owner={owner} role={adding} code="sc" title={circle.title} allowNew={circle.canAddNew} busy={busy}
           currentIds={current.flatMap(p => (p.individualId ? [p.individualId] : []))}
           onCancel={() => setAdding(null)}
           onAdd={async id => {
