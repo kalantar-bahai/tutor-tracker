@@ -384,14 +384,16 @@ describe('my study with SRP\'s records (#72)', () => {
   const record = (title: string | null, completed: boolean, unitNumber: number | null, endedOn: string | null = null) =>
     ({ circle: title ? { id: `id-${title}`, title } : null, role: 'facilitator', completed, endedOn, endedOnPrecision: title === 'Old' ? 'YEAR' : null, unitNumber, source: title === 'Left' ? 'KEPT_HERE' : 'ROSTER' });
 
-  test('a completed circle\'s counts, and each records-only section names the latest completed book covering its unit', async () => {
+  test('a completed circle\'s counts, and each records-only section names the latest completed book covering its unit, one with a circle first', async () => {
     request.mockResolvedValue({ mySectionNotes: [], myStudy: {
       circles: [{ circle: summary({ completedOnPrecision: 'MONTH' }), role: 'facilitator', current: false }],
       books: [{
         book: { key: '1', number: 1, title: 'Reflections' },
         sections: [section('s1', 1, true), section('s2', 2, true), section('s3', 3, true), section('s4', 1, false)],
-        records: [record('Old', true, null, '2020-01-01'), record('Unit 2', true, 2, '2025-05-18'), record('Left', false, null), record(null, true, 3)],
+        records: [record('Old', true, null, '2020-01-01'), record('Unit 2', true, 2, '2025-05-18'), record('Left', false, null), record(null, true, 3),
+          { ...record(null, true, null, '2023-06-01'), source: 'SRP_ACTIVITY', studyItem: 'Book 1', localityName: 'Riverbend', endedOnPrecision: 'MONTH' }],
       }],
+      unmatchedRecords: [{ ...record(null, false, null), source: 'SRP_BOOK', studyItem: 'Book 7 (pilot)', localityName: null }],
     } });
     const study = await api.getMyStudy();
     expect(study.circles[0]).toMatchObject({
@@ -400,13 +402,18 @@ describe('my study with SRP\'s records (#72)', () => {
     expect(study.books[0].sections.map(s => [s.id, s.fromRecords, s.record])).toEqual([
       ['s1', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01', endedOnPrecision: 'YEAR' }],
       ['s2', true, { circleTitle: 'Unit 2', role: 'tutor', endedOn: '2025-05-18', endedOnPrecision: null }],
-      ['s3', true, { circleTitle: null, role: 'tutor', endedOn: null, endedOnPrecision: null }],
+      ['s3', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01', endedOnPrecision: 'YEAR' }],
       ['s4', false, null],
     ]);
     expect(request.mock.calls[0][0]).toMatch(/completedOn startedOnPrecision completedOnPrecision participantsCompleted participantsOnLastBook/);
     expect(study.books[0].records.map(r => [r.circleId, r.completed, r.source, r.unitNumber])).toEqual([
       ['id-Old', true, 'roster', null], ['id-Unit 2', true, 'roster', 2], ['id-Left', false, 'keptHere', null], [null, true, 'roster', 3],
+      [null, true, 'srpActivity', null],
     ]);
-    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber \}/);
+    // Their own SRP record (Q35 C): SRP's name and locality; what matches no book, apart.
+    expect(study.books[0].records[4]).toMatchObject({ studyItem: 'Book 1', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' });
+    expect(study.unmatched).toEqual([expect.objectContaining({ source: 'srpBook', studyItem: 'Book 7 (pilot)', completed: false, circleId: null })]);
+    expect(request.mock.calls[0][0]).toMatch(/unmatchedRecords \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName \}/);
+    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName \}/);
   });
 });

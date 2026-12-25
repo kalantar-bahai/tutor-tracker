@@ -349,8 +349,12 @@ export interface MyStudySection extends SectionRef {
  */
 export interface StudyRecord {
   circleId: string | null; circleTitle: string | null; role: StudyRole; completed: boolean; endedOn: string | null;
-  endedOnPrecision: DatePrecision | null; source: 'roster' | 'keptHere'; unitNumber: number | null;
+  endedOnPrecision: DatePrecision | null; source: StudyRecordSource; unitNumber: number | null;
+  /** The person's own SRP record (Q35 C): SRP's name for it ("Book 1"), and for an activity its locality. Null for a roster's. */
+  studyItem: string | null; localityName: string | null;
 }
+/** A roster's, kept here only, or the person's own SRP record: an activity we hold no roster of, or a book of none. */
+export type StudyRecordSource = 'roster' | 'keptHere' | 'srpActivity' | 'srpBook';
 
 /** Every book in the book list, in its order; `sections` is empty for one not set up yet; `records`, its ended books, oldest first. */
 export interface MyStudyBook { book: BookRef; sections: MyStudySection[]; records: StudyRecord[] }
@@ -358,7 +362,11 @@ export interface MyStudyBook { book: BookRef; sections: MyStudySection[]; record
 /** A note only its writer sees, on a section of their own study. */
 export interface MySectionNote { sectionId: string; text: string; updatedAt: string }
 
-export interface MyStudy { circles: MyStudyCircle[]; books: MyStudyBook[]; notes: MySectionNote[] }
+export interface MyStudy {
+  circles: MyStudyCircle[]; books: MyStudyBook[]; notes: MySectionNote[];
+  /** Records of their SRP record matching none of the books (Q35 C): by SRP's name, counting nothing. */
+  unmatched: StudyRecord[];
+}
 
 export interface MyCirclePerson { displayName: string; role: StudyRole; inSrp: boolean; isYou: boolean }
 

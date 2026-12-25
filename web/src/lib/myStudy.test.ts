@@ -38,7 +38,7 @@ test("a book's circles, earliest start first, undated last", () => {
 });
 
 test('your books: those with a section studied, in the book list order', () => {
-  const study = { circles: [], notes: [], books: [studyBook('1', [false]), studyBook('2', [true, false]), studyBook('3', [true])] };
+  const study = { circles: [], notes: [], unmatched: [], books: [studyBook('1', [false]), studyBook('2', [true, false]), studyBook('3', [true])] };
   expect(yourBooks(study).map(b => b.book.key)).toEqual(['2', '3']);
 });
 
@@ -46,9 +46,9 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   const b: MyStudyBook = {
     ...studyBook('2', []),
     records: [
-      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1 },
-      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null },
-      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null },
+      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1, studyItem: null, localityName: null },
+      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null },
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null },
     ],
   };
   const circles = [

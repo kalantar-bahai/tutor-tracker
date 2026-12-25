@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, test } from 'vitest';
 import messages from '../../messages/en.json';
-import type { MyStudyBook, MyStudyCircle, MyStudySection } from '@/lib/clusterNotebook/types';
-import { BookHistory, BookSections, StudiedWhen } from './MyStudy';
+import type { MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
+import { BookHistory, BookSections, StudiedWhen, YourBooks } from './MyStudy';
 import PastCircles, { pastCircles } from './PastCircles';
 
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
@@ -69,8 +69,8 @@ describe('a section counted by a completed book, with no gathering (#72; owner\'
 describe("a book's circles and records in one list (#72 A2)", () => {
   test('activity-ui rows: role and place, the book and dates, a tutor\'s count, the source; a circle opens; not completed is grey', () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [
-      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null },
-      { circleId: null, circleTitle: null, role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null },
+      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null },
+      { circleId: null, circleTitle: null, role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null },
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     const [linden, unseen] = screen.getAllByRole('listitem');
@@ -101,7 +101,7 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
 
   test("a book's row: each date as precisely as SRP holds it (activity-ui #36)", () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'R' }, sections: [], records: [
-      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-01', endedOnPrecision: 'MONTH', source: 'roster', unitNumber: null },
+      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-01', endedOnPrecision: 'MONTH', source: 'roster', unitNumber: null, studyItem: null, localityName: null },
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     expect(screen.getByRole('listitem').textContent).toContain('Feb 2, 2025 → May 2025 (completed)');
@@ -114,4 +114,36 @@ test("a book's sections counted with no gathering look like any studied, with no
   show(<BookSections book={{ book: { key: '1', number: 1, title: 'R' }, sections: [sec(1, true), sec(2, false)], records: [] }} notes={[]} />);
   expect(screen.getByText(/2 of 2/)).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/SRP/);
+});
+
+describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
+  const srp = (more: Partial<StudyRecord>): StudyRecord => ({
+    circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null, source: 'srpActivity',
+    unitNumber: null, studyItem: 'Book 1', localityName: null, ...more,
+  });
+
+  test("in a book's list: its locality as the place, its date as precise as SRP's, no link and no note", () => {
+    const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [
+      srp({ localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }), srp({ source: 'srpBook', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
+    ] };
+    show(<BookHistory circles={[]} book={book} />);
+    const [activity, own] = screen.getAllByRole('listitem');
+    expect(activity.textContent).toBe('📖Participant · Study circle, RiverbendBook 1 · Reflections · start date not recorded, ended Jun 2023 (completed)');
+    expect(own.textContent).toBe('📖Participant · Study circleBook 1 · Reflections · start date not recorded, ended 2022 (completed)');
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/SRP/);
+  });
+
+  test('what matches no book: one more row after the books, by its own name, with no heading; it opens nothing', () => {
+    const study = { circles: [], notes: [], books: [], unmatched: [
+      srp({ studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }), srp({ studyItem: 'Spiritual Empowerment', completed: false }),
+      srp({ studyItem: 'Undated', source: 'srpBook' }),
+    ] };
+    show(<YourBooks study={study} />);
+    expect(screen.getByText('Book 7 (pilot edition)').nextSibling?.textContent).toBe('completed 2019');
+    expect(screen.getByText('Spiritual Empowerment').nextSibling?.textContent).toBe('not completed');
+    expect(screen.getByText('Undated').nextSibling?.textContent).toBe('completed');
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Your books']);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });
