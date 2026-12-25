@@ -100,11 +100,13 @@ export function YourBooks({ study }: { study: MyStudy }) {
 export function useCircleDates() {
   const t = useTranslations('study');
   // History dates in activity-ui's one wording (formatActivityDate, #72 step A2): never a made-up day.
-  const day = (d: string | null) => formatActivityDate(d);
+  // Each as precisely as SRP holds it (cn #657): "May 2025" for a month, never a made-up day.
   return (c: MyStudyCircle) => {
-    if (c.completed && !c.completedOn) return [c.startedOn && t('started', { date: day(c.startedOn) }), DATE_NOT_RECORDED].filter(Boolean).join(' · ');
-    return c.completed && c.startedOn && c.completedOn ? t('dates', { from: day(c.startedOn), to: day(c.completedOn) })
-      : c.startedOn ? t('started', { date: day(c.startedOn) }) : null;
+    const started = c.startedOn && t('started', { date: formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined) });
+    if (c.completed && !c.completedOn) return [started, DATE_NOT_RECORDED].filter(Boolean).join(' · ');
+    return c.completed && c.startedOn && c.completedOn
+      ? t('dates', { from: formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined), to: formatActivityDate(c.completedOn, c.completedOnPrecision ?? undefined) })
+      : started || null;
   };
 }
 
@@ -180,7 +182,7 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
       {fromRecords && (
         <p className="p-4 text-[15px]">
           {record?.circleTitle
-            ? t('fromRecordsIn', { studied: t('studiedIn', { role: record.role, circle: record.circleTitle, date: formatActivityDate(record.endedOn) }) })
+            ? t('fromRecordsIn', { studied: t('studiedIn', { role: record.role, circle: record.circleTitle, date: formatActivityDate(record.endedOn, record.endedOnPrecision ?? undefined) }) })
             : t('fromRecords')}
         </p>
       )}

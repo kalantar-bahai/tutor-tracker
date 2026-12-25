@@ -1,5 +1,5 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
-import type { PersonDetails } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
   CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
@@ -253,14 +253,14 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
 });
 
 // My study (cluster-notebook #618).
-const SUMMARY = `${CIRCLE_OVERVIEW} completedOn participantsCompleted participantsOnLastBook`;
+const SUMMARY = `${CIRCLE_OVERVIEW} completedOn startedOnPrecision completedOnPrecision participantsCompleted participantsOnLastBook`;
 
 const MY_STUDY = gql('MyStudy', `query MyStudy {
   myStudy {
     circles { circle { ${SUMMARY} } role current }
     books {
       book { ${BOOK} } sections { studied fromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors } }
-      records { circle { id title } role completed endedOn source unitNumber }
+      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber }
     }
   }
   mySectionNotes { sectionId text updatedAt }
@@ -278,22 +278,29 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
   setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
 }`);
 
-type ApiSummary = ApiCircleOverview & { completedOn: string | null; participantsCompleted: number | null; participantsOnLastBook: number | null };
+type ApiSummary = ApiCircleOverview & {
+  completedOn: string | null; startedOnPrecision: DatePrecision | null; completedOnPrecision: DatePrecision | null;
+  participantsCompleted: number | null; participantsOnLastBook: number | null;
+};
 const studyRole = (role: string): StudyRole => (role === 'facilitator' ? 'tutor' : 'participant');
 const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCircle =>
-  ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn, participantsCompleted: c.participantsCompleted, participantsOnLastBook: c.participantsOnLastBook });
+  ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn,
+    startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null, participantsCompleted: c.participantsCompleted, participantsOnLastBook: c.participantsOnLastBook });
 
-interface ApiStudyRecord { circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; source: string; unitNumber: number | null }
+interface ApiStudyRecord {
+  circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; endedOnPrecision: DatePrecision | null;
+  source: string; unitNumber: number | null;
+}
 
 const studyRecord = (r: ApiStudyRecord): StudyRecord => ({
   circleId: r.circle?.id ?? null, circleTitle: r.circle?.title ?? null, role: studyRole(r.role), completed: r.completed, endedOn: r.endedOn,
-  source: r.source === 'KEPT_HERE' ? 'keptHere' : 'roster', unitNumber: r.unitNumber,
+  endedOnPrecision: r.endedOnPrecision ?? null, source: r.source === 'KEPT_HERE' ? 'keptHere' : 'roster', unitNumber: r.unitNumber,
 });
 
 /** The completed book of the records that counts a section (its unit's, or the whole book's): the latest, records being oldest first. */
 function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
   const r = records.filter(x => x.completed && (x.unitNumber === null || x.unitNumber === section.unitNumber)).at(-1);
-  return r ? { circleTitle: r.circle?.title ?? null, role: studyRole(r.role), endedOn: r.endedOn } : null;
+  return r ? { circleTitle: r.circle?.title ?? null, role: studyRole(r.role), endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision ?? null } : null;
 }
 
 const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>

@@ -1,4 +1,4 @@
-import type { PersonDetails } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
@@ -22,6 +22,8 @@ interface StoredMember { key: string; personId: string | null; name: string; rol
 interface StoredCircle {
   id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean;
   completedOn?: string; members: StoredMember[]; others?: number;
+  // How precisely SRP holds the dates (cn #657); left out: as given.
+  startedOnPrecision?: DatePrecision; completedOnPrecision?: DatePrecision;
 }
 interface StoredGathering { id: string; circleId: string; date: string; attendeeKeys: string[]; sectionIds: string[]; note: string; version: number; clientKey?: string }
 interface StoredNote { id: string; personId: string; authorId: string; createdAt: string; circleId: string | null; sectionId: string | null; text: string; clientKey?: string }
@@ -174,8 +176,9 @@ const CIRCLES: StoredCircle[] = [
     completedOn: '2025-07-20', members: [person('willow', 'made-up-lee', 'tutor'), person('willow', 'made-up-hal'), person('willow', ME)] },
   // Circles Sam tutored before (#72): one with SRP's end date and one marked not completed; one with no end date
   // recorded. No gatherings were recorded here, so they count from SRP's records.
+  // SRP holds Linden's end only to the month (cn #657): given as the 1st, shown as "May 2025".
   { id: 'made-up-linden', title: 'Linden Book 3 Unit 2', place: 'Northside', startedOn: '2025-02-02', bookKey: '3', unitNumber: 2, completed: true,
-    completedOn: '2025-05-18', members: [person('linden', ME, 'tutor'), person('linden', 'made-up-ana'), person('linden', 'made-up-ben'),
+    completedOn: '2025-05-01', completedOnPrecision: 'MONTH', members: [person('linden', ME, 'tutor'), person('linden', 'made-up-ana'), person('linden', 'made-up-ben'),
       { ...person('linden', 'made-up-cara'), marked: false }] },
   { id: 'made-up-aspen', title: 'Aspen Book 1', place: 'Southside', startedOn: '2024-09-01', bookKey: '1', unitNumber: null, completed: true,
     members: [person('aspen', ME, 'tutor'), person('aspen', 'made-up-dev'), person('aspen', 'made-up-eli')] },
@@ -360,6 +363,7 @@ function studyCircle(c: StoredCircle): MyStudyCircle {
   const participants = c.members.filter(m => m.role === 'participant');
   return {
     ...overview(c), role: meOn(c)!.role, current: !meOn(c)!.left, completedOn: c.completedOn ?? null,
+    startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null,
     participantsCompleted: c.completed ? participants.filter(m => m.marked !== false).length : null,
     participantsOnLastBook: c.completed ? participants.length : null,
   };
@@ -532,7 +536,7 @@ export const madeUp: TutorData = {
     for (const c of ended.filter(x => meOn(x)!.marked !== false)) {
       const book = BOOKS.find(b => b.key === c.bookKey);
       for (const sec of book ? sectionsOfBook(book, c.unitNumber) : []) {
-        records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null });
+        records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null, endedOnPrecision: c.completedOnPrecision ?? null });
       }
     }
     return {
@@ -541,7 +545,7 @@ export const madeUp: TutorData = {
         book: bookRef(b),
         records: ended.filter(c => c.bookKey === b.key).map(c => ({
           circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
-          source: 'roster' as const, unitNumber: c.unitNumber,
+          endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster' as const, unitNumber: c.unitNumber,
         })),
         sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
           ...s, studied: studied.has(s.id) || records.has(s.id),

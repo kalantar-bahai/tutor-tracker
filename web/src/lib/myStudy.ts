@@ -1,4 +1,4 @@
-import type { ActivityRecord } from '@kalantar-bahai/activity-ui';
+import type { ActivityRecord, DatePrecision } from '@kalantar-bahai/activity-ui';
 import type { BookRef, MyStudy, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
 
 // My study (#36): a person's own record, books first, counted across all their circles.
@@ -52,6 +52,13 @@ export function findSection(study: MyStudy, sectionId: string) {
  * circle not among them. In activity-ui's ActivityRecord shape, for its ActivityRecordRow; `studyItem` is the book as
  * this app names it ("Book 3", "Book 3 · Unit 2").
  */
+const RANK: Record<DatePrecision, number> = { DAY: 0, MONTH: 1, YEAR: 2 };
+/** The less precise of two (null: as given, a day); undefined when both are null. */
+export function coarser(a: DatePrecision | null, b: DatePrecision | null): DatePrecision | undefined {
+  if (!a && !b) return undefined;
+  return RANK[a ?? 'DAY'] >= RANK[b ?? 'DAY'] ? (a ?? 'DAY') : (b ?? 'DAY');
+}
+
 export type BookHistoryEntry = {
   record: ActivityRecord; circle: MyStudyCircle | null; source: StudyRecord['source'] | null;
 };
@@ -68,6 +75,11 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
         startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
         current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
+        // The circle's own name (activity-ui #34), so two at one place differ.
+        title: c?.title ?? r?.circleTitle ?? null,
+        // ActivityRecord takes one precision for both its dates: the coarser of the two, so neither shows a day SRP
+        // doesn't have (cn #657). Reported to activity-ui: one precision per date.
+        precision: coarser(c?.startedOnPrecision ?? null, r ? r.endedOnPrecision : c?.completedOnPrecision ?? null),
       },
     };
   };

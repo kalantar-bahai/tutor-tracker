@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
-import { bookHistory, bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
+import { bookHistory, bookLabel, coarser, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
@@ -9,7 +9,7 @@ const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
-  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, participantsCompleted: null, participantsOnLastBook: null, ...more,
+  participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null, ...more,
 });
 
 test('a square is labelled by the book number, a branch course as "3·1"', () => {
@@ -46,9 +46,9 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   const b: MyStudyBook = {
     ...studyBook('2', []),
     records: [
-      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', source: 'roster', unitNumber: 1 },
-      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, source: 'keptHere', unitNumber: null },
-      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', source: 'roster', unitNumber: null },
+      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1 },
+      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null },
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null },
     ],
   };
   const circles = [
@@ -65,4 +65,11 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
     [null, 'keptHere', expect.objectContaining({ heldAt: null, studyItem: 'Book 2', completed: true, personCompleted: false })],
     [null, 'roster', expect.objectContaining({ role: 'FACILITATOR', endDate: '2020-03-01', personCompleted: true })],
   ]);
+});
+
+test('the coarser of two precisions; none when neither is known', () => {
+  expect(coarser(null, null)).toBeUndefined();
+  expect(coarser('MONTH', null)).toBe('MONTH');
+  expect(coarser('DAY', 'YEAR')).toBe('YEAR');
+  expect(coarser(null, 'DAY')).toBe('DAY');
 });

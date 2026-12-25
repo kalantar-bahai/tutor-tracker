@@ -382,11 +382,11 @@ describe('my study with SRP\'s records (#72)', () => {
   const section = (id: string, unitNumber: number, fromRecords: boolean) =>
     ({ studied: fromRecords, fromRecords, section: { id, unitNumber, unitTitle: null, number: 1, retired: false }, occasions: [] });
   const record = (title: string | null, completed: boolean, unitNumber: number | null, endedOn: string | null = null) =>
-    ({ circle: title ? { id: `id-${title}`, title } : null, role: 'facilitator', completed, endedOn, unitNumber, source: title === 'Left' ? 'KEPT_HERE' : 'ROSTER' });
+    ({ circle: title ? { id: `id-${title}`, title } : null, role: 'facilitator', completed, endedOn, endedOnPrecision: title === 'Old' ? 'YEAR' : null, unitNumber, source: title === 'Left' ? 'KEPT_HERE' : 'ROSTER' });
 
   test('a completed circle\'s counts, and each records-only section names the latest completed book covering its unit', async () => {
     request.mockResolvedValue({ mySectionNotes: [], myStudy: {
-      circles: [{ circle: summary(), role: 'facilitator', current: false }],
+      circles: [{ circle: summary({ completedOnPrecision: 'MONTH' }), role: 'facilitator', current: false }],
       books: [{
         book: { key: '1', number: 1, title: 'Reflections' },
         sections: [section('s1', 1, true), section('s2', 2, true), section('s3', 3, true), section('s4', 1, false)],
@@ -394,17 +394,19 @@ describe('my study with SRP\'s records (#72)', () => {
       }],
     } });
     const study = await api.getMyStudy();
-    expect(study.circles[0]).toMatchObject({ role: 'tutor', completed: true, participantsCompleted: 2, participantsOnLastBook: 3 });
+    expect(study.circles[0]).toMatchObject({
+      role: 'tutor', completed: true, participantsCompleted: 2, participantsOnLastBook: 3, startedOnPrecision: null, completedOnPrecision: 'MONTH',
+    });
     expect(study.books[0].sections.map(s => [s.id, s.fromRecords, s.record])).toEqual([
-      ['s1', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01' }],
-      ['s2', true, { circleTitle: 'Unit 2', role: 'tutor', endedOn: '2025-05-18' }],
-      ['s3', true, { circleTitle: null, role: 'tutor', endedOn: null }],
+      ['s1', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01', endedOnPrecision: 'YEAR' }],
+      ['s2', true, { circleTitle: 'Unit 2', role: 'tutor', endedOn: '2025-05-18', endedOnPrecision: null }],
+      ['s3', true, { circleTitle: null, role: 'tutor', endedOn: null, endedOnPrecision: null }],
       ['s4', false, null],
     ]);
-    expect(request.mock.calls[0][0]).toMatch(/participantsCompleted participantsOnLastBook/);
+    expect(request.mock.calls[0][0]).toMatch(/completedOn startedOnPrecision completedOnPrecision participantsCompleted participantsOnLastBook/);
     expect(study.books[0].records.map(r => [r.circleId, r.completed, r.source, r.unitNumber])).toEqual([
       ['id-Old', true, 'roster', null], ['id-Unit 2', true, 'roster', 2], ['id-Left', false, 'keptHere', null], [null, true, 'roster', 3],
     ]);
-    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn source unitNumber \}/);
+    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber \}/);
   });
 });
