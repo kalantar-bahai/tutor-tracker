@@ -30,8 +30,18 @@ describe('circle page', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toContain('2 of 3');
   });
 
+  test('two cards (#64): tutors, then participants with who else there is and what the counts mean', () => {
+    show(<CircleRoster circle={circle} role="tutor" />);
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Tia Tutor']);
+    expect(screen.queryByText(/others on the circle/)).toBeNull();
+    expect(screen.queryByText(/Beside each name/)).toBeNull();
+    cleanup();
+    show(<CircleRoster circle={{ ...circle, roster: [] }} role="tutor" />);
+    expect(screen.getByText('No one yet.')).toBeTruthy();
+  });
+
   test('only those with a progress count link to a progress page; others are counted', () => {
-    show(<CircleRoster circle={circle} />);
+    show(<CircleRoster circle={circle} role="participant" />);
     const links = screen.getAllByRole('link');
     expect(links.map(l => l.getAttribute('href'))).toEqual(['/people/a']);
     expect(within(links[0]).getByText('1 of 2 ›')).toBeTruthy();
@@ -41,7 +51,7 @@ describe('circle page', () => {
   });
 
   test('without any progress to show, the roster has no explanation of it', () => {
-    show(<CircleRoster circle={{ ...circle, roster: circle.roster.map(r => ({ ...r, studiedCount: null })) }} />);
+    show(<CircleRoster circle={{ ...circle, roster: circle.roster.map(r => ({ ...r, studiedCount: null })) }} role="participant" />);
     expect(screen.queryByText(/Beside each name/)).toBeNull();
   });
 
@@ -49,7 +59,7 @@ describe('circle page', () => {
     const roster = [m('Ana', 'a', 1), m('Nia New', 'n', 0), m('Ben Sample', 'b', 1), m('Ben Sample', 'b2', 0)];
     roster[1] = { ...roster[1], inSrp: false };
     roster[3] = { ...roster[3], attendeeKey: 'k-Ben-here', inSrp: false, possibleMatch: true };
-    show(<><CircleCovers circle={{ ...circle, roster }} /><CircleRoster circle={{ ...circle, roster }} /></>);
+    show(<><CircleCovers circle={{ ...circle, roster }} /><CircleRoster circle={{ ...circle, roster }} role="participant" /></>);
     const links = screen.getAllByRole('link');
     const dots = (i: number) => within(links[i]).queryAllByRole('img', { name: 'Not linked to SRP yet' });
     expect(links.map((_, i) => dots(i).length)).toEqual([0, 1, 0, 1]);

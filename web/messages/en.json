@@ -188,7 +188,6 @@
     "sectionLabel": "Section {section}, {studied, select, true {studied} other {not yet}}",
     "legendStudied": "studied in this circle",
     "gatherings": "Gatherings",
-    "participating": "Who is participating now",
     "studied": "{studied} of {total}",
     "unheld": "not in the cluster’s records yet",
     "studiedHint": "Beside each name: how many sections of this book the person has studied or tutored, in any circle.",
@@ -196,13 +195,13 @@
     "noNotes": "No gathering has a note yet.",
     "notesWhoSees": "Anyone who can see this circle can read these notes.",
     "openGathering": "Open this gathering",
-    "addTutor": "+ Add {tutor}",
     "complete": "Complete {book}",
     "suspend": "Suspend",
     "guideTitle": "Sections recorded",
     "guideNote": "A guide only: who completed it is your call.",
     "guideCount": "{studied} of {total} sections",
-    "guideNone": "none recorded"
+    "guideNone": "none recorded",
+    "nobody": "No one yet."
   },
   "progress": {
     "books": "Book",

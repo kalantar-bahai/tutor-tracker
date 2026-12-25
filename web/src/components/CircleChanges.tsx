@@ -144,28 +144,15 @@ export function CircleChangeRows() {
   );
 }
 
-/** "+ Add" in the roster card's header: a participant. */
-export function AddParticipant() {
+/** "+ Add" in a roster card's header (#64): a tutor on the Tutors card, a participant on the Participants card. */
+export function AddPerson({ role }: { role: ActivityRole }) {
   const t = useTranslations('starts');
   const changing = useCircleChanging();
   if (!changing?.rosters.canAdd || !changing.allowed.add) return null;
   return (
-    <button type="button" aria-label={`Add ${PARTICIPANTS.a}`} disabled={changing.busy} onClick={() => changing.add('PARTICIPANT')}
+    <button type="button" aria-label={`Add ${(role === 'FACILITATOR' ? TUTORS : PARTICIPANTS).a}`} disabled={changing.busy} onClick={() => changing.add(role)}
       className="flex min-h-11 items-center px-4 text-[13px] font-semibold text-[#2c5282]">
       {t('add')}
-    </button>
-  );
-}
-
-/** At the end of the roster card: tutors are added rarely, so quietly. */
-export function AddTutor() {
-  const t = useTranslations('circle');
-  const changing = useCircleChanging();
-  if (!changing?.rosters.canAdd || !changing.allowed.add) return null;
-  return (
-    <button type="button" disabled={changing.busy} onClick={() => changing.add('FACILITATOR')}
-      className="flex min-h-11 w-full items-center border-t border-[#edf2f7] px-4 text-left text-[13px] font-semibold text-[#2c5282]">
-      {t('addTutor', { tutor: TUTORS.a })}
     </button>
   );
 }
@@ -183,7 +170,7 @@ export function RowRemove({ member }: { member: CircleMember }) {
 }
 
 /**
- * Under the roster card (#60): "Complete <book>", and under it Suspend, red and smaller, as nucleus-assistant's activity
+ * Under the Participants card (#60): "Complete <book>", and under it Suspend, red and smaller, as nucleus-assistant's activity
  * page. Only what cluster-notebook offers the caller now; nothing while an ending waits for SRP.
  */
 export function EndCircle() {

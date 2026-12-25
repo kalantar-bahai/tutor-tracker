@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { Circle } from '@/lib/clusterNotebook/types';
+import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
 import { RowRemove } from './CircleChanges';
@@ -74,18 +74,26 @@ function SectionGrid({ circle }: { circle: Circle }) {
   );
 }
 
-/** Those on the roster now, tutors first, each with their progress in the circle's book. */
-export function CircleRoster({ circle }: { circle: Circle }) {
+/**
+ * Those on the roster now in one role (#64: a Tutors card and a Participants card), each with their progress in the
+ * circle's book. The participants' card also says who else there is, and what the counts mean.
+ */
+export function CircleRoster({ circle, role }: { circle: Circle; role: CircleMember['role'] }) {
   const t = useTranslations('circle');
   const tRecord = useTranslations('record');
   const total = circle.sections.filter(s => !s.retired).length;
+  const people = circle.roster.filter(m => m.role === role);
+  const participants = role === 'participant';
   return (
     <ul>
-      {circle.roster.map(m => {
+      {people.length === 0 && (participants ? circle.rosterOthers === 0 : true) && (
+        <li className="px-4 py-3 text-[13px] text-[#4a5568]">{t('nobody')}</li>
+      )}
+      {people.map(m => {
         const progress = m.studiedCount !== null && total > 0 ? t('studied', { studied: m.studiedCount, total }) : null;
         const label = (
           <span className="flex flex-col">
-            <span>{m.displayName}<SrpMarks inSrp={m.inSrp} possibleMatch={m.possibleMatch} />{m.role === 'tutor' && <span className="text-[13px] text-[#4a5568]"> · {tRecord('tutor')}</span>}</span>
+            <span>{m.displayName}<SrpMarks inSrp={m.inSrp} possibleMatch={m.possibleMatch} /></span>
             {m.individualId === null && <span className="text-[13px] text-[#4a5568]">{t('unheld')}</span>}
           </span>
         );
@@ -109,10 +117,10 @@ export function CircleRoster({ circle }: { circle: Circle }) {
           </li>
         );
       })}
-      {circle.rosterOthers > 0 && (
+      {participants && circle.rosterOthers > 0 && (
         <li className="px-4 py-3 text-[13px] text-[#4a5568]">{tRecord('othersOnRoster', { count: circle.rosterOthers })}</li>
       )}
-      {total > 0 && circle.roster.some(m => m.studiedCount !== null) && (
+      {participants && total > 0 && circle.roster.some(m => m.studiedCount !== null) && (
         <li className="border-t border-[#edf2f7] px-4 py-3 text-[13px] text-[#4a5568]">{t('studiedHint')}</li>
       )}
     </ul>
