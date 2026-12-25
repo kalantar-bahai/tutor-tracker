@@ -1,12 +1,11 @@
 'use client';
 
-import { ACTIVITY_TYPES, ActivityUiProvider, CreateFlow, FindPicker, type FindGroup } from '@kalantar-bahai/activity-ui';
+import { ACTIVITY_TYPES, ActivityUiProvider, CreateFlow, FindPicker, FlowScreen, type FindGroup } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { sendChange } from '@/lib/activityClient';
 import type { CreatePlace } from '@/lib/clusterNotebook/types';
-import ActivityScreen from './ActivityScreen';
 import { useTutorActivityUi } from './ActivitySlots';
 import { backReaches } from './BackLink';
 
@@ -55,12 +54,13 @@ export default function NewCircle({ places, back }: { places: CreatePlace[]; bac
             return null;
           }} />
       ) : (
-        <ActivityScreen title={t('starts.addLabel')} onBack={leave} backLabel={t('app.back')} stay={() => false}>
+        // The shared screens' FlowScreen, so Cancel under the list is the same as on every step after it (#52).
+        <FlowScreen title={t('starts.addLabel')} onBack={leave} backLabel={t('app.back')} secondary={{ label: t('starts.cancel'), onClick: leave }}>
           {places.length === 0 ? <p className="text-[15px]">{t('starts.nowhere')}</p> : (
             <FindPicker id="new-circle-where" label={t('starts.where')} labelStyle={WHERE_LABEL} groups={groups} value=""
               onChange={id => setChosen(places.find(p => p.id === id) ?? null)} />
           )}
-        </ActivityScreen>
+        </FlowScreen>
       )}
     </ActivityUiProvider>
   );
