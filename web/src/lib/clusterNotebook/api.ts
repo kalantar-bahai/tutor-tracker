@@ -99,7 +99,7 @@ const STUDY_ITEM = `name startDate facilitators { ${ROSTER} } participants { ${R
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
     id title completed changeKinds canAddPeopleNotInSrp facilitators { ${ROSTER} } participants { ${ROSTER} }
-    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary }
+    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary people { name keptHere } }
   }
 }`);
 
@@ -125,7 +125,9 @@ interface ApiCircleRosters {
   id: string; title: string; completed: boolean; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
   facilitators: ActivityRoster; participants: ActivityRoster;
   currentStudyItem: ApiStudyItem | null; completedStudyItems: ApiStudyItem[];
-  pendingChanges: { id: string; kind: string; status: string; code: string | null; summary: string }[];
+  pendingChanges: {
+    id: string; kind: string; status: string; code: string | null; summary: string; people: { name: string | null; keptHere: boolean }[];
+  }[];
 }
 
 /** Its rosters, whether the caller may add, and its changes still to show. */
@@ -135,7 +137,10 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
     canAddNew: a.canAddPeopleNotInSrp,
     changes: a.pendingChanges.flatMap(c => {
       const status = changeStatus(c.status, c.code);
-      return status ? [{ id: c.id, status, summary: c.summary }] : [];
+      if (!status) return [];
+      if (c.kind !== 'COMPLETE' && c.kind !== 'SUSPEND') return [{ id: c.id, status, summary: c.summary }];
+      const keptHere = c.people.flatMap(p => (p.keptHere && p.name ? [p.name] : []));
+      return [{ id: c.id, status, summary: c.summary, keptHere }];
     }),
     ending: {
       // Only study circles are read here: the circle page's own.

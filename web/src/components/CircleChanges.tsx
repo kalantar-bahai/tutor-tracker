@@ -134,6 +134,9 @@ export function CircleChangeRows() {
               <span id={`change-${c.id}`} role={c.status === 'waiting' ? 'status' : undefined} className="text-[15px]">
                 {t(`people.${c.status}`, { summary: c.summary })}
               </span>
+              {c.keptHere && c.keptHere.length > 0 && (
+                <span className="text-[13px] text-[#4a5568]">{t('people.keptHere', { names: c.keptHere.join(', ') })}</span>
+              )}
               {c.status !== 'waiting' && <DismissStart id={c.id} describedBy={`change-${c.id}`} />}
             </div>
           ))}

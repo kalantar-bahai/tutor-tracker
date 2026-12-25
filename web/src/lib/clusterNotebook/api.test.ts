@@ -292,7 +292,7 @@ describe("a circle's people (#42 step 2)", () => {
 
   test('what the ending screens read: its book in progress, changeKinds and pending changes by kind (#60)', async () => {
     request.mockResolvedValue({ activity: activity({
-      changeKinds: ['COMPLETE', 'SUSPEND'], pendingChanges: [{ id: 'x', kind: 'COMPLETE', status: 'PENDING', code: null, summary: 'Complete' }],
+      changeKinds: ['COMPLETE', 'SUSPEND'], pendingChanges: [{ id: 'x', kind: 'COMPLETE', status: 'PENDING', code: null, summary: 'Complete', people: [] }],
     }) });
     expect((await api.getCircleRosters('c')).ending).toEqual({
       id: 'c', activityType: 'sc', completed: false, canAddPeopleNotInSrp: true, participants: { others: 0 },
@@ -311,6 +311,19 @@ describe("a circle's people (#42 step 2)", () => {
       ['SuspendCircle', { activityId: 'c', endDate: '2026-12-21' }],
     ]);
     expect(request.mock.calls[0][0]).not.toMatch(/next/);
+  });
+
+  test('an ending\'s row names whom it keeps here only, those the caller can see (cn #647); other changes name no one', async () => {
+    const people = [{ name: 'Ana', keptHere: false }, { name: 'Nia', keptHere: true }, { name: null, keptHere: true }];
+    request.mockResolvedValue({ activity: activity({ pendingChanges: [
+      { id: 'e', kind: 'COMPLETE', status: 'REFUSED', code: 'SRP_REFUSED', summary: 'Complete', people },
+      { id: 'a', kind: 'ADD_PERSON', status: 'PENDING', code: null, summary: 'Add Nia', people },
+    ] }) });
+    expect((await api.getCircleRosters('c')).changes).toEqual([
+      { id: 'e', status: 'refused', summary: 'Complete', keptHere: ['Nia'] },
+      { id: 'a', status: 'waiting', summary: 'Add Nia' },
+    ]);
+    expect(request.mock.calls[0][0]).toMatch(/people \{ name keptHere \}/);
   });
 
   test('a completed circle, or one they no longer tutor, is not found', async () => {
