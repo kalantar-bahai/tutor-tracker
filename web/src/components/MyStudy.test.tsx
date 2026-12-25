@@ -41,7 +41,7 @@ describe('my study', () => {
   });
 
   test('your books: only those with a section studied, with progress, and "Studying now" from an open circle they are on now', () => {
-    const study: MyStudy = { books, notes: [], circles: [circle('a'), circle('b', { book: book('1'), completed: true })] };
+    const study: MyStudy = { books, notes: [], unmatched: [], circles: [circle('a'), circle('b', { book: book('1'), completed: true })] };
     show(<YourBooks study={study} />);
     const rows = screen.getAllByRole('link');
     expect(rows.map(r => r.textContent)).toEqual([

@@ -2,7 +2,7 @@ import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -528,6 +528,18 @@ export const madeUp: TutorData = {
     accompanies() ? CIRCLES.filter(c => tutors(c).some(m => m.personId === individualId)).map(overview) : [],
 
   getMyStudy: async () => {
+    // Sam's own SRP record (Q35 C): a Grade 2 circle at a locality not read here, a Book 4 of no activity, and two
+    // that match no book.
+    const srp = (bookKey: string | null, more: Partial<StudyRecord>): { bookKey: string | null; record: StudyRecord } => ({ bookKey, record: {
+      circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null,
+      source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, ...more,
+    } });
+    const srpRecords = [
+      srp('3-BR1', { source: 'srpActivity', studyItem: 'Grade 2', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }),
+      srp('4', { studyItem: 'Book 4', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
+      srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),
+      srp(null, { source: 'srpActivity', studyItem: 'Spiritual Empowerment of Junior Youth', localityName: 'Riverbend', completed: false }),
+    ];
     const mine = occasions(ME);
     const studied = new Set(mine.flatMap(o => o.g.sectionIds));
     // SRP's records (#652): a completed circle Sam tutored, or was marked completed in, counts its sections; the latest wins.
@@ -539,14 +551,20 @@ export const madeUp: TutorData = {
         records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null, endedOnPrecision: c.completedOnPrecision ?? null });
       }
     }
+    for (const { bookKey, record: r } of srpRecords.filter(x => x.record.completed && x.bookKey)) {
+      const book = BOOKS.find(b => b.key === bookKey);
+      for (const sec of book ? sectionsOfBook(book, r.unitNumber) : []) {
+        if (!records.has(sec.id)) records.set(sec.id, { circleTitle: null, role: r.role, endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision });
+      }
+    }
     return {
       circles: CIRCLES.filter(meOn).map(studyCircle),
       books: BOOKS.map(b => ({
         book: bookRef(b),
-        records: ended.filter(c => c.bookKey === b.key).map(c => ({
+        records: ended.filter(c => c.bookKey === b.key).map((c): StudyRecord => ({
           circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
-          endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster' as const, unitNumber: c.unitNumber,
-        })),
+          endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null,
+        })).concat(srpRecords.filter(r => r.bookKey === b.key).map(r => r.record)),
         sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
           ...s, studied: studied.has(s.id) || records.has(s.id),
           fromRecords: !studied.has(s.id) && records.has(s.id), record: studied.has(s.id) ? null : records.get(s.id) ?? null,
@@ -557,6 +575,7 @@ export const madeUp: TutorData = {
         })),
       })),
       notes: Object.entries(store.myNotes).map(([id, n]) => ({ sectionId: id, ...n })),
+      unmatched: srpRecords.filter(r => !r.bookKey).map(r => r.record),
     };
   },
 

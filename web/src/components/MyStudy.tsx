@@ -1,7 +1,7 @@
-import { ActivityRecordRow, activityLines, DATE_NOT_RECORDED, formatActivityDate } from '@kalantar-bahai/activity-ui';
+import { ActivityRecordRow, activityLines, DATE_NOT_RECORDED, formatActivityDate, HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection } from '@/lib/clusterNotebook/types';
+import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
 import { bookHistory, bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
@@ -73,6 +73,10 @@ export function StudyingNow() {
 }
 
 /** The books they have studied some of, each with its progress. */
+/** "completed May 2025", "completed", or "not completed", in the history's own words (activity-ui). */
+const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompleted
+  : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
+
 export function YourBooks({ study }: { study: MyStudy }) {
   const t = useTranslations('study');
   const text = useText();
@@ -88,6 +92,14 @@ export function YourBooks({ study }: { study: MyStudy }) {
           <ProgressBar count={countOf(b)} />
           {studyingNow(study.circles, b.book.key) && <StudyingNow />}
         </Link>
+      ))}
+      {/* What their SRP record has that matches none of the books (Q35 C): one more row each, by SRP's name, with no
+          heading (owner's Q287); it counts nothing and opens nothing. */}
+      {study.unmatched.map((r, i) => (
+        <div key={`unmatched-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
+          <span className="text-[15px] font-semibold">{r.studyItem}</span>
+          <span className="text-[13px] text-[#4a5568]">{unmatchedState(r)}</span>
+        </div>
       ))}
     </Card>
   );

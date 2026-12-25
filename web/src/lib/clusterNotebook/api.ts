@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -260,8 +260,9 @@ const MY_STUDY = gql('MyStudy', `query MyStudy {
     circles { circle { ${SUMMARY} } role current }
     books {
       book { ${BOOK} } sections { studied fromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors } }
-      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber }
+      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName }
     }
+    unmatchedRecords { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName }
   }
   mySectionNotes { sectionId text updatedAt }
 }`);
@@ -289,17 +290,25 @@ const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCi
 
 interface ApiStudyRecord {
   circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; endedOnPrecision: DatePrecision | null;
-  source: string; unitNumber: number | null;
+  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null;
 }
 
 const studyRecord = (r: ApiStudyRecord): StudyRecord => ({
   circleId: r.circle?.id ?? null, circleTitle: r.circle?.title ?? null, role: studyRole(r.role), completed: r.completed, endedOn: r.endedOn,
-  endedOnPrecision: r.endedOnPrecision ?? null, source: r.source === 'KEPT_HERE' ? 'keptHere' : 'roster', unitNumber: r.unitNumber,
+  endedOnPrecision: r.endedOnPrecision ?? null, source: SOURCES[r.source] ?? 'roster', unitNumber: r.unitNumber,
+  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null,
 });
+const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE: 'keptHere', SRP_ACTIVITY: 'srpActivity', SRP_BOOK: 'srpBook' };
 
-/** The completed book of the records that counts a section (its unit's, or the whole book's): the latest, records being oldest first. */
+/**
+ * The completed book of the records that counts a section (its unit's, or the whole book's), to name it by: the latest
+ * ended of those with a circle, else the latest of any (their own SRP record has none, Q35 C). Undated ones count as
+ * earliest; among equals, the later listed.
+ */
 function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
-  const r = records.filter(x => x.completed && (x.unitNumber === null || x.unitNumber === section.unitNumber)).at(-1);
+  const covering = records.filter(x => x.completed && (x.unitNumber === null || x.unitNumber === section.unitNumber));
+  const latest = (list: ApiStudyRecord[]) => list.reduce<ApiStudyRecord | undefined>((best, x) => (!best || (x.endedOn ?? '') >= (best.endedOn ?? '') ? x : best), undefined);
+  const r = latest(covering.filter(x => x.circle)) ?? latest(covering);
   return r ? { circleTitle: r.circle?.title ?? null, role: studyRole(r.role), endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision ?? null } : null;
 }
 
@@ -391,12 +400,13 @@ export function editInsteadOf(input: GatheringInput, error: unknown): GatheringI
 export const api: TutorData = {
   getMyStudy: async () => {
     const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: {
-      circles: { circle: ApiSummary; role: string; current: boolean }[];
+      circles: { circle: ApiSummary; role: string; current: boolean }[]; unmatchedRecords: ApiStudyRecord[];
       books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; section: SectionRef;
         occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[] }[] }[] }[];
     } }>(MY_STUDY);
     return {
       circles: data.myStudy.circles.map(c => myStudyCircle(c.circle, c.role, c.current)), notes: data.mySectionNotes,
+      unmatched: data.myStudy.unmatchedRecords.map(studyRecord),
       books: data.myStudy.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, occasions }) => ({
         ...section, studied, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
         fromRecords, record: fromRecords ? recordOf(b.records, section) : null,

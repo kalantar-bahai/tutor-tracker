@@ -47,7 +47,8 @@ export function findSection(study: MyStudy, sectionId: string) {
 }
 
 /**
- * A book's history in one list (#72 step A2; owner's nucleus Q287: every source in one list): each of their circles for
+ * A book's history in one list (records from their own SRP record, Q35 C, included: those have no circle, so no link,
+ * and an activity's place is its locality) (#72 step A2; owner's nucleus Q287: every source in one list): each of their circles for
  * it with what its record says (their completion, SRP's end date, where the record comes from), and any record of a
  * circle not among them. In activity-ui's ActivityRecord shape, for its ActivityRecordRow; `studyItem` is the book as
  * this app names it ("Book 3", "Book 3 · Unit 2").
@@ -64,7 +65,7 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
     return {
       circle: c, source: r?.source ?? null,
       record: {
-        activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? null, role,
+        activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? r?.localityName ?? null, role,
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
         startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
         current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
