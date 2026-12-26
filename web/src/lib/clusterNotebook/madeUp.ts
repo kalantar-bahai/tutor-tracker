@@ -2,7 +2,7 @@ import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, MyStudy, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -257,21 +257,22 @@ function initialStore() {
     // Sam's own notes on sections, which only Sam sees.
     myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as
       Record<string, { text: string; updatedAt: string }>,
-    // When Sam's own SRP check (Q35 B) was asked for: none until My study opens; it is done CHECK_MS later.
-    srpCheckAskedAt: null as number | null,
+    // When each person's SRP check (Q35 B, #87) was asked for: none until My study or their page opens; it is done
+    // CHECK_MS later.
+    srpCheckAskedAt: {} as Record<string, number>,
   };
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV8?: ReturnType<typeof initialStore> }).madeUpStoreV8 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV9?: ReturnType<typeof initialStore> }).madeUpStoreV9 ??= initialStore());
 
 /** How long Sam's made-up SRP check takes, so "Looking for additional records…" shows and the rows then arrive. */
 const CHECK_MS = 5_000;
-const srpCheckDone = () => store.srpCheckAskedAt !== null && Date.now() - store.srpCheckAskedAt >= CHECK_MS;
-function srpCheck(queued: boolean): MySrpCheck {
-  const asked = store.srpCheckAskedAt;
-  if (asked === null) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued };
-  const done = srpCheckDone();
+const srpCheckDone = (personId: string) => personId in store.srpCheckAskedAt && Date.now() - store.srpCheckAskedAt[personId] >= CHECK_MS;
+function srpCheck(personId: string, queued: boolean): MySrpCheck {
+  const asked = store.srpCheckAskedAt[personId];
+  if (asked === undefined) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued };
+  const done = srpCheckDone(personId);
   return {
     status: done ? 'DONE' : 'PENDING', requestedAt: new Date(asked).toISOString(),
     checkedAt: done ? new Date(asked + CHECK_MS).toISOString() : null, retryAfter: null, held: null, queued,
@@ -372,12 +373,13 @@ const lastGatheringOn = (c: StoredCircle) => gatheringsOf(c.id)[0]?.date ?? null
 const account = (personId: string | null): AccountState => (personId && ACCOUNTS[personId]) || 'none';
 
 /** The caller's place on a circle, in any role, current or not. */
-const meOn = (c: StoredCircle) => c.members.find(m => m.personId === ME);
+const on = (c: StoredCircle, personId: string) => c.members.find(m => m.personId === personId);
+const meOn = (c: StoredCircle) => on(c, ME);
 
-function studyCircle(c: StoredCircle): MyStudyCircle {
+function studyCircle(c: StoredCircle, personId = ME): MyStudyCircle {
   const participants = c.members.filter(m => m.role === 'participant');
   return {
-    ...overview(c), role: meOn(c)!.role, current: !meOn(c)!.left, completedOn: c.completedOn ?? null,
+    ...overview(c), role: on(c, personId)!.role, current: !on(c, personId)!.left, completedOn: c.completedOn ?? null,
     startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null,
     participantsCompleted: c.completed ? participants.filter(m => m.marked !== false).length : null,
     participantsOnLastBook: c.completed ? participants.length : null,
@@ -398,6 +400,78 @@ function studiedIn(c: StoredCircle, m: StoredMember): number | null {
   if (m.role !== 'participant' || !m.personId) return null;
   const studied = new Set(occasions(m.personId).flatMap(o => o.g.sectionIds));
   return circleSections(c).filter(s => studied.has(s.id)).length;
+}
+
+/** A person's study, as myStudy and participantProgress give it (#87), without notes. */
+function studyOf(personId: string): Omit<MyStudy, 'notes'> {
+  // Sam's own SRP record (Q35 C): a Grade 2 circle at a locality not read here, a Book 4 of no activity, and two
+  // that match no book.
+  const srp = (bookKey: string | null, more: Partial<StudyRecord>): { bookKey: string | null; record: StudyRecord } => ({ bookKey, record: {
+    circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null,
+    source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, status: null, ...more,
+  } });
+  // Only once a check is done, as cluster-notebook has them only after one.
+  const srpRecords = personId !== ME || !srpCheckDone(ME) ? [] : [
+    srp('3-BR1', { source: 'srpActivity', studyItem: 'Grade 2', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }),
+    srp('4', { studyItem: 'Book 4', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
+    // Tutored long ago, as SRP's Books and Courses marks it (Facilitated): every section of Book 1 counts as tutored.
+    srp('1', { role: 'tutor', studyItem: 'Book 1', endedOn: '2015-08-01', endedOnPrecision: 'MONTH' }),
+    // Where a part stands on SRP's page (Q47): Book 1 being repeated, Book 2 in progress.
+    srp('1', { studyItem: 'Book 1', status: 'REPEATING' }),
+    srp('2', { studyItem: 'Book 2', status: 'IN_PROGRESS', completed: false }),
+    srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),
+    srp(null, { source: 'srpActivity', studyItem: 'Spiritual Empowerment of Junior Youth', localityName: 'Riverbend', completed: false }),
+  ];
+  const mine = occasions(personId);
+  const meOn = (c: StoredCircle) => on(c, personId);
+  const studied = new Set(mine.flatMap(o => o.g.sectionIds));
+  // SRP's records (#652): a completed circle Sam tutored, or was marked completed in, counts its sections; the latest wins.
+  const records = new Map<string, StudyRecordRef>();
+  const ended = CIRCLES.filter(x => x.completed && meOn(x)).sort((a, b) => (a.completedOn ?? '').localeCompare(b.completedOn ?? ''));
+  for (const c of ended.filter(x => meOn(x)!.marked !== false)) {
+    const book = BOOKS.find(b => b.key === c.bookKey);
+    for (const sec of book ? sectionsOfBook(book, c.unitNumber) : []) {
+      records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null, endedOnPrecision: c.completedOnPrecision ?? null });
+    }
+  }
+  // Tutored with no gathering here (cn #692): a completed book they tutored with their own part marked completed (a
+  // tutor who left counts only by the gatherings they were ticked at), of a roster or of SRP's own record.
+  const tutoredByRecord = new Set<string>();
+  const tutoredBooks = [
+    ...ended.filter(c => meOn(c)!.role === 'tutor' && meOn(c)!.marked !== false && !meOn(c)!.left).map(c => ({ bookKey: c.bookKey, unitNumber: c.unitNumber })),
+    ...srpRecords.filter(x => x.record.role === 'tutor' && x.record.completed).map(x => ({ bookKey: x.bookKey, unitNumber: x.record.unitNumber })),
+  ];
+  for (const { bookKey, unitNumber } of tutoredBooks) {
+    const book = BOOKS.find(b => b.key === bookKey);
+    for (const sec of book ? sectionsOfBook(book, unitNumber) : []) tutoredByRecord.add(sec.id);
+  }
+  const tutoredHere = new Set(mine.filter(o => o.tutored).flatMap(o => o.g.sectionIds));
+  for (const { bookKey, record: r } of srpRecords.filter(x => x.record.completed && x.bookKey)) {
+    const book = BOOKS.find(b => b.key === bookKey);
+    for (const sec of book ? sectionsOfBook(book, r.unitNumber) : []) {
+      if (!records.has(sec.id)) records.set(sec.id, { circleTitle: null, role: r.role, endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision });
+    }
+  }
+  return {
+    circles: CIRCLES.filter(meOn).map(c => studyCircle(c, personId)),
+    books: BOOKS.map(b => ({
+      book: bookRef(b),
+      records: ended.filter(c => c.bookKey === b.key).map((c): StudyRecord => ({
+        circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
+        endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null, status: null,
+      })).concat(srpRecords.filter(r => r.bookKey === b.key).map(r => r.record)),
+      sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
+        ...s, studied: studied.has(s.id) || records.has(s.id) || tutoredByRecord.has(s.id),
+        facilitated: tutoredHere.has(s.id) || tutoredByRecord.has(s.id), facilitatedFromRecords: !tutoredHere.has(s.id) && tutoredByRecord.has(s.id),
+        fromRecords: !studied.has(s.id) && records.has(s.id), record: studied.has(s.id) ? null : records.get(s.id) ?? null,
+        occasions: mine.filter(o => o.g.sectionIds.includes(s.id)).sort((x, y) => y.g.date.localeCompare(x.g.date)).map(({ g, circle, tutored }) => ({
+          date: g.date, circleId: circle.id, circleTitle: circle.title, tutorNames: tutors(circle).map(m => m.name),
+          role: tutored ? 'tutor' as const : 'participant' as const, gatheringId: g.id, note: g.note || null,
+        })),
+      })),
+    })),
+    unmatched: srpRecords.filter(r => !r.bookKey).map(r => r.record),
+  };
 }
 
 export const madeUp: TutorData = {
@@ -454,38 +528,17 @@ export const madeUp: TutorData = {
   getProgress: async personId => {
     const displayName = visibleParticipant(personId);
     const own = participantOf(myCircles(), personId);
-    const studied = occasions(personId);
-    const studiedIds = unique(studied.flatMap(o => o.g.sectionIds));
-    const bookKeys = unique([
-      ...studied.map(o => o.circle.bookKey),
-      ...CIRCLES.filter(c => !c.completed && c.members.some(m => m.personId === personId)).map(c => c.bookKey),
-    ]);
+    const about = notesAbout(personId);
     return {
       // Contact details and adding notes for the caller's own participants only.
       individualId: personId, displayName, inSrp: inSrp(personId), contact: own ? CONTACTS[personId] ?? { address: null, phones: [], emails: [] } : null,
-      canAddNote: own, notes: notesAbout(personId),
-      books: BOOKS.filter(b => bookKeys.includes(b.key)).map(b => {
-        const sections = sectionsOfBook(b).filter(s => !s.retired || studiedIds.includes(s.id))
-          .map(section => ({ section, studied: studiedIds.includes(section.id) }));
-        return { book: bookRef(b), sectionsSetUp: b.units.length > 0, studiedCount: sections.filter(s => s.studied).length, sections };
-      }),
+      canAddNote: own, notes: about,
+      // Their study as My study shows Sam's (#87); the ✎ marks the notes about them.
+      study: { ...studyOf(personId), notes: about.flatMap(n => (n.section ? [{ sectionId: n.section.id, text: n.text, updatedAt: n.createdAt }] : [])) },
     };
   },
 
-  getSectionDetail: async (personId, id) => {
-    const displayName = visibleParticipant(personId);
-    const { book, ...section } = sectionRef(id);
-    return {
-      individualId: personId, displayName, book, section, canAddNote: participantOf(myCircles(), personId),
-      times: occasions(personId).filter(o => o.g.sectionIds.includes(id))
-        .sort((a, b) => b.g.date.localeCompare(a.g.date))
-        .map(({ g, circle, tutored }) => ({
-          date: g.date, tutored, circleTitle: circle.title, tutorNames: tutors(circle).map(m => m.name),
-          gatheringId: visibleCircles().includes(circle) ? g.id : null,
-        })),
-      notes: notesAbout(personId).filter(n => n.section?.id === id),
-    };
-  },
+
 
   saveGathering: async (input: GatheringInput) => {
     failIfAsked(input.note);
@@ -543,83 +596,18 @@ export const madeUp: TutorData = {
     accompanies() ? CIRCLES.filter(c => tutors(c).some(m => m.personId === individualId)).map(overview) : [],
 
   // Asked for only when none was, as cluster-notebook asks none within a day of the last.
-  checkMyStudyInSrp: async () => {
-    const queued = store.srpCheckAskedAt === null;
-    if (queued) store.srpCheckAskedAt = Date.now();
-    return srpCheck(queued);
+  checkMyStudyInSrp: async (individualId = ME) => {
+    if (individualId !== ME) visibleParticipant(individualId);
+    const queued = !(individualId in store.srpCheckAskedAt);
+    if (queued) store.srpCheckAskedAt[individualId] = Date.now();
+    return srpCheck(individualId, queued);
   },
-  getMySrpCheck: async () => srpCheck(false),
+  getMySrpCheck: async (individualId = ME) => {
+    if (individualId !== ME) visibleParticipant(individualId);
+    return srpCheck(individualId, false);
+  },
 
-  getMyStudy: async () => {
-    // Sam's own SRP record (Q35 C): a Grade 2 circle at a locality not read here, a Book 4 of no activity, and two
-    // that match no book.
-    const srp = (bookKey: string | null, more: Partial<StudyRecord>): { bookKey: string | null; record: StudyRecord } => ({ bookKey, record: {
-      circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null,
-      source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, status: null, ...more,
-    } });
-    // Only once a check is done, as cluster-notebook has them only after one.
-    const srpRecords = !srpCheckDone() ? [] : [
-      srp('3-BR1', { source: 'srpActivity', studyItem: 'Grade 2', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }),
-      srp('4', { studyItem: 'Book 4', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
-      // Tutored long ago, as SRP's Books and Courses marks it (Facilitated): every section of Book 1 counts as tutored.
-      srp('1', { role: 'tutor', studyItem: 'Book 1', endedOn: '2015-08-01', endedOnPrecision: 'MONTH' }),
-      // Where a part stands on SRP's page (Q47): Book 1 being repeated, Book 2 in progress.
-      srp('1', { studyItem: 'Book 1', status: 'REPEATING' }),
-      srp('2', { studyItem: 'Book 2', status: 'IN_PROGRESS', completed: false }),
-      srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),
-      srp(null, { source: 'srpActivity', studyItem: 'Spiritual Empowerment of Junior Youth', localityName: 'Riverbend', completed: false }),
-    ];
-    const mine = occasions(ME);
-    const studied = new Set(mine.flatMap(o => o.g.sectionIds));
-    // SRP's records (#652): a completed circle Sam tutored, or was marked completed in, counts its sections; the latest wins.
-    const records = new Map<string, StudyRecordRef>();
-    const ended = CIRCLES.filter(x => x.completed && meOn(x)).sort((a, b) => (a.completedOn ?? '').localeCompare(b.completedOn ?? ''));
-    for (const c of ended.filter(x => meOn(x)!.marked !== false)) {
-      const book = BOOKS.find(b => b.key === c.bookKey);
-      for (const sec of book ? sectionsOfBook(book, c.unitNumber) : []) {
-        records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null, endedOnPrecision: c.completedOnPrecision ?? null });
-      }
-    }
-    // Tutored with no gathering here (cn #692): a completed book they tutored with their own part marked completed (a
-    // tutor who left counts only by the gatherings they were ticked at), of a roster or of SRP's own record.
-    const tutoredByRecord = new Set<string>();
-    const tutoredBooks = [
-      ...ended.filter(c => meOn(c)!.role === 'tutor' && meOn(c)!.marked !== false && !meOn(c)!.left).map(c => ({ bookKey: c.bookKey, unitNumber: c.unitNumber })),
-      ...srpRecords.filter(x => x.record.role === 'tutor' && x.record.completed).map(x => ({ bookKey: x.bookKey, unitNumber: x.record.unitNumber })),
-    ];
-    for (const { bookKey, unitNumber } of tutoredBooks) {
-      const book = BOOKS.find(b => b.key === bookKey);
-      for (const sec of book ? sectionsOfBook(book, unitNumber) : []) tutoredByRecord.add(sec.id);
-    }
-    const tutoredHere = new Set(mine.filter(o => o.tutored).flatMap(o => o.g.sectionIds));
-    for (const { bookKey, record: r } of srpRecords.filter(x => x.record.completed && x.bookKey)) {
-      const book = BOOKS.find(b => b.key === bookKey);
-      for (const sec of book ? sectionsOfBook(book, r.unitNumber) : []) {
-        if (!records.has(sec.id)) records.set(sec.id, { circleTitle: null, role: r.role, endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision });
-      }
-    }
-    return {
-      circles: CIRCLES.filter(meOn).map(studyCircle),
-      books: BOOKS.map(b => ({
-        book: bookRef(b),
-        records: ended.filter(c => c.bookKey === b.key).map((c): StudyRecord => ({
-          circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
-          endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null, status: null,
-        })).concat(srpRecords.filter(r => r.bookKey === b.key).map(r => r.record)),
-        sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
-          ...s, studied: studied.has(s.id) || records.has(s.id) || tutoredByRecord.has(s.id),
-          facilitated: tutoredHere.has(s.id) || tutoredByRecord.has(s.id), facilitatedFromRecords: !tutoredHere.has(s.id) && tutoredByRecord.has(s.id),
-          fromRecords: !studied.has(s.id) && records.has(s.id), record: studied.has(s.id) ? null : records.get(s.id) ?? null,
-          occasions: mine.filter(o => o.g.sectionIds.includes(s.id)).sort((x, y) => y.g.date.localeCompare(x.g.date)).map(({ g, circle, tutored }) => ({
-            date: g.date, circleId: circle.id, circleTitle: circle.title, tutorNames: tutors(circle).map(m => m.name),
-            role: tutored ? 'tutor' as const : 'participant' as const, gatheringId: g.id, note: g.note || null,
-          })),
-        })),
-      })),
-      notes: Object.entries(store.myNotes).map(([id, n]) => ({ sectionId: id, ...n })),
-      unmatched: srpRecords.filter(r => !r.bookKey).map(r => r.record),
-    };
-  },
+  getMyStudy: async () => ({ ...studyOf(ME), notes: Object.entries(store.myNotes).map(([id, n]) => ({ sectionId: id, ...n })) }),
 
   getMyCircle: async id => {
     const c = find(CIRCLES, circle => circle.id === id && !!meOn(circle));

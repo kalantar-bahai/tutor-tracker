@@ -6,13 +6,14 @@ import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection
 import { bookHistory, bookLabel, circleSections, countOf, nowOn, recordFacts, recordSections, type BookCount } from '@/lib/myStudy';
 import StudyHistoryRow from './StudyHistoryRow';
 import { unitsOf } from '@/lib/sections';
+import { MINE, studyLinks, type StudyOwner } from '@/lib/studyLinks';
 import Card from './Card';
 import { useText } from './useText';
 
 /** A book of My study, opened below the tiles (#87): in the address, so Back closes it and a link reopens it. */
-export const bookHref = (key: string) => `/?tab=study&book=${encodeURIComponent(key)}` as const;
+export const bookHref = (key: string) => studyLinks(MINE).book(key);
 /** My study with no book open. */
-export const STUDY_HREF = '/?tab=study';
+export const STUDY_HREF = studyLinks(MINE).base;
 
 /** The corner dot of a book they are on now (#87): blue studying, orange tutoring. */
 const NOW_DOT = { studying: 'bg-[#2b6cb0]', tutoring: 'bg-[#c05621]' } as const;
@@ -30,8 +31,11 @@ const SQUARE: Record<BookCount['state'], string> = {
  * are on one of its circles now (#87). A square opens its book below (`chosen`, ringed). Under them, what their record
  * has that matches no book (Q287), and the check of their own SRP record (Q35 B).
  */
-export function AllBooks({ study, chosen = null, check = false }: { study: MyStudy; chosen?: string | null; check?: boolean }) {
+export function AllBooks({ study, chosen = null, check = false, owner = MINE, inSrp = true }: {
+  study: MyStudy; chosen?: string | null; check?: boolean; owner?: StudyOwner; inSrp?: boolean;
+}) {
   const t = useTranslations('study');
+  const links = studyLinks(owner);
   const text = useText();
   const nows = new Map(study.books.map(b => [b.book.key, nowOn(study.circles, b.book.key)]));
   return (
@@ -47,7 +51,7 @@ export function AllBooks({ study, chosen = null, check = false }: { study: MyStu
             const open = b.book.key === chosen;
             return (
               <li key={b.book.key} className="relative">
-                <Link href={open ? STUDY_HREF : bookHref(b.book.key)} scroll={false} aria-label={label} title={label}
+                <Link href={open ? links.base : links.book(b.book.key)} scroll={false} aria-label={label} title={label}
                   aria-current={open ? 'true' : undefined}
                   style={count.state === 'part' ? {
                     background: `linear-gradient(to top, #2c5282 ${count.percent}%, #ebf4ff 0)`, color: count.percent >= 50 ? 'white' : '#1a365d',
@@ -91,7 +95,7 @@ export function AllBooks({ study, chosen = null, check = false }: { study: MyStu
         </div>
       ))}
       {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
-      {check && <MyStudyCheck />}
+      {check && <MyStudyCheck person={owner.kind === 'person' ? owner.id : undefined} inSrp={inSrp} />}
     </Card>
   );
 }
@@ -101,8 +105,9 @@ const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompl
   : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
 
 /** A book opened below the squares (#87): its name with × to close it, its progress, its sections, and its history. */
-export function BookPanel({ study, book }: { study: MyStudy; book: MyStudyBook }) {
+export function BookPanel({ study, book, owner = MINE }: { study: MyStudy; book: MyStudyBook; owner?: StudyOwner }) {
   const t = useTranslations('study');
+  const links = studyLinks(owner);
   const text = useText();
   const name = text.heading({ title: '', book: book.book, unitNumber: null });
   const count = countOf(book);
@@ -112,7 +117,7 @@ export function BookPanel({ study, book }: { study: MyStudy; book: MyStudyBook }
       <section aria-label={name} className="flex flex-col gap-2 rounded-[10px] border border-[#e2e8f0] bg-white py-2 pl-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[17px] font-semibold">{name}</h2>
-          <Link href={STUDY_HREF} scroll={false} aria-label={t('closeBook', { book: name })}
+          <Link href={links.base} scroll={false} aria-label={t('closeBook', { book: name })}
             className="flex h-11 w-11 shrink-0 items-center justify-center text-[20px] text-[#4a5568]">×</Link>
         </div>
         {count.total > 0 && (
@@ -127,8 +132,8 @@ export function BookPanel({ study, book }: { study: MyStudy; book: MyStudyBook }
           </p>
         )}
       </section>
-      <BookSections book={book} notes={study.notes} />
-      <BookHistory circles={study.circles} book={book} />
+      <BookSections book={book} notes={study.notes} owner={owner} />
+      <BookHistory circles={study.circles} book={book} owner={owner} />
     </>
   );
 }
@@ -191,8 +196,9 @@ export function CircleFacts({ circle }: { circle: MyStudyCircle }) {
 }
 
 /** The book's sections by unit: dark where studied in any circle, ✎ where they have a note. */
-export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySectionNote[] }) {
+export function BookSections({ book, notes, owner = MINE }: { book: MyStudyBook; notes: MySectionNote[]; owner?: StudyOwner }) {
   const t = useTranslations('study');
+  const links = studyLinks(owner);
   const tProgress = useTranslations('progress');
   const noted = new Set(notes.filter(n => n.text.trim()).map(n => n.sectionId));
   const studied = new Set(book.sections.filter(s => s.studied).map(s => s.id));
@@ -210,7 +216,7 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
               </h3>
               <div className="grid grid-cols-8 gap-1">
                 {u.sections.map(s => (
-                  <Link key={s.id} href={`/study/sections/${encodeURIComponent(s.id)}`}
+                  <Link key={s.id} href={links.section(s.id)}
                     aria-label={t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)), facilitated: String(tutored.has(s.id)), noted: String(noted.has(s.id)) })}
                     className={`cell h-9 rounded-md text-[13px] ${studied.has(s.id) ? 'cell-on' : ''}`}>
                     {s.number}
@@ -224,7 +230,7 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
           <div className="legend" aria-hidden="true">
             <span><i className="cell cell-on" />{tProgress('legendStudied')}</span>
             <span><i className="cell cell-on"><span className="absolute inset-x-0 bottom-0 h-[4px] border-t border-white bg-[#c05621]" /></i>{t('legendFacilitated')}</span>
-            <span><i className="cell" /><span className="-ml-1 text-[11px]">✎</span>{t('yourNotes')}</span>
+            <span><i className="cell" /><span className="-ml-1 text-[11px]">✎</span>{t(owner.kind === 'mine' ? 'yourNotes' : 'notes')}</span>
             <span><i className="cell" />{tProgress('legendNot')}</span>
           </div>
         </div>
@@ -268,8 +274,9 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
  * "As a tutor" (#87): each gathering where they tutored a section, with its date, its circle and its note (only where
  * the viewer may read it: cluster-notebook leaves it out otherwise); "Tutored" for one counted by a record alone.
  */
-export function TutoredWhen({ section }: { section: MyStudySection }) {
+export function TutoredWhen({ section, owner = MINE }: { section: MyStudySection; owner?: StudyOwner }) {
   const t = useTranslations('study');
+  const links = studyLinks(owner);
   const text = useText();
   const occasions = section.occasions.filter(o => o.role === 'tutor');
   // Counted by a completed book they tutored, with no gathering: that circle and its end date, when known.
@@ -286,9 +293,9 @@ export function TutoredWhen({ section }: { section: MyStudySection }) {
       {occasions.length === 0 && !record && <p className="p-4 text-[15px]">{t(section.facilitatedFromRecords ? 'tutoredOnly' : 'notTutored')}</p>}
       {occasions.map((o, i) => (
         <div key={`${o.circleId}-${o.date}-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          <Link href={`/study/circles/${encodeURIComponent(o.circleId)}`} className="text-[15px] text-[#2b6cb0]">
-            {t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}
-          </Link>
+          {links.circle(o.circleId)
+            ? <Link href={links.circle(o.circleId)!} className="text-[15px] text-[#2b6cb0]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</Link>
+            : <span className="text-[15px]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</span>}
           {o.note && <p className="whitespace-pre-line text-[13px] text-[#4a5568]">{o.note}</p>}
         </div>
       ))}
@@ -301,8 +308,9 @@ export function TutoredWhen({ section }: { section: MyStudySection }) {
  * part, the place, the book and dates, a tutor's "6 of 8 completed", and where a record comes from. A circle they can
  * see opens; one only taken part in, not completed, is grey.
  */
-export function BookHistory({ circles, book }: { circles: MyStudyCircle[]; book: MyStudyBook }) {
+export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyCircle[]; book: MyStudyBook; owner?: StudyOwner }) {
   const t = useTranslations();
+  const links = studyLinks(owner);
   const studyItem = (unit: number | null) => {
     const name = t('text.book', { book: book.book.number });
     return unit === null ? name : t('text.bookUnit', { book: name, unit });
@@ -312,8 +320,8 @@ export function BookHistory({ circles, book }: { circles: MyStudyCircle[]; book:
   // activityLines puts current ones first; keep each line with its entry.
   const ordered = [...entries.filter(e => e.record.current), ...entries.filter(e => !e.record.current)];
   return (
-    <Card title={t('study.yourCircles')}>
-      {ordered.length === 0 && <p className="p-4 text-[15px]">{t('study.noCircles')}</p>}
+    <Card title={t(owner.kind === 'mine' ? 'study.yourCircles' : 'study.theirCircles')}>
+      {ordered.length === 0 && <p className="p-4 text-[15px]">{t(owner.kind === 'mine' ? 'study.noCircles' : 'study.noTheirCircles')}</p>}
       <ul>
         {ordered.map((e, i) => {
           const c = e.circle;
@@ -321,8 +329,8 @@ export function BookHistory({ circles, book }: { circles: MyStudyCircle[]; book:
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
-                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? `/study/circles/${encodeURIComponent(c.id)}` : undefined} circleTitle={c?.title}
-                cells={c ? circleSections(book, c.id) : e.recordOf ? recordSections(book, e.recordOf) : []} />
+                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id) ?? undefined : undefined} circleTitle={c?.title}
+                cells={(c ? circleSections(book, c.id) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
             </li>
           );
         })}

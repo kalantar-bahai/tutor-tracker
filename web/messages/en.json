@@ -359,7 +359,10 @@
     "tutoredIn": "{circle}, {date}",
     "circleSections": "Sections in {circle}",
     "openCircle": "Open {circle}",
-    "legendStudiedHere": "studied"
+    "legendStudiedHere": "studied",
+    "notes": "Notes",
+    "theirCircles": "Circles for this book",
+    "noTheirCircles": "None of their circles is for this book."
   },
   "picker": {
     "age": {

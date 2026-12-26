@@ -1,11 +1,12 @@
 'use client';
 
 import { ActivityRecordRow, type ActivityLine } from '@kalantar-bahai/activity-ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-export type CircleCell = { id: string; unitNumber: number; number: number; studied: boolean; tutored: boolean };
+export type CircleCell = { id: string; href: string; unitNumber: number; number: number; studied: boolean; tutored: boolean };
 
 /**
  * One row of a book's history (#87): activity-ui's row, which opens to the sections of that circle alone, blue where
@@ -25,7 +26,7 @@ export default function StudyHistoryRow({ line, count, note, done, circleHref, c
           {cells.length > 0 && (
             <div className="grid grid-cols-8 gap-1" role="group" aria-label={t('circleSections', { circle: circleTitle ?? line.title })}>
               {cells.map(c => (
-                <Link key={c.id} href={`/study/sections/${encodeURIComponent(c.id)}`}
+                <Link key={c.id} href={c.href as Route}
                   aria-label={`${c.unitNumber}.${c.number}: ${[c.studied && t('legendStudiedHere'), c.tutored && t('legendFacilitated')].filter(Boolean).join(', ')}`}
                   className={`cell h-8 rounded-md text-[12px] ${c.studied ? 'cell-on' : ''}`}>
                   {c.unitNumber}.{c.number}
@@ -34,7 +35,7 @@ export default function StudyHistoryRow({ line, count, note, done, circleHref, c
               ))}
             </div>
           )}
-          {circleHref && <Link href={circleHref as `/study/circles/${string}`} className="flex min-h-11 items-center text-[13px] text-[#2b6cb0]">{t('openCircle', { circle: circleTitle ?? line.title })} ›</Link>}
+          {circleHref && <Link href={circleHref as Route} className="flex min-h-11 items-center text-[13px] text-[#2b6cb0]">{t('openCircle', { circle: circleTitle ?? line.title })} ›</Link>}
         </div>
       )}
     </>

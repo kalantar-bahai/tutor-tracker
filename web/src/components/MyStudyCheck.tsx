@@ -3,10 +3,9 @@
 import { ActivityUiProvider, HistoryStatus, usePersonCheck } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { ME } from '@/lib/activityClient';
 import { useTutorActivityUi } from './ActivitySlots';
 
-/** The check is always of the caller's own record (cluster-notebook takes it from the session), so any fixed id will do. */
-const ME = 'me';
 
 /**
  * My study's check of the person's own SRP record (Q35 B): asked for once when My study opens, then read every 15 s
@@ -14,13 +13,14 @@ const ME = 'me';
  * 5 min ago", "Couldn't check." with Try again). Once a check it waited for is done, the page is read again once, so
  * what it found shows in place; this component keeps its state through that, so it doesn't ask again.
  */
-export default function MyStudyCheck() {
+export default function MyStudyCheck({ person, inSrp = true }: { person?: string; inSrp?: boolean }) {
   const ui = useTutorActivityUi();
-  return <ActivityUiProvider value={ui}><CheckLine /></ActivityUiProvider>;
+  return <ActivityUiProvider value={ui}><CheckLine person={person ?? ME} inSrp={inSrp} /></ActivityUiProvider>;
 }
 
-function CheckLine() {
-  const check = usePersonCheck(ME, true, true);
+// Another person's (#87): asked when their page opens; cluster-notebook asks SRP at most once a day for each person.
+function CheckLine({ person, inSrp }: { person: string; inSrp: boolean }) {
+  const check = usePersonCheck(person, inSrp, true);
   const router = useRouter();
   const waited = useRef(false);
   const status = check.state.s?.status;

@@ -35,25 +35,6 @@ const GATHERING = gql('Gathering', `query Gathering($id: String!) {
   }
 }`);
 
-// myStudyCircles gives the titles of the caller's circles, for notes written before the person studied in one.
-const PARTICIPANT_PROGRESS = gql('ParticipantProgress', `query ParticipantProgress($id: String!) {
-  participantProgress(individualId: $id) {
-    individualId displayName inSrp canAddNote contact { address phones emails }
-    books { book { ${BOOK} } sectionsSetUp studiedCount sections { studied section { ${SECTION} } occasions { circleId circleTitle } } }
-    notes { ${NOTE} }
-  }
-  myStudyCircles { id title }
-}`);
-
-const PARTICIPANT_SECTION = gql('ParticipantSection', `query ParticipantSection($id: String!, $sectionId: String!) {
-  participantSection(individualId: $id, sectionId: $sectionId) {
-    individualId displayName canAddNote book { ${BOOK} } section { ${SECTION} }
-    occasions { date role circleId circleTitle tutors gatheringId }
-    notes { ${NOTE} }
-  }
-  myStudyCircles { id title }
-}`);
-
 // The Accompanying lists (cluster-notebook #602).
 const CAN_ACCOMPANY = gql('CanAccompany', 'query CanAccompany { canAccompany }');
 
@@ -255,17 +236,34 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
 // My study (cluster-notebook #618).
 const SUMMARY = `${CIRCLE_OVERVIEW} completedOn startedOnPrecision completedOnPrecision participantsCompleted participantsOnLastBook`;
 
+// A person's study (#72, cn #692): each book's sections, studied and tutored, with the gatherings behind each, and its records.
+const STUDY_RECORD = 'circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status';
+const STUDY_BOOK = `book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note } }
+      records { ${STUDY_RECORD} }`;
+
 const MY_STUDY = gql('MyStudy', `query MyStudy {
   myStudy {
     circles { circle { ${SUMMARY} } role current }
-    books {
-      book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note } }
-      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status }
-    }
-    unmatchedRecords { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status }
+    books { ${STUDY_BOOK} }
+    unmatchedRecords { ${STUDY_RECORD} }
   }
   mySectionNotes { sectionId text updatedAt }
 }`);
+
+// Another person's study (#87): the same as My study, under participantProgress's gate, with notes about them (never
+// their own StudyNotes). myStudyCircles gives the titles of the caller's circles, for notes written before the person
+// studied in one.
+const PARTICIPANT_PROGRESS = gql('ParticipantProgress', `query ParticipantProgress($id: String!) {
+  participantProgress(individualId: $id) {
+    individualId displayName inSrp canAddNote contact { address phones emails }
+    circles { circle { ${SUMMARY} } role current }
+    books { ${STUDY_BOOK} }
+    unmatchedRecords { ${STUDY_RECORD} }
+    notes { ${NOTE} }
+  }
+  myStudyCircles { id title }
+}`);
+
 
 const MY_CIRCLE = gql('MyCircle', `query MyCircle($id: String!) {
   myCircle(id: $id) {
@@ -280,8 +278,11 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
 }`);
 
 const SRP_CHECK = 'status requestedAt checkedAt retryAfter held queued';
-const CHECK_MY_STUDY_IN_SRP = gql('CheckMyStudyInSrp', `mutation CheckMyStudyInSrp {
-  checkMyStudyInSrp { ${SRP_CHECK} }
+const CHECK_MY_STUDY_IN_SRP = gql('CheckMyStudyInSrp', `mutation CheckMyStudyInSrp($id: ID) {
+  checkMyStudyInSrp(individualId: $id) { ${SRP_CHECK} }
+}`);
+const PERSON_SRP_CHECK = gql('PersonSrpCheck', `query PersonSrpCheck($id: String!) {
+  participantProgress(individualId: $id) { srpCheck { ${SRP_CHECK} } }
 }`);
 const MY_SRP_CHECK = gql('MySrpCheck', `query MySrpCheck {
   myStudy { srpCheck { ${SRP_CHECK} } }
@@ -313,6 +314,24 @@ const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE
  * ended of those with a circle, else the latest of any (their own SRP record has none, Q35 C). Undated ones count as
  * earliest; among equals, the later listed.
  */
+type ApiStudy = {
+  circles: { circle: ApiSummary; role: string; current: boolean }[]; unmatchedRecords: ApiStudyRecord[];
+  books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; facilitated: boolean;
+    facilitatedFromRecords: boolean; section: SectionRef;
+    occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null; note: string | null }[] }[] }[];
+};
+
+/** A person's study, the caller's own (myStudy) or another's (participantProgress, #87), without its notes. */
+const study = (s: ApiStudy): Omit<MyStudy, 'notes'> => ({
+  circles: s.circles.map(c => myStudyCircle(c.circle, c.role, c.current)),
+  unmatched: s.unmatchedRecords.map(studyRecord),
+  books: s.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, facilitated, facilitatedFromRecords, occasions }) => ({
+    ...section, studied, facilitated, facilitatedFromRecords,
+    occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
+    fromRecords, record: fromRecords ? recordOf(b.records, section) : null,
+  })) })),
+});
+
 function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
   const covering = records.filter(x => x.completed && (x.unitNumber === null || x.unitNumber === section.unitNumber));
   const latest = (list: ApiStudyRecord[]) => list.reduce<ApiStudyRecord | undefined>((best, x) => (!best || (x.endedOn ?? '') >= (best.endedOn ?? '') ? x : best), undefined);
@@ -334,7 +353,6 @@ type ApiStudyCircle = Omit<ApiCircle, 'roster' | 'gatherings'> & {
   gatherings: { id: string; date: string; sectionIds: string[]; attendeeCount: number; note: string | null }[];
 };
 interface ApiNote { id: string; text: string; createdAt: string; authorName: string | null; circleId: string | null; sectionId: string | null }
-interface ApiOccasion { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null }
 interface Titled { id: string; title: string }
 
 const member = (m: ApiMember): Member => ({ ...m, role: m.role === 'facilitator' ? 'tutor' : 'participant' });
@@ -407,21 +425,8 @@ export function editInsteadOf(input: GatheringInput, error: unknown): GatheringI
 
 export const api: TutorData = {
   getMyStudy: async () => {
-    const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: {
-      circles: { circle: ApiSummary; role: string; current: boolean }[]; unmatchedRecords: ApiStudyRecord[];
-      books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; facilitated: boolean;
-        facilitatedFromRecords: boolean; section: SectionRef;
-        occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null; note: string | null }[] }[] }[];
-    } }>(MY_STUDY);
-    return {
-      circles: data.myStudy.circles.map(c => myStudyCircle(c.circle, c.role, c.current)), notes: data.mySectionNotes,
-      unmatched: data.myStudy.unmatchedRecords.map(studyRecord),
-      books: data.myStudy.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, facilitated, facilitatedFromRecords, occasions }) => ({
-        ...section, studied, facilitated, facilitatedFromRecords,
-        occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
-        fromRecords, record: fromRecords ? recordOf(b.records, section) : null,
-      })) })),
-    } satisfies MyStudy;
+    const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: ApiStudy }>(MY_STUDY);
+    return { ...study(data.myStudy), notes: data.mySectionNotes } satisfies MyStudy;
   },
 
   getMyCircle: async id => {
@@ -443,8 +448,10 @@ export const api: TutorData = {
   setMySectionNote: async (sectionId, text) =>
     (await request<{ setMySectionNote: MySectionNote | null }>(SET_MY_SECTION_NOTE, { sectionId, text })).setMySectionNote,
 
-  checkMyStudyInSrp: async () => (await request<{ checkMyStudyInSrp: MySrpCheck }>(CHECK_MY_STUDY_IN_SRP)).checkMyStudyInSrp,
-  getMySrpCheck: async () => (await request<{ myStudy: { srpCheck: MySrpCheck | null } }>(MY_SRP_CHECK)).myStudy.srpCheck,
+  checkMyStudyInSrp: async id => (await request<{ checkMyStudyInSrp: MySrpCheck }>(CHECK_MY_STUDY_IN_SRP, { id: id ?? null })).checkMyStudyInSrp,
+  getMySrpCheck: async id => (id === undefined
+    ? (await request<{ myStudy: { srpCheck: MySrpCheck | null } }>(MY_SRP_CHECK)).myStudy.srpCheck
+    : found((await request<{ participantProgress: { srpCheck: MySrpCheck | null } | null }>(PERSON_SRP_CHECK, { id })).participantProgress).srpCheck),
 
   getCircleStarts: async () => {
     const data = await request<{ circleCreatePlaces: ApiStudyPlace[]; circleCreateAreas: ApiCreateArea[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);
@@ -550,11 +557,8 @@ export const api: TutorData = {
   },
 
   getProgress: async individualId => {
-    const data = await request<{ myStudyCircles: Titled[]; participantProgress: {
-      individualId: string; displayName: string; inSrp: boolean; canAddNote: boolean; contact: Progress['contact'];
-      books: { book: BookRef; sectionsSetUp: boolean; studiedCount: number;
-        sections: { studied: boolean; section: SectionRef; occasions: { circleId: string; circleTitle: string }[] }[] }[];
-      notes: ApiNote[];
+    const data = await request<{ myStudyCircles: Titled[]; participantProgress: ApiStudy & {
+      individualId: string; displayName: string; inSrp: boolean; canAddNote: boolean; contact: Progress['contact']; notes: ApiNote[];
     } | null }>(PARTICIPANT_PROGRESS, { id: individualId });
     const p = found(data.participantProgress);
     const titles = new Map(data.myStudyCircles.map(c => [c.id, c.title]));
@@ -565,29 +569,14 @@ export const api: TutorData = {
         for (const o of s.occasions) titles.set(o.circleId, o.circleTitle);
       }
     }
+    const about = notes(p.notes, titles, sections);
     return {
-      individualId: p.individualId, displayName: p.displayName, inSrp: p.inSrp, contact: p.contact, canAddNote: p.canAddNote,
-      books: p.books.map(b => ({ ...b, sections: b.sections.map(({ section, studied }) => ({ section, studied })) })),
-      notes: notes(p.notes, titles, sections),
+      individualId: p.individualId, displayName: p.displayName, inSrp: p.inSrp, contact: p.contact, canAddNote: p.canAddNote, notes: about,
+      // The ✎ on a section: a note about them there.
+      study: { ...study(p), notes: about.flatMap(n => (n.section ? [{ sectionId: n.section.id, text: n.text, updatedAt: n.createdAt }] : [])) },
     };
   },
 
-  getSectionDetail: async (individualId, sectionId) => {
-    const data = await request<{ myStudyCircles: Titled[]; participantSection: {
-      individualId: string; displayName: string; canAddNote: boolean; book: BookRef; section: SectionRef;
-      occasions: ApiOccasion[]; notes: ApiNote[];
-    } | null }>(PARTICIPANT_SECTION, { id: individualId, sectionId });
-    const p = found(data.participantSection);
-    const titles = new Map(data.myStudyCircles.map(c => [c.id, c.title]));
-    for (const o of p.occasions) titles.set(o.circleId, o.circleTitle);
-    return {
-      individualId: p.individualId, displayName: p.displayName, canAddNote: p.canAddNote, book: p.book, section: p.section,
-      times: p.occasions.map(o => ({
-        date: o.date, tutored: o.role === 'facilitator', circleTitle: o.circleTitle, tutorNames: o.tutors, gatheringId: o.gatheringId,
-      })),
-      notes: notes(p.notes, titles, new Map([[p.section.id, { ...p.section, book: p.book }]])),
-    };
-  },
 
   saveGathering: async input => {
     try {
