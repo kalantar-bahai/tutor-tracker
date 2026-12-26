@@ -72,8 +72,8 @@ describe('a section counted by a completed book, with no gathering (#72; owner\'
 describe("a book's circles and records in one list (#72 A2)", () => {
   test('activity-ui rows: role and place, the book and dates, a tutor\'s count, the source; a circle opens; not completed is grey', () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [
-      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null },
-      { circleId: null, circleTitle: null, role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null },
+      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },
+      { circleId: null, circleTitle: null, role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null, status: null },
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     const [linden, unseen] = screen.getAllByRole('listitem');
@@ -106,7 +106,7 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
 
   test("a book's row: each date as precisely as SRP holds it (activity-ui #36)", () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'R' }, sections: [], records: [
-      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-01', endedOnPrecision: 'MONTH', source: 'roster', unitNumber: null, studyItem: null, localityName: null },
+      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-01', endedOnPrecision: 'MONTH', source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     expect(screen.getByRole('listitem').textContent).toContain('Feb 2, 2025 → May 2025 (completed)');
@@ -124,7 +124,7 @@ test("a book's sections counted with no gathering look like any studied, with no
 describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
   const srp = (more: Partial<StudyRecord>): StudyRecord => ({
     circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null, source: 'srpActivity',
-    unitNumber: null, studyItem: 'Book 1', localityName: null, ...more,
+    unitNumber: null, studyItem: 'Book 1', localityName: null, status: null, ...more,
   });
 
   test("in a book's list: its locality as the place, its date as precise as SRP's, no link and no note", () => {
@@ -143,11 +143,13 @@ describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
     const study = { circles: [], notes: [], books: [], unmatched: [
       srp({ studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }), srp({ studyItem: 'Spiritual Empowerment', completed: false }),
       srp({ studyItem: 'Undated', source: 'srpBook' }),
+      srp({ studyItem: 'Book 8', source: 'srpBook', role: 'tutor', completed: false, status: 'IN_PROGRESS' }),
     ] };
     show(<AllBooks study={study} />);
     expect(screen.getByText('Book 7 (pilot edition)').nextSibling?.textContent).toBe('completed 2019');
     expect(screen.getByText('Spiritual Empowerment').nextSibling?.textContent).toBe('not completed');
     expect(screen.getByText('Undated').nextSibling?.textContent).toBe('completed');
+    expect(screen.getByText('Book 8').nextSibling?.textContent).toBe('Facilitating now');
     expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['All books']);
     expect(screen.queryByRole('link')).toBeNull();
   });

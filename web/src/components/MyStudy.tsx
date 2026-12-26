@@ -82,7 +82,12 @@ export function AllBooks({ study, chosen = null, check = false }: { study: MyStu
       {study.unmatched.map((r, i) => (
         <div key={`unmatched-${i}`} className="flex flex-col gap-1 border-t border-[#edf2f7] px-4 py-3">
           <span className="text-[15px] font-semibold">{r.studyItem}</span>
-          <span className="text-[13px] text-[#4a5568]">{unmatchedState(r)}</span>
+          <span className="text-[13px] text-[#4a5568]">
+            {/* In progress or repeating, as SRP's page shows it (Q47), in place of the mark. */}
+            {r.status === 'IN_PROGRESS' || r.status === 'REPEATING'
+              ? t('recordFact', { role: r.role, state: r.status === 'REPEATING' ? 'repeating' : 'now', date: 'none' })
+              : unmatchedState(r)}
+          </span>
         </div>
       ))}
       {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
@@ -118,7 +123,7 @@ export function BookPanel({ study, book }: { study: MyStudy; book: MyStudyBook }
         )}
         {facts.length > 0 && (
           <p className="pr-4 text-[13px] text-[#4a5568]">
-            {facts.map(f => t('recordFact', { role: f.role, date: f.endedOn ? formatActivityDate(f.endedOn, f.precision ?? undefined) : 'none' })).join(' · ')}
+            {facts.map(f => t('recordFact', { role: f.role, state: f.state, date: f.endedOn ? formatActivityDate(f.endedOn, f.precision ?? undefined) : 'none' })).join(' · ')}
           </p>
         )}
       </section>

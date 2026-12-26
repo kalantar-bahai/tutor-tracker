@@ -94,15 +94,21 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
 
 /**
  * What the book's own records say (#87, owner's Q48 answer 2), with no word of where they come from: "Completed ·
- * Facilitated Aug 2015", each date as precisely as held. Only records of no circle here (the person's own SRP record):
+ * Facilitated Aug 2015", each date as precisely as held, or "Facilitating now", "Repeating". Only records of no circle here (the person's own SRP record):
  * a circle's own shows in the history.
  */
-export function recordFacts(book: MyStudyBook): { role: 'tutor' | 'participant'; endedOn: string | null; precision: StudyRecord['endedOnPrecision'] }[] {
-  const facts = book.records.filter(r => !r.circleId && r.completed && (r.source === 'srpBook' || r.source === 'srpActivity'))
-    .map(r => ({ role: r.role, endedOn: r.endedOn, precision: r.endedOnPrecision }));
+export type RecordFact = { role: 'tutor' | 'participant'; state: 'done' | 'now' | 'repeating'; endedOn: string | null; precision: StudyRecord['endedOnPrecision'] };
+
+export function recordFacts(book: MyStudyBook): RecordFact[] {
+  const facts = book.records.filter(r => !r.circleId && (r.source === 'srpBook' || r.source === 'srpActivity'))
+    .flatMap((r): RecordFact[] => {
+      // In place of the mark, as SRP's page shows it (Q47): "Facilitating now", "Repeating".
+      const state = r.status === 'REPEATING' ? 'repeating' : r.status === 'IN_PROGRESS' ? 'now' : r.completed ? 'done' : null;
+      return state ? [{ role: r.role, state, endedOn: state === 'done' ? r.endedOn : null, precision: r.endedOnPrecision }] : [];
+    });
   // Once each: SRP can list a book twice (an activity's item and the person's own).
   const seen = new Set<string>();
-  return facts.filter(f => { const k = `${f.role}|${f.endedOn}`; return !seen.has(k) && (seen.add(k), true); })
+  return facts.filter(f => { const k = `${f.role}|${f.state}|${f.endedOn}`; return !seen.has(k) && (seen.add(k), true); })
     .sort((a, b) => (a.role === b.role ? 0 : a.role === 'participant' ? -1 : 1));
 }
 

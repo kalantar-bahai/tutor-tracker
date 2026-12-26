@@ -260,9 +260,9 @@ const MY_STUDY = gql('MyStudy', `query MyStudy {
     circles { circle { ${SUMMARY} } role current }
     books {
       book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note } }
-      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName }
+      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status }
     }
-    unmatchedRecords { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName }
+    unmatchedRecords { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status }
   }
   mySectionNotes { sectionId text updatedAt }
 }`);
@@ -298,13 +298,13 @@ const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCi
 
 interface ApiStudyRecord {
   circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; endedOnPrecision: DatePrecision | null;
-  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null;
+  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null; status?: StudyRecord['status'];
 }
 
 const studyRecord = (r: ApiStudyRecord): StudyRecord => ({
   circleId: r.circle?.id ?? null, circleTitle: r.circle?.title ?? null, role: studyRole(r.role), completed: r.completed, endedOn: r.endedOn,
   endedOnPrecision: r.endedOnPrecision ?? null, source: SOURCES[r.source] ?? 'roster', unitNumber: r.unitNumber,
-  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null,
+  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null, status: r.status ?? null,
 });
 const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE: 'keptHere', SRP_ACTIVITY: 'srpActivity', SRP_BOOK: 'srpBook' };
 

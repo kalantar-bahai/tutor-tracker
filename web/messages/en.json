@@ -348,7 +348,7 @@
     "studiedBar": "Studied",
     "facilitatedBar": "Facilitated",
     "barCount": "{count} of {total}",
-    "recordFact": "{role, select, tutor {Facilitated} other {Completed}}{date, select, none {} other { {date}}}",
+    "recordFact": "{state, select, now {{role, select, tutor {Facilitating now} other {Studying now}}} repeating {Repeating} other {{role, select, tutor {Facilitated} other {Completed}}{date, select, none {} other { {date}}}}}",
     "sectionLabel": "Section {section}, {studied, select, true {studied} other {not yet}}{facilitated, select, true {, facilitated} other {}}{noted, select, true {, has a note} other {}}",
     "legendFacilitated": "facilitated",
     "asParticipant": "As a participant",

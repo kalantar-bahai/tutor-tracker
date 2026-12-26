@@ -555,7 +555,7 @@ export const madeUp: TutorData = {
     // that match no book.
     const srp = (bookKey: string | null, more: Partial<StudyRecord>): { bookKey: string | null; record: StudyRecord } => ({ bookKey, record: {
       circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null,
-      source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, ...more,
+      source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, status: null, ...more,
     } });
     // Only once a check is done, as cluster-notebook has them only after one.
     const srpRecords = !srpCheckDone() ? [] : [
@@ -563,6 +563,9 @@ export const madeUp: TutorData = {
       srp('4', { studyItem: 'Book 4', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
       // Tutored long ago, as SRP's Books and Courses marks it (Facilitated): every section of Book 1 counts as tutored.
       srp('1', { role: 'tutor', studyItem: 'Book 1', endedOn: '2015-08-01', endedOnPrecision: 'MONTH' }),
+      // Where a part stands on SRP's page (Q47): Book 1 being repeated, Book 2 in progress.
+      srp('1', { studyItem: 'Book 1', status: 'REPEATING' }),
+      srp('2', { studyItem: 'Book 2', status: 'IN_PROGRESS', completed: false }),
       srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),
       srp(null, { source: 'srpActivity', studyItem: 'Spiritual Empowerment of Junior Youth', localityName: 'Riverbend', completed: false }),
     ];
@@ -601,7 +604,7 @@ export const madeUp: TutorData = {
         book: bookRef(b),
         records: ended.filter(c => c.bookKey === b.key).map((c): StudyRecord => ({
           circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
-          endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null,
+          endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null, status: null,
         })).concat(srpRecords.filter(r => r.bookKey === b.key).map(r => r.record)),
         sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
           ...s, studied: studied.has(s.id) || records.has(s.id) || tutoredByRecord.has(s.id),

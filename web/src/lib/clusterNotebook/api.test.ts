@@ -393,7 +393,7 @@ describe('my study with SRP\'s records (#72)', () => {
         records: [record('Old', true, null, '2020-01-01'), record('Unit 2', true, 2, '2025-05-18'), record('Left', false, null), record(null, true, 3),
           { ...record(null, true, null, '2023-06-01'), source: 'SRP_ACTIVITY', studyItem: 'Book 1', localityName: 'Riverbend', endedOnPrecision: 'MONTH' }],
       }],
-      unmatchedRecords: [{ ...record(null, false, null), source: 'SRP_BOOK', studyItem: 'Book 7 (pilot)', localityName: null }],
+      unmatchedRecords: [{ ...record(null, false, null), source: 'SRP_BOOK', studyItem: 'Book 7 (pilot)', localityName: null, status: 'IN_PROGRESS' }],
     } });
     const study = await api.getMyStudy();
     expect(study.circles[0]).toMatchObject({
@@ -412,8 +412,10 @@ describe('my study with SRP\'s records (#72)', () => {
     ]);
     // Their own SRP record (Q35 C): SRP's name and locality; what matches no book, apart.
     expect(study.books[0].records[4]).toMatchObject({ studyItem: 'Book 1', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' });
-    expect(study.unmatched).toEqual([expect.objectContaining({ source: 'srpBook', studyItem: 'Book 7 (pilot)', completed: false, circleId: null })]);
-    expect(request.mock.calls[0][0]).toMatch(/unmatchedRecords \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName \}/);
-    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName \}/);
+    expect(study.unmatched).toEqual([expect.objectContaining({ source: 'srpBook', studyItem: 'Book 7 (pilot)', completed: false, circleId: null, status: 'IN_PROGRESS' })]);
+    // Left out (other records, or read before SRP gave it): null.
+    expect(study.books[0].records[4].status).toBeNull();
+    expect(request.mock.calls[0][0]).toMatch(/unmatchedRecords \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName status \}/);
+    expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName status \}/);
   });
 });

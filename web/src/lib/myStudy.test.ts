@@ -42,9 +42,9 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   const b: MyStudyBook = {
     ...studyBook('2', []),
     records: [
-      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1, studyItem: null, localityName: null },
-      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null },
-      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null },
+      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1, studyItem: null, localityName: null, status: null },
+      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null, status: null },
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },
     ],
   };
   const circles = [
@@ -66,13 +66,13 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
 
 test("a book's own records (#87): completed first, then facilitated, each once; a circle's own and those not completed left out", () => {
   const r = (role: 'tutor' | 'participant', endedOn: string | null, more: Partial<StudyRecord> = {}): StudyRecord => ({
-    circleId: null, circleTitle: null, role, completed: true, endedOn, endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, ...more,
+    circleId: null, circleTitle: null, role, completed: true, endedOn, endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status: null, ...more,
   });
   const b: MyStudyBook = { ...studyBook('2', []), records: [
     r('tutor', '2015-08-01'), r('participant', null), r('tutor', '2015-08-01', { source: 'srpActivity' }),
     r('participant', '2020-01-01', { circleId: 'c', source: 'roster' }), r('participant', '2019-01-01', { completed: false }),
   ] };
-  expect(recordFacts(b)).toEqual([{ role: 'participant', endedOn: null, precision: 'MONTH' }, { role: 'tutor', endedOn: '2015-08-01', precision: 'MONTH' }]);
+  expect(recordFacts(b)).toEqual([{ role: 'participant', state: 'done', endedOn: null, precision: 'MONTH' }, { role: 'tutor', state: 'done', endedOn: '2015-08-01', precision: 'MONTH' }]);
 });
 
 test("one circle's sections, and a record's (its unit, or the whole book) by its role", () => {
@@ -85,3 +85,12 @@ test("one circle's sections, and a record's (its unit, or the whole book) by its
   expect(recordSections(b, { unitNumber: null, role: 'participant', completed: false })).toEqual([]);
 });
 
+
+test("a part's status on SRP's page (Q47), in place of its mark: now, repeating; NONE or COMPLETED as the mark says", () => {
+  const r = (role: 'tutor' | 'participant', status: StudyRecord['status'], completed: boolean): StudyRecord => ({
+    circleId: null, circleTitle: null, role, completed, endedOn: '2020-03-01', endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status,
+  });
+  const facts = (records: StudyRecord[]) => recordFacts({ ...studyBook('2', []), records }).map(f => [f.role, f.state, f.endedOn]);
+  expect(facts([r('tutor', 'IN_PROGRESS', false), r('participant', 'REPEATING', true)])).toEqual([['participant', 'repeating', null], ['tutor', 'now', null]]);
+  expect(facts([r('participant', 'COMPLETED', true), r('tutor', 'NONE', false)])).toEqual([['participant', 'done', '2020-03-01']]);
+});

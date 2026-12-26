@@ -204,8 +204,8 @@ describe('studied and facilitated (#87, cn #692)', () => {
       section(3, { studied: true, facilitated: true, facilitatedFromRecords: true }), section(4),
     ],
     records: [
-      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2015-08-01', endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null },
-      { circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null, source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null },
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2015-08-01', endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status: null },
+      { circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null, source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status: null },
     ],
   };
 
@@ -223,6 +223,10 @@ describe('studied and facilitated (#87, cn #692)', () => {
     expect(screen.getByText('Studied').nextSibling?.nextSibling?.textContent).toBe('3 of 4');
     expect(screen.getByText('Facilitated').nextSibling?.nextSibling?.textContent).toBe('2 of 4');
     expect(screen.getByText('Completed · Facilitated Aug 2015')).toBeTruthy();
+    cleanup();
+    const now: MyStudyBook = { ...tutoredBook, records: tutoredBook.records.map((r, i) => ({ ...r, status: i ? 'REPEATING' : 'IN_PROGRESS', completed: i > 0 })) };
+    show(<BookPanel study={{ books: [now], notes: [], unmatched: [], circles: [] }} book={now} />);
+    expect(screen.getByText('Repeating · Facilitating now')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/SRP/);
   });
 

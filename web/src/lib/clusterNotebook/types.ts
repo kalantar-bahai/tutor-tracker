@@ -361,6 +361,11 @@ export interface StudyRecord {
   endedOnPrecision: DatePrecision | null; source: StudyRecordSource; unitNumber: number | null;
   /** The person's own SRP record (Q35 C): SRP's name for it ("Book 1"), and for an activity its locality. Null for a roster's. */
   studyItem: string | null; localityName: string | null;
+  /**
+   * Where a part of their own SRP Books and Courses record stands (cn #692, owner's Q47): IN_PROGRESS (attending, or
+   * facilitating now) and REPEATING (also completed) show in place of a mark. Null for other records, or read before SRP gave it.
+   */
+  status: 'NONE' | 'COMPLETED' | 'IN_PROGRESS' | 'REPEATING' | null;
 }
 /**
  * The check of the caller's own SRP record (Q35 B, cluster-notebook's MyStudySrpCheck). status null: never checked.
