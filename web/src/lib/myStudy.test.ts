@@ -79,7 +79,10 @@ test("one circle's sections, and a record's (its unit, or the whole book) by its
   const b = studyBook('2', [true, true, false]);
   b.sections[0].occasions = [{ date: 'd', circleId: 'a', circleTitle: 'A', tutorNames: [], role: 'tutor', gatheringId: null, note: null }];
   b.sections[1].occasions = [{ date: 'd', circleId: 'b', circleTitle: 'B', tutorNames: [], role: 'participant', gatheringId: null, note: null }];
-  expect(circleSections(b, 'a')).toEqual([{ id: '2-0', unitNumber: 1, number: 1, studied: false, tutored: true }]);
+  // The circle's whole unit, marked only where they had it there (#94); a circle with none of theirs opens to it blank.
+  expect(circleSections(b, { id: 'a', unitNumber: 1 }).map(s => [s.number, s.studied, s.tutored])).toEqual([[1, false, true], [2, false, false], [3, false, false]]);
+  expect(circleSections(b, { id: 'z', unitNumber: 1 }).every(s => !s.studied && !s.tutored)).toBe(true);
+  expect(circleSections(b, { id: 'z', unitNumber: 2 })).toEqual([]);
   expect(recordSections(b, { unitNumber: null, role: 'tutor', completed: true }).map(s => [s.number, s.tutored, s.studied])).toEqual([[1, true, false], [2, true, false], [3, true, false]]);
   expect(recordSections(b, { unitNumber: 2, role: 'participant', completed: true })).toEqual([]);
   expect(recordSections(b, { unitNumber: null, role: 'participant', completed: false })).toEqual([]);

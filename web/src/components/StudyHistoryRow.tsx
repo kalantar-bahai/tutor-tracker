@@ -27,7 +27,7 @@ export default function StudyHistoryRow({ line, count, note, done, circleHref, c
             <div className="grid grid-cols-8 gap-1" role="group" aria-label={t('circleSections', { circle: circleTitle ?? line.title })}>
               {cells.map(c => (
                 <Link key={c.id} href={c.href as Route}
-                  aria-label={`${c.unitNumber}.${c.number}: ${[c.studied && t('legendStudiedHere'), c.tutored && t('legendFacilitated')].filter(Boolean).join(', ')}`}
+                  aria-label={[`${c.unitNumber}.${c.number}`, [c.studied && t('legendStudiedHere'), c.tutored && t('legendFacilitated')].filter(Boolean).join(', ')].filter(Boolean).join(': ')}
                   className={`cell h-8 rounded-md text-[12px] ${c.studied ? 'cell-on' : ''}`}>
                   {c.unitNumber}.{c.number}
                   {c.tutored && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[4px] border-t border-white bg-[#c05621]" />}
