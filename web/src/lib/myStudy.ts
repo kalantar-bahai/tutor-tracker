@@ -21,20 +21,19 @@ export function countOf(book: MyStudyBook): BookCount {
   return { studied, total, state, percent: total ? Math.round((100 * studied) / total) : 0 };
 }
 
-/** On the roster now of an open circle for this book. */
-export function studyingNow(circles: MyStudyCircle[], bookKey: string): boolean {
-  return circles.some(c => c.book?.key === bookKey && !c.completed && c.current);
+/**
+ * On the roster now of an open circle for this book (#87): as its tutor ('tutoring', the orange dot) or as a participant
+ * ('studying', the blue one); tutoring first when both.
+ */
+export function nowOn(circles: MyStudyCircle[], bookKey: string): 'tutoring' | 'studying' | null {
+  const now = circles.filter(c => c.book?.key === bookKey && !c.completed && c.current);
+  return now.some(c => c.role === 'tutor') ? 'tutoring' : now.length ? 'studying' : null;
 }
 
 /** Their circles for a book, the earliest start first (several short ones, such as camps, add up to one book). */
 export function circlesFor(circles: MyStudyCircle[], bookKey: string): MyStudyCircle[] {
   return circles.filter(c => c.book?.key === bookKey)
     .sort((a, b) => (a.startedOn ?? '9999').localeCompare(b.startedOn ?? '9999') || a.title.localeCompare(b.title));
-}
-
-/** Books with at least one section studied, in the book list's order. */
-export function yourBooks(study: MyStudy): MyStudyBook[] {
-  return study.books.filter(b => countOf(b).studied > 0);
 }
 
 /** The section and its book, or null when it isn't in the book list. */

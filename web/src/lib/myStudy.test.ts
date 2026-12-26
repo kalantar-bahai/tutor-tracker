@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
-import { bookHistory, bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
+import { bookHistory, bookLabel, circlesFor, countOf, nowOn } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
@@ -26,20 +26,16 @@ test('a book is studied, partly studied, not started, or not set up', () => {
 });
 
 test('studying now: an open circle for the book whose roster has them now', () => {
-  expect(studyingNow([circle('a')], '2')).toBe(true);
-  expect(studyingNow([circle('a', { current: false })], '2')).toBe(false);
-  expect(studyingNow([circle('a', { completed: true })], '2')).toBe(false);
-  expect(studyingNow([circle('a')], '1')).toBe(false);
+  expect(nowOn([circle('a')], '2')).toBe('studying');
+  expect(nowOn([circle('a'), circle('t', { role: 'tutor' })], '2')).toBe('tutoring');
+  expect(nowOn([circle('a', { current: false })], '2')).toBeNull();
+  expect(nowOn([circle('a', { completed: true })], '2')).toBeNull();
+  expect(nowOn([circle('a')], '1')).toBeNull();
 });
 
 test("a book's circles, earliest start first, undated last", () => {
   const circles = [circle('later', { startedOn: '2026-08-01' }), circle('none'), circle('first', { startedOn: '2026-06-01' }), circle('other', { book: book('1') })];
   expect(circlesFor(circles, '2').map(c => c.id)).toEqual(['first', 'later', 'none']);
-});
-
-test('your books: those with a section studied, in the book list order', () => {
-  const study = { circles: [], notes: [], unmatched: [], books: [studyBook('1', [false]), studyBook('2', [true, false]), studyBook('3', [true])] };
-  expect(yourBooks(study).map(b => b.book.key)).toEqual(['2', '3']);
 });
 
 test("a book's history (#72 A2): each circle with its record, then records of circles not among them, in activity-ui's shape", () => {

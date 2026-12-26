@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, test } from 'vitest';
 import messages from '../../messages/en.json';
 import type { MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
-import { BookHistory, BookSections, StudiedWhen, YourBooks } from './MyStudy';
+import { AllBooks, BookHistory, BookSections, StudiedWhen } from './MyStudy';
 import PastCircles, { pastCircles } from './PastCircles';
 
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
@@ -134,16 +134,16 @@ describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
     expect(document.body.textContent).not.toMatch(/SRP/);
   });
 
-  test('what matches no book: one more row after the books, by its own name, with no heading; it opens nothing', () => {
+  test('what matches no book: a quiet row under the squares, by its own name, with no heading of its own; it opens nothing', () => {
     const study = { circles: [], notes: [], books: [], unmatched: [
       srp({ studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }), srp({ studyItem: 'Spiritual Empowerment', completed: false }),
       srp({ studyItem: 'Undated', source: 'srpBook' }),
     ] };
-    show(<YourBooks study={study} />);
+    show(<AllBooks study={study} />);
     expect(screen.getByText('Book 7 (pilot edition)').nextSibling?.textContent).toBe('completed 2019');
     expect(screen.getByText('Spiritual Empowerment').nextSibling?.textContent).toBe('not completed');
     expect(screen.getByText('Undated').nextSibling?.textContent).toBe('completed');
-    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Your books']);
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['All books']);
     expect(screen.queryByRole('link')).toBeNull();
   });
 });

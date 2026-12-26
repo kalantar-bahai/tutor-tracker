@@ -10,7 +10,7 @@ vi.mock('@/app/actions', () => ({ setMySectionNoteAction }));
 
 import { MyCircleGatherings, MyCircleRoster } from './MyCircle';
 import MyNote, { SAVE_AFTER_MS } from './MyNote';
-import { AllBooks, BookSections, YourBooks } from './MyStudy';
+import { AllBooks, BookPanel, BookSections } from './MyStudy';
 
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 afterEach(cleanup);
@@ -28,8 +28,10 @@ const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle =>
 describe('my study', () => {
   const books = [studyBook('1', [true, true]), studyBook('2', [true, false, false, false]), studyBook('3', [false]), studyBook('3-BR1', [], 3)];
 
-  test('all books: a square each, labelled and filled by how much is studied, each opening its book', () => {
-    show(<AllBooks books={books} />);
+  const study = (more: Partial<MyStudy> = {}): MyStudy => ({ books, notes: [], unmatched: [], circles: [], ...more });
+
+  test('all books: a square each, labelled and filled by how much is studied, each opening its book below', () => {
+    show(<AllBooks study={study()} />);
     const squares = screen.getAllByRole('link');
     expect(squares.map(s => s.textContent)).toEqual(['1', '2', '3', '3·1']);
     expect(squares.map(s => s.getAttribute('aria-label'))).toEqual([
@@ -37,16 +39,37 @@ describe('my study', () => {
     ]);
     expect(squares[1].getAttribute('style')).toContain('25%');
     expect(squares[0].getAttribute('style')).toBeNull();
-    expect(squares[3].getAttribute('href')).toBe('/study/books/3-BR1');
+    expect(squares[3].getAttribute('href')).toBe('/?tab=study&book=3-BR1');
+    expect(squares.some(s => s.hasAttribute('aria-current'))).toBe(false);
   });
 
-  test('your books: only those with a section studied, with progress, and "Studying now" from an open circle they are on now', () => {
-    const study: MyStudy = { books, notes: [], unmatched: [], circles: [circle('a'), circle('b', { book: book('1'), completed: true })] };
-    show(<YourBooks study={study} />);
-    const rows = screen.getAllByRole('link');
-    expect(rows.map(r => r.textContent)).toEqual([
-      'Book 1: Title 1›2 of 2 sections', 'Book 2: Title 2›1 of 4 sectionsStudying now',
+  test('the open book\'s square is ringed and closes it; the others open theirs', () => {
+    show(<AllBooks study={study()} chosen="2" />);
+    const [one, two] = screen.getAllByRole('link');
+    expect(two.getAttribute('aria-current')).toBe('true');
+    expect(two.className).toContain('ring-2');
+    expect(two.getAttribute('href')).toBe('/?tab=study');
+    expect(one.getAttribute('href')).toBe('/?tab=study&book=1');
+  });
+
+  test('a dot on a book they are on now: blue studying, orange tutoring (tutoring first), named in the label and legend', () => {
+    const circles = [circle('a'), circle('t', { book: book('1'), role: 'tutor' }), circle('p', { book: book('1') }),
+      circle('done', { book: book('3'), completed: true }), circle('gone', { book: book('3'), current: false })];
+    const { container } = show(<AllBooks study={study({ circles })} />);
+    expect(screen.getAllByRole('link').slice(0, 3).map(s => s.getAttribute('aria-label'))).toEqual([
+      'Book 1: Title 1: studied, tutoring now', 'Book 2: Title 2: 1 of 4 sections, studying now', 'Book 3: Title 3: not started',
     ]);
+    const dots = [...container.querySelectorAll('li > span')].map(d => d.className.match(/bg-\[#\w+\]/)?.[0]);
+    expect(dots).toEqual(['bg-[#c05621]', 'bg-[#2b6cb0]']);
+    expect(container.querySelector('.legend')?.textContent).toContain('studying nowtutoring now');
+  });
+
+  test('an open book: its name with × to close, its progress, sections and history', () => {
+    show(<BookPanel study={study()} book={books[1]} />);
+    expect(screen.getByRole('heading', { name: 'Book 2: Title 2' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Close Book 2: Title 2' }).getAttribute('href')).toBe('/?tab=study');
+    expect(screen.getByText('1 of 4 sections')).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /^Section / })).toHaveLength(4);
   });
 
   test('a book: sections studied are dark, those with your note marked', () => {

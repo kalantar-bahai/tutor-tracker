@@ -303,12 +303,9 @@
   },
   "study": {
     "allBooks": "All books",
-    "yourBooks": "Your books",
-    "noBooksYet": "No sections studied yet. Once a tutor records a gathering you came to, your books show here.",
     "notLinked": "Your study record isn’t available: your sign-in isn’t linked to anyone in the cluster’s records yet. Ask a coordinator to give you access.",
-    "square": "{book}: {state, select, done {studied} part {{studied} of {total} sections} notSetUp {not set up yet} other {not started}}",
+    "square": "{book}: {state, select, done {studied} part {{studied} of {total} sections} notSetUp {not set up yet} other {not started}}{now, select, tutoring {, tutoring now} studying {, studying now} other {}}",
     "progress": "{studied} of {total} sections",
-    "studyingNow": "Studying now",
     "legendDone": "studied",
     "legendPart": "partly",
     "legendNone": "not started",
@@ -344,7 +341,10 @@
     "cameOthers": "{count, plural, one {# other} other {# others}}",
     "tutorRole": "tutor",
     "studiedOnly": "Studied",
-    "keptHere": "kept here only, not in SRP"
+    "keptHere": "kept here only, not in SRP",
+    "legendStudyingNow": "studying now",
+    "legendTutoringNow": "tutoring now",
+    "closeBook": "Close {book}"
   },
   "picker": {
     "age": {

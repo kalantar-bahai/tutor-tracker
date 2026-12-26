@@ -3,12 +3,18 @@ import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import MyStudyCheck from './MyStudyCheck';
 import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
-import { bookHistory, bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
+import { bookHistory, bookLabel, countOf, nowOn, type BookCount } from '@/lib/myStudy';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
 import { useText } from './useText';
 
-export const bookHref = (key: string) => `/study/books/${encodeURIComponent(key)}`;
+/** A book of My study, opened below the tiles (#87): in the address, so Back closes it and a link reopens it. */
+export const bookHref = (key: string) => `/?tab=study&book=${encodeURIComponent(key)}` as const;
+/** My study with no book open. */
+export const STUDY_HREF = '/?tab=study';
+
+/** The corner dot of a book they are on now (#87): blue studying, orange tutoring. */
+const NOW_DOT = { studying: 'bg-[#2b6cb0]', tutoring: 'bg-[#c05621]' } as const;
 
 const SQUARE: Record<BookCount['state'], string> = {
   done: 'border-[#2c5282] bg-[#2c5282] text-white',
@@ -18,26 +24,37 @@ const SQUARE: Record<BookCount['state'], string> = {
   notSetUp: 'border-dashed border-[#cbd5e0] bg-[#f7fafc] text-[#4a5568]',
 };
 
-/** Every book in the book list, each square showing how much of it they have studied. */
-export function AllBooks({ books }: { books: MyStudyBook[] }) {
+/**
+ * Every book in the book list, each square showing how much of it they have studied, and a dot in its corner while they
+ * are on one of its circles now (#87). A square opens its book below (`chosen`, ringed). Under them, what their record
+ * has that matches no book (Q287), and the check of their own SRP record (Q35 B).
+ */
+export function AllBooks({ study, chosen = null, check = false }: { study: MyStudy; chosen?: string | null; check?: boolean }) {
   const t = useTranslations('study');
   const text = useText();
+  const nows = new Map(study.books.map(b => [b.book.key, nowOn(study.circles, b.book.key)]));
   return (
     <Card title={t('allBooks')}>
       <div className="flex flex-col gap-3 px-4 py-3">
         <ul className="grid grid-cols-7 gap-[6px]">
-          {books.map(b => {
+          {study.books.map(b => {
             const count = countOf(b);
-            const label = t('square', { book: text.heading({ title: '', book: b.book, unitNumber: null }), state: count.state, studied: count.studied, total: count.total });
+            const now = nows.get(b.book.key) ?? null;
+            const label = t('square', {
+              book: text.heading({ title: '', book: b.book, unitNumber: null }), state: count.state, studied: count.studied, total: count.total, now: now ?? 'none',
+            });
+            const open = b.book.key === chosen;
             return (
-              <li key={b.book.key}>
-                <Link href={bookHref(b.book.key)} aria-label={label} title={label}
+              <li key={b.book.key} className="relative">
+                <Link href={open ? STUDY_HREF : bookHref(b.book.key)} scroll={false} aria-label={label} title={label}
+                  aria-current={open ? 'true' : undefined}
                   style={count.state === 'part' ? {
                     background: `linear-gradient(to top, #2c5282 ${count.percent}%, #ebf4ff 0)`, color: count.percent >= 50 ? 'white' : '#1a365d',
                   } : undefined}
-                  className={`flex h-11 items-center justify-center rounded-[8px] border text-[13px] font-bold ${SQUARE[count.state]}`}>
+                  className={`flex h-11 items-center justify-center rounded-[8px] border text-[13px] font-bold ${SQUARE[count.state]} ${open ? 'ring-2 ring-[#2b6cb0] ring-offset-2' : ''}`}>
                   {bookLabel(b.book)}
                 </Link>
+                {now && <span aria-hidden="true" className={`pointer-events-none absolute -right-[3px] -top-[3px] h-[9px] w-[9px] rounded-full border-[1.5px] border-white ${NOW_DOT[now]}`} />}
               </li>
             );
           })}
@@ -46,9 +63,47 @@ export function AllBooks({ books }: { books: MyStudyBook[] }) {
           <span><i className="cell" style={{ background: '#2c5282', borderColor: '#2c5282' }} />{t('legendDone')}</span>
           <span><i className="cell" style={{ background: 'linear-gradient(to top, #2c5282 50%, #ebf4ff 0)', borderColor: '#2c5282' }} />{t('legendPart')}</span>
           <span><i className="cell" style={{ background: '#edf2f7', borderColor: '#e2e8f0' }} />{t('legendNone')}</span>
+          {[...nows.values()].includes('studying') && <span><i className={`inline-block h-[9px] w-[9px] rounded-full ${NOW_DOT.studying}`} />{t('legendStudyingNow')}</span>}
+          {[...nows.values()].includes('tutoring') && <span><i className={`inline-block h-[9px] w-[9px] rounded-full ${NOW_DOT.tutoring}`} />{t('legendTutoringNow')}</span>}
         </div>
       </div>
+      {/* What their SRP record has that matches none of the books (Q35 C): one quiet row each, by SRP's name, with no
+          heading (owner's Q287); it counts nothing and opens nothing. */}
+      {study.unmatched.map((r, i) => (
+        <div key={`unmatched-${i}`} className="flex flex-col gap-1 border-t border-[#edf2f7] px-4 py-3">
+          <span className="text-[15px] font-semibold">{r.studyItem}</span>
+          <span className="text-[13px] text-[#4a5568]">{unmatchedState(r)}</span>
+        </div>
+      ))}
+      {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
+      {check && <MyStudyCheck />}
     </Card>
+  );
+}
+
+/** "completed May 2025", "completed", or "not completed", in the history's own words (activity-ui). */
+const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompleted
+  : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
+
+/** A book opened below the squares (#87): its name with × to close it, its progress, its sections, and its history. */
+export function BookPanel({ study, book }: { study: MyStudy; book: MyStudyBook }) {
+  const t = useTranslations('study');
+  const text = useText();
+  const name = text.heading({ title: '', book: book.book, unitNumber: null });
+  const count = countOf(book);
+  return (
+    <>
+      <section aria-label={name} className="flex flex-col gap-2 rounded-[10px] border border-[#e2e8f0] bg-white py-2 pl-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[17px] font-semibold">{name}</h2>
+          <Link href={STUDY_HREF} scroll={false} aria-label={t('closeBook', { book: name })}
+            className="flex h-11 w-11 shrink-0 items-center justify-center text-[20px] text-[#4a5568]">×</Link>
+        </div>
+        {count.total > 0 && <span className="pr-4"><ProgressBar count={count} /></span>}
+      </section>
+      <BookSections book={book} notes={study.notes} />
+      <BookHistory circles={study.circles} book={book} />
+    </>
   );
 }
 
@@ -61,50 +116,6 @@ export function ProgressBar({ count }: { count: BookCount }) {
       </span>
       <span>{t('progress', { studied: count.studied, total: count.total })}</span>
     </span>
-  );
-}
-
-export function StudyingNow() {
-  const t = useTranslations('study');
-  return (
-    <span className="self-start rounded-[8px] border border-[#90cdf4] bg-[#ebf4ff] px-[6px] py-[1px] text-[11px] font-semibold text-[#2c5282]">
-      {t('studyingNow')}
-    </span>
-  );
-}
-
-/** The books they have studied some of, each with its progress. */
-/** "completed May 2025", "completed", or "not completed", in the history's own words (activity-ui). */
-const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompleted
-  : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
-
-export function YourBooks({ study, check = false }: { study: MyStudy; check?: boolean }) {
-  const t = useTranslations('study');
-  const text = useText();
-  const books = yourBooks(study);
-  return (
-    <Card title={t('yourBooks')}>
-      {books.length === 0 && <p className="p-4 text-[15px]">{t('noBooksYet')}</p>}
-      {books.map(b => (
-        <Link key={b.book.key} href={bookHref(b.book.key)} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          <span className="flex justify-between gap-2 text-[15px] font-semibold">
-            {text.heading({ title: '', book: b.book, unitNumber: null })}<span aria-hidden="true" className="text-[#2c5282]">›</span>
-          </span>
-          <ProgressBar count={countOf(b)} />
-          {studyingNow(study.circles, b.book.key) && <StudyingNow />}
-        </Link>
-      ))}
-      {/* What their SRP record has that matches none of the books (Q35 C): one more row each, by SRP's name, with no
-          heading (owner's Q287); it counts nothing and opens nothing. */}
-      {study.unmatched.map((r, i) => (
-        <div key={`unmatched-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          <span className="text-[15px] font-semibold">{r.studyItem}</span>
-          <span className="text-[13px] text-[#4a5568]">{unmatchedState(r)}</span>
-        </div>
-      ))}
-      {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
-      {check && <MyStudyCheck />}
-    </Card>
   );
 }
 

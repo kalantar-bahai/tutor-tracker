@@ -6,7 +6,7 @@ import AreaCircles from '@/components/AreaCircles';
 import CircleList from '@/components/CircleList';
 import PastCircles from '@/components/PastCircles';
 import HomeTabs from '@/components/HomeTabs';
-import { AllBooks, YourBooks } from '@/components/MyStudy';
+import { AllBooks, BookPanel } from '@/components/MyStudy';
 import Page, { Hint } from '@/components/Page';
 import ParticipantList from '@/components/ParticipantList';
 import ProblemCard from '@/components/ProblemCard';
@@ -72,14 +72,16 @@ async function Accompanying({ tab }: { tab: string | undefined }) {
   );
 }
 
-async function MyStudyTab() {
+/** My study (#87): the book squares, and below them the book chosen by `?book=`, if any. */
+async function MyStudyTab({ bookKey }: { bookKey: string | undefined }) {
   const t = await getTranslations('study');
   const study = await load('getMyStudy', getMyStudy);
   if (study.problem) return <ProblemCard problem={study.problem} />;
+  const book = study.data.books.find(b => b.book.key === bookKey);
   return (
     <>
-      <AllBooks books={study.data.books} />
-      <YourBooks study={study.data} check />
+      <AllBooks study={study.data} chosen={book?.book.key ?? null} check />
+      {book && <BookPanel study={study.data} book={book} />}
       <Hint>{t('fromCircles')}</Hint>
     </>
   );
@@ -108,7 +110,7 @@ export default async function Home({ searchParams }: PageProps<'/'>) {
         <KeepScrollPosition key={tab} />
         {tabs.length > 1 && <HomeTabs tabs={tabs} current={tab} />}
         {tab === 'accompanying' ? <Accompanying tab={asked} />
-          : tab === 'study' ? (notLinked ? <p>{t('study.notLinked')}</p> : <MyStudyTab />)
+          : tab === 'study' ? (notLinked ? <p>{t('study.notLinked')}</p> : <MyStudyTab bookKey={typeof query.book === 'string' ? query.book : undefined} />)
           : notLinked ? <p>{t('home.notLinked')}</p>
           : circles.problem ? <ProblemCard problem={circles.problem} />
           : <MyCircles circles={circles.data} tab={asked} />}
