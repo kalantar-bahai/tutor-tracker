@@ -577,10 +577,11 @@ export const madeUp: TutorData = {
         records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null, endedOnPrecision: c.completedOnPrecision ?? null });
       }
     }
-    // Tutored with no gathering here (cn #692): a completed book they tutored, of a roster or of SRP's own record.
+    // Tutored with no gathering here (cn #692): a completed book they tutored with their own part marked completed (a
+    // tutor who left counts only by the gatherings they were ticked at), of a roster or of SRP's own record.
     const tutoredByRecord = new Set<string>();
     const tutoredBooks = [
-      ...ended.filter(c => meOn(c)!.role === 'tutor').map(c => ({ bookKey: c.bookKey, unitNumber: c.unitNumber })),
+      ...ended.filter(c => meOn(c)!.role === 'tutor' && meOn(c)!.marked !== false && !meOn(c)!.left).map(c => ({ bookKey: c.bookKey, unitNumber: c.unitNumber })),
       ...srpRecords.filter(x => x.record.role === 'tutor' && x.record.completed).map(x => ({ bookKey: x.bookKey, unitNumber: x.record.unitNumber })),
     ];
     for (const { bookKey, unitNumber } of tutoredBooks) {
