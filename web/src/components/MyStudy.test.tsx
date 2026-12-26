@@ -273,3 +273,29 @@ describe('studied and facilitated (#87, cn #692)', () => {
     expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/study/circles/a');
   });
 });
+
+describe("another person's study (#87 part B)", () => {
+  const owner = { kind: 'person', id: 'made-up-ana' } as const;
+  const b = studyBook('2', [true, false]);
+
+  test("its links stay on their page: a square opens ?book= there, a section their section page; no circle links", () => {
+    show(<AllBooks study={{ books: [b], notes: [], unmatched: [], circles: [] }} owner={owner} chosen="2" />);
+    expect(screen.getByRole('link', { name: /^Book 2/ }).getAttribute('href')).toBe('/people/made-up-ana');
+    cleanup();
+    show(<BookPanel study={{ books: [b], notes: [{ sectionId: '2-2', text: 'About her', updatedAt: '' }], unmatched: [], circles: [circle('c', { book: book('2') })] }} book={b} owner={owner} />);
+    expect(screen.getByRole('link', { name: 'Close Book 2: Title 2' }).getAttribute('href')).toBe('/people/made-up-ana');
+    expect(screen.getByRole('link', { name: 'Section 1, studied' }).getAttribute('href')).toBe('/people/made-up-ana/sections/2-1');
+    expect(screen.getByRole('link', { name: 'Section 2, not yet, has a note' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Circles for this book' })).toBeTruthy();
+    expect(screen.queryByText('Your notes')).toBeNull();
+    // Their circle, with no sections of theirs there and no link of the caller's: nothing to open.
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  test('As a tutor on their page: the gathering is named, not linked', () => {
+    const section = { ...b.sections[0], facilitated: true, occasions: [{ date: '2026-12-20', circleId: 'c', circleTitle: 'Willow', tutorNames: [], role: 'tutor' as const, gatheringId: null, note: null }] };
+    show(<TutoredWhen section={section} owner={owner} />);
+    expect(screen.getByText('Willow, Sun, Dec 20, 2026')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});

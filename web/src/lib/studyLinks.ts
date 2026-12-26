@@ -1,0 +1,20 @@
+import type { Route } from 'next';
+
+/** Whose study a view shows (#87): the caller's own (My study), or another person's (their page). */
+export type StudyOwner = { kind: 'mine' } | { kind: 'person'; id: string };
+
+export const MINE: StudyOwner = { kind: 'mine' };
+
+const enc = encodeURIComponent;
+
+/** Where a study view's links go: its page with no book open, a book opened below, a section, and a circle. */
+export function studyLinks(owner: StudyOwner) {
+  const base = owner.kind === 'mine' ? '/?tab=study' : `/people/${enc(owner.id)}`;
+  return {
+    base: base as Route,
+    book: (key: string) => `${base}${owner.kind === 'mine' ? '&' : '?'}book=${enc(key)}` as Route,
+    section: (id: string) => (owner.kind === 'mine' ? `/study/sections/${enc(id)}` : `/people/${enc(owner.id)}/sections/${enc(id)}`) as Route,
+    /** The caller's own circle page; another person's circles aren't linked (the caller may not see them). */
+    circle: (id: string) => (owner.kind === 'mine' ? `/study/circles/${enc(id)}` as Route : null),
+  };
+}

@@ -91,16 +91,19 @@ export function activityClient(say: (problem: Problem) => string): ActivityClien
     personDetails: async (_nucleus, personId) => ({ personId, status: 'none' }),
     saveDetails: notHere,
     writeRole: notHere,
-    // My study's check of the caller's own SRP record (Q35 B): always the caller's, whatever id usePersonCheck gives.
+    // The check of a person's own SRP record: the caller's in My study (Q35 B, id 'me'), another's on their page (#87).
     srpActivities: {
-      check: () => srpCheckCall({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, say),
-      read: () => srpCheckCall(undefined, say),
+      check: id => srpCheckCall('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(id === ME ? {} : { person: id }) }, say),
+      read: id => srpCheckCall(id === ME ? '' : `?person=${encodeURIComponent(id)}`, undefined, say),
     },
   };
 }
 
-async function srpCheckCall(init: RequestInit | undefined, say: (problem: Problem) => string): Promise<SrpCheckAnswer> {
-  const answer = await call<{ check: MySrpCheck | null }>('/api/my-study/srp-check', init);
+/** The caller's own check, for usePersonCheck: cluster-notebook takes them from the session. */
+export const ME = 'me';
+
+async function srpCheckCall(query: string, init: RequestInit | undefined, say: (problem: Problem) => string): Promise<SrpCheckAnswer> {
+  const answer = await call<{ check: MySrpCheck | null }>(`/api/my-study/srp-check${query}`, init);
   return answer.problem ? { s: null, error: say(answer.problem) } : { s: srpCheckState(answer.data.check), error: null };
 }
 

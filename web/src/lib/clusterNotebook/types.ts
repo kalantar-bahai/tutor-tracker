@@ -246,28 +246,13 @@ export interface Progress {
   /** Null when the caller may not see them. */
   contact: Contact | null;
   canAddNote: boolean;
-  books: BookProgress[];
+  /** Notes about them (not their own StudyNotes, which only they see). */
   notes: Note[];
-}
-
-export interface StudyTime {
-  date: string;
-  /** They tutored it then: tutoring a section counts as studying it. */
-  tutored: boolean;
-  circleTitle: string;
-  tutorNames: string[];
-  /** Null when the caller may not see that circle. */
-  gatheringId: string | null;
-}
-
-export interface SectionDetail {
-  individualId: string;
-  displayName: string;
-  book: BookRef;
-  section: SectionRef;
-  times: StudyTime[];
-  notes: Note[];
-  canAddNote: boolean;
+  /**
+   * Their study, as My study shows the caller's (#87): books with sections studied and tutored and their history, their
+   * circles, and records matching no book. Its notes are the notes about them on each section, for the ✎ marks.
+   */
+  study: MyStudy;
 }
 
 /** Whether a tutor can sign in: an enabled account, an invitation not yet taken up, or neither. */
@@ -418,7 +403,6 @@ export interface TutorData {
   getCircle(id: string): Promise<Circle>;
   getGathering(id: string): Promise<Gathering>;
   getProgress(individualId: string): Promise<Progress>;
-  getSectionDetail(individualId: string, sectionId: string): Promise<SectionDetail>;
   saveGathering(input: GatheringInput): Promise<void>;
   deleteGathering(id: string, version: number): Promise<void>;
   addNote(input: NoteInput): Promise<void>;
@@ -436,10 +420,13 @@ export interface TutorData {
   getMyCircle(id: string): Promise<MyCircle>;
   /** Sets the caller's note on a section; blank text deletes it (null). */
   setMySectionNote(sectionId: string, text: string): Promise<MySectionNote | null>;
-  /** Asks for the check of the caller's own SRP record (Q35 B): queued only when none waits or ended in the last day. */
-  checkMyStudyInSrp(): Promise<MySrpCheck>;
-  /** Where that check stands; reading it asks for nothing. Null signed out. */
-  getMySrpCheck(): Promise<MySrpCheck | null>;
+  /**
+   * Asks for the check of the caller's own SRP record (Q35 B), or of another person's (#87): queued only when none waits
+   * or ended in the last day.
+   */
+  checkMyStudyInSrp(individualId?: string): Promise<MySrpCheck>;
+  /** Where that check stands; reading it asks for nothing. Null signed out, or never checked. */
+  getMySrpCheck(individualId?: string): Promise<MySrpCheck | null>;
   /** Where the caller may start a study circle, and the study circles they asked for that SRP doesn't show yet. */
   getCircleStarts(): Promise<CircleStarts>;
   /** Stops showing a refused or failed start of the caller's own (cluster-notebook's dismissActivityChange). */
