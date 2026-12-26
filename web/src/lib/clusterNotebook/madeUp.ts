@@ -519,14 +519,14 @@ export const madeUp: TutorData = {
     const c = find(visibleCircles(), circle => circle.id === id);
     const gatherings = gatheringsOf(id);
     // An ended circle (cluster-notebook #701): whoever accompanies its area does everything but Complete or Suspend; its
-    // past tutor reads what was studied, its people and its notes, and keeps its gatherings (to correct) for 30 days after.
+    // past tutor reads what was studied, its people and its notes, and keeps its gatherings for 30 days after.
     const recent = !!c.completedOn && Date.now() - Date.parse(c.completedOn) <= 30 * 86_400_000;
     const opens = !c.completed ? true : accompanies() || recent;
     return {
       id, title: c.title, completed: !!c.completed, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
-      // A past tutor in the 30 days corrects its gatherings but records no new one (cn #701, planned).
-      canRecord: c.completed ? accompanies() : isMine(c), canAddNote: (c.completed ? opens : isMine(c)) && id !== 'made-up-online',
+      // A past tutor in the 30 days records a missed gathering and corrects the others (cn #701, coordinator).
+      canRecord: c.completed ? opens : isMine(c), canAddNote: (c.completed ? opens : isMine(c)) && id !== 'made-up-online',
       // Its tutor adds and takes people off an open circle (cluster-notebook #625); no one on an ended one yet (#701's SRP question).
       canChangePeople: isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
       // Progress only for the caller's participants, whose study record a tutor may read.

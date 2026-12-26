@@ -274,7 +274,8 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
  * "As a tutor" (#87): each gathering where they tutored a section, with its date, its circle and its note (only where
  * the viewer may read it: cluster-notebook leaves it out otherwise); "Tutored" for one counted by a record alone.
  */
-export function TutoredWhen({ section, owner = MINE }: { section: MyStudySection; owner?: StudyOwner }) {
+/** bookKey: the section's book, which its circle's Back returns to (#101). */
+export function TutoredWhen({ section, bookKey, owner = MINE }: { section: MyStudySection; bookKey: string; owner?: StudyOwner }) {
   const t = useTranslations('study');
   const links = studyLinks(owner);
   const text = useText();
@@ -293,8 +294,8 @@ export function TutoredWhen({ section, owner = MINE }: { section: MyStudySection
       {occasions.length === 0 && !record && <p className="p-4 text-[15px]">{t(section.facilitatedFromRecords ? 'tutoredOnly' : 'notTutored')}</p>}
       {occasions.map((o, i) => (
         <div key={`${o.circleId}-${o.date}-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          {links.circle(o.circleId, 'tutor')
-            ? <Link href={links.circle(o.circleId, 'tutor')!} className="text-[15px] text-[#2b6cb0]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</Link>
+          {links.circle(o.circleId, 'tutor', bookKey)
+            ? <Link href={links.circle(o.circleId, 'tutor', bookKey)!} className="text-[15px] text-[#2b6cb0]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</Link>
             : <span className="text-[15px]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</span>}
           {o.note && <p className="whitespace-pre-line text-[13px] text-[#4a5568]">{o.note}</p>}
         </div>
@@ -329,7 +330,7 @@ export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyC
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
-                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id, c.role) ?? undefined : undefined} circleTitle={c?.title}
+                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id, c.role, book.book.key) ?? undefined : undefined} circleTitle={c?.title}
                 cells={(c ? circleSections(book, c) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
             </li>
           );

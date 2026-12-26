@@ -240,14 +240,14 @@ describe('studied and facilitated (#87, cn #692)', () => {
   });
 
   test('As a tutor: each gathering tutored, with its circle and note; else "Not tutored yet."', () => {
-    show(<TutoredWhen section={tutoredBook.sections[0]} />);
-    expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/circles/a');
+    show(<TutoredWhen bookKey="2" section={tutoredBook.sections[0]} />);
+    expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/circles/a?from=study&book=2');
     expect(screen.getByText('Read it twice.')).toBeTruthy();
     cleanup();
-    show(<TutoredWhen section={tutoredBook.sections[1]} />);
+    show(<TutoredWhen bookKey="2" section={tutoredBook.sections[1]} />);
     expect(screen.getByText('Not tutored yet.')).toBeTruthy();
     cleanup();
-    show(<TutoredWhen section={tutoredBook.sections[2]} />);
+    show(<TutoredWhen bookKey="2" section={tutoredBook.sections[2]} />);
     expect(screen.getByText('Tutored')).toBeTruthy();
   });
 
@@ -270,7 +270,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
     const cells = within(screen.getByRole('group', { name: 'Sections in a' })).getAllByRole('link');
     expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['1.1: facilitated', '1.2: studied', '1.3', '1.4']);
     expect(cells.map(c => c.className.includes('cell-on'))).toEqual([false, true, false, false]);
-    expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/circles/a');
+    expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/circles/a?from=study&book=2');
   });
 });
 
@@ -298,7 +298,7 @@ describe("another person's study (#87 part B)", () => {
 
   test('As a tutor on their page: the gathering is named, not linked', () => {
     const section = { ...b.sections[0], facilitated: true, occasions: [{ date: '2026-12-20', circleId: 'c', circleTitle: 'Willow', tutorNames: [], role: 'tutor' as const, gatheringId: null, note: null }] };
-    show(<TutoredWhen section={section} owner={owner} />);
+    show(<TutoredWhen bookKey="2" section={section} owner={owner} />);
     expect(screen.getByText('Willow, Sun, Dec 20, 2026')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
   });

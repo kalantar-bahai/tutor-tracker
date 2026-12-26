@@ -27,7 +27,7 @@ export default async function MySection({ params }: PageProps<'/study/sections/[
         {/* As a participant: when they studied it, and their own note; as a tutor: each gathering where they tutored it (#87). */}
         <StudiedWhen section={section} />
         <MyNote sectionId={id} initial={note?.text ?? ''} />
-        <TutoredWhen section={section} />
+        <TutoredWhen section={section} bookKey={book.key} />
       </Page>
     </>
   );
