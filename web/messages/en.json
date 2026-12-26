@@ -257,7 +257,7 @@
     "failed": "Couldn’t reach the server. Try again in a moment.",
     "stale": "Someone changed this after you opened it. Reload to see their version.",
     "notOnRoster": "Someone isn’t on the circle’s list any more. Reload and try again.",
-    "badDate": "That date can’t be used: it is in the future, or before the circle began.",
+    "badDate": "That date can’t be used: it is in the future, before the circle began, or after it ended.",
     "circleCompleted": "This circle is completed, so new gatherings can’t be added.",
     "nothingRecorded": "Tick who came to save.",
     "sectionsChanged": "The book’s sections have changed. Reload, choose the sections again, and save.",
