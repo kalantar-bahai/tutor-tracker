@@ -92,7 +92,8 @@
     "body": "Signing in didn’t work on our side. Try again later; if it keeps happening, tell the person who set up Tutor Tracker.",
     "retry": "Try again",
     "signOut": "Sign out",
-    "reason": "Reason: {reason}"
+    "reason": "Reason: {reason}",
+    "refreshing": "Signing you in again…"
   },
   "signOut": {
     "title": "Sign out?",

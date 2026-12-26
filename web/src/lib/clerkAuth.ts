@@ -30,6 +30,16 @@ export function isVerificationFailure(reason: string): boolean {
 export const signInCantWork = (verdict: AuthVerdict, cookieNames: Iterable<string>) =>
   verdict.status === 'signed-out' && hasSessionCookie(cookieNames) && isVerificationFailure(verdict.reason);
 
+/**
+ * Signed out by the server because the browser's session token had expired and the server couldn't refresh it
+ * ("session-token-expired-refresh-refresh_token_not_found"), although the browser holds a session. Clerk in the browser
+ * still has it, so <SignIn /> shows nothing and sends it back, and round again: a blank page (#98). The browser
+ * refreshes the token instead (RefreshSession).
+ */
+export const needsTokenRefresh = (verdict: AuthVerdict, cookieNames: Iterable<string>) =>
+  verdict.status === 'signed-out' && hasSessionCookie(cookieNames) && !isVerificationFailure(verdict.reason)
+  && (verdict.reason.startsWith('session-token-expired') || verdict.reason === 'token-expired');
+
 /** The secret key's shape, for logs: never the key. A stray space, newline or quote breaks Clerk's request header. */
 export function keyShape(key: string | undefined): string {
   if (!key) return 'missing';

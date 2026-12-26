@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isVerificationFailure, keyShape, redacted, signInCantWork, verdictOf } from './clerkAuth';
+import { isVerificationFailure, keyShape, redacted, signInCantWork, verdictOf, needsTokenRefresh } from './clerkAuth';
 
 const verdict = (status: string, reason: string) => ({ status, reason, message: '' });
 
@@ -38,5 +38,20 @@ describe('Clerk verdicts', () => {
     const text = redacted(`Headers.append: "Bearer ${key}\n" is an invalid header value. ${key}`, key);
     expect(text).not.toContain('abcDEF123456');
     expect(redacted('token sk_test_zzz999 here', undefined)).toBe('token [key] here');
+  });
+});
+
+describe('needsTokenRefresh (#98)', () => {
+  const v = (reason: string, status = 'signed-out') => ({ status, reason, message: '' });
+  test("an expired token the server couldn't refresh, with a session cookie", () => {
+    expect(needsTokenRefresh(v('session-token-expired-refresh-refresh_token_not_found'), ['__session', '__client_uat'])).toBe(true);
+    expect(needsTokenRefresh(v('session-token-expired'), ['__session_abc'])).toBe(true);
+    expect(needsTokenRefresh(v('token-expired'), ['__session'])).toBe(true);
+  });
+  test('not without a session cookie, not signed in, and not a verification failure', () => {
+    expect(needsTokenRefresh(v('session-token-expired'), ['__client_uat'])).toBe(false);
+    expect(needsTokenRefresh(v('session-token-expired', 'signed-in'), ['__session'])).toBe(false);
+    expect(needsTokenRefresh(v('unexpected-error'), ['__session'])).toBe(false);
+    expect(needsTokenRefresh(v('session-token-and-uat-missing'), ['__session'])).toBe(false);
   });
 });
