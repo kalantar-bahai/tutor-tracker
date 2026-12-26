@@ -260,7 +260,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
     expect(screen.getAllByText(/^Studied in Circle [ab], Sun, Dec 20, 2026$/)).toHaveLength(2);
   });
 
-  test("a history row opens to that circle's sections alone: blue studied there, orange tutored there", () => {
+  test("a history row opens to that circle's sections: blue studied there, orange tutored there, the rest blank (#94)", () => {
     const circles = [circle('a', { role: 'tutor', book: book('2') })];
     show(<BookHistory circles={circles} book={{ ...tutoredBook, records: [] }} />);
     expect(screen.queryByRole('group')).toBeNull();
@@ -268,8 +268,8 @@ describe('studied and facilitated (#87, cn #692)', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('true');
     const cells = within(screen.getByRole('group', { name: 'Sections in a' })).getAllByRole('link');
-    expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['1.1: facilitated', '1.2: studied']);
-    expect(cells.map(c => c.className.includes('cell-on'))).toEqual([false, true]);
+    expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['1.1: facilitated', '1.2: studied', '1.3', '1.4']);
+    expect(cells.map(c => c.className.includes('cell-on'))).toEqual([false, true, false, false]);
     expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/study/circles/a');
   });
 });
@@ -288,8 +288,12 @@ describe("another person's study (#87 part B)", () => {
     expect(screen.getByRole('link', { name: 'Section 2, not yet, has a note' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Circles for this book' })).toBeTruthy();
     expect(screen.queryByText('Your notes')).toBeNull();
-    // Their circle, with no sections of theirs there and no link of the caller's: nothing to open.
-    expect(screen.queryByRole('button')).toBeNull();
+    // Their circle, with no sections of theirs there (#94): its grid, blank, and no link of the caller's.
+    fireEvent.click(screen.getByRole('button', { name: /^Participant/ }));
+    const grid = screen.getByRole('group', { name: 'Sections in c' });
+    expect(within(grid).getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['/people/made-up-ana/sections/2-1', '/people/made-up-ana/sections/2-2']);
+    expect(grid.querySelector('.cell-on')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Open / })).toBeNull();
   });
 
   test('As a tutor on their page: the gathering is named, not linked', () => {

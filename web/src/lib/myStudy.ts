@@ -63,6 +63,9 @@ export type BookHistoryEntry = {
   /** A record with no circle here: the sections it covers open under its row (#87). */
   recordOf: StudyRecord | null;
 };
+/** Where a circle met, unless its title already says so ("Book 8, Chapelboro - …"): the row names it once (#94). */
+const placeUnlessNamed = (place: string | null, title: string | null) => place && title?.includes(place) ? null : place;
+
 export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyItem: (unitNumber: number | null) => string): BookHistoryEntry[] {
   const mine = circlesFor(circles, book.book.key);
   const recordOf = (id: string) => book.records.filter(r => r.circleId === id).at(-1);
@@ -74,7 +77,7 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
       // Narrowed by their own join and leave dates where known (cn #693, #92), as nucleus-assistant does: activity-ui's
       // withOwnDates (the later start, the earlier end, "about" for a date read from SRP, "· left").
       record: withOwnDates({
-        activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? r?.localityName ?? null, role,
+        activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: placeUnlessNamed(c?.place ?? r?.localityName ?? null, c?.title ?? r?.circleTitle ?? null), role,
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
         startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
         current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
@@ -114,11 +117,17 @@ export function recordFacts(book: MyStudyBook): RecordFact[] {
     .sort((a, b) => (a.role === b.role ? 0 : a.role === 'participant' ? -1 : 1));
 }
 
-/** The sections of one circle alone (#87): blue where they studied there, orange where they tutored there. */
-export function circleSections(book: MyStudyBook, circleId: string): { id: string; unitNumber: number; number: number; studied: boolean; tutored: boolean }[] {
+/**
+ * The sections of one circle (#87, #94): its unit's (the whole book's for a circle with none), blue where they studied
+ * there and orange where they tutored there; unmarked where they have none, so every circle opens to its grid. A
+ * retired section only when they had it there.
+ */
+export function circleSections(book: MyStudyBook, circle: Pick<MyStudyCircle, 'id' | 'unitNumber'>): { id: string; unitNumber: number; number: number; studied: boolean; tutored: boolean }[] {
   return book.sections.flatMap(s => {
-    const here = s.occasions.filter(o => o.circleId === circleId);
-    return here.length ? [{ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: here.some(o => o.role === 'participant'), tutored: here.some(o => o.role === 'tutor') }] : [];
+    const here = s.occasions.filter(o => o.circleId === circle.id);
+    const ours = circle.unitNumber === null || s.unitNumber === circle.unitNumber;
+    return here.length || (ours && !s.retired)
+      ? [{ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: here.some(o => o.role === 'participant'), tutored: here.some(o => o.role === 'tutor') }] : [];
   });
 }
 

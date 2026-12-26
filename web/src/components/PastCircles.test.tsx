@@ -187,3 +187,26 @@ describe("the person's own dates on a circle row (#92, cn #693)", () => {
     expect(row({ current: false })).toContain('Aug 1, 2026 · left');
   });
 });
+
+describe('a book history circle row (#94)', () => {
+  const book: MyStudyBook = { book: { key: '1', number: 1, title: 'R' }, sections: [], records: [] };
+
+  test('its place once, when the title already names it', () => {
+    show(<BookHistory circles={[circle('c', { title: 'Book 1, Chapelboro - 12', place: 'Chapelboro - 12', role: 'tutor' })]} book={book} />);
+    const title = screen.getByRole('button', { name: /Facilitator/ }).textContent;
+    expect(title).toBe('Facilitator · Book 1, Chapelboro - 12');
+    cleanup();
+    show(<BookHistory circles={[circle('c', { title: 'Maple', place: 'Northside' })]} book={book} />);
+    expect(screen.getByRole('button', { name: /Maple/ }).textContent).toContain('Maple, Northside');
+  });
+
+  test('opened with no sections for them: the circle\'s grid, all blank, above the link', () => {
+    const withSections: MyStudyBook = { ...book, sections: [1, 2].map(n => ({ id: `1-${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: false, fromRecords: false, facilitated: false, facilitatedFromRecords: false, occasions: [], record: null })) };
+    show(<BookHistory circles={[circle('c', { role: 'tutor', unitNumber: 1 })]} book={withSections} />);
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    const grid = screen.getByRole('group');
+    expect(within(grid).getAllByRole('link').map(a => a.textContent)).toEqual(['1.1', '1.2']);
+    expect(grid.querySelector('.cell-on')).toBeNull();
+    expect(screen.getByRole('link', { name: /^Open / })).toBeTruthy();
+  });
+});

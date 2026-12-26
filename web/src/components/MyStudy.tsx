@@ -330,7 +330,7 @@ export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyC
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
                 done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id) ?? undefined : undefined} circleTitle={c?.title}
-                cells={(c ? circleSections(book, c.id) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
+                cells={(c ? circleSections(book, c) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
             </li>
           );
         })}
