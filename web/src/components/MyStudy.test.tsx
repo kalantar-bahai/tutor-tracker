@@ -3,14 +3,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import type { BookRef, MyCircle, MyStudy, MyStudyBook, MyStudyCircle } from '@/lib/clusterNotebook/types';
+import type { BookRef, MyCircle, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection } from '@/lib/clusterNotebook/types';
 
 const { setMySectionNoteAction } = vi.hoisted(() => ({ setMySectionNoteAction: vi.fn() }));
 vi.mock('@/app/actions', () => ({ setMySectionNoteAction }));
 
 import { MyCircleGatherings, MyCircleRoster } from './MyCircle';
 import MyNote, { SAVE_AFTER_MS } from './MyNote';
-import { AllBooks, BookSections, YourBooks } from './MyStudy';
+import { AllBooks, BookHistory, BookPanel, BookSections, StudiedWhen, TutoredWhen } from './MyStudy';
 
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 afterEach(cleanup);
@@ -18,7 +18,7 @@ afterEach(cleanup);
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[], number?: number): MyStudyBook => ({
   book: book(key, number), records: [],
-  sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
+  sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
@@ -28,8 +28,10 @@ const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle =>
 describe('my study', () => {
   const books = [studyBook('1', [true, true]), studyBook('2', [true, false, false, false]), studyBook('3', [false]), studyBook('3-BR1', [], 3)];
 
-  test('all books: a square each, labelled and filled by how much is studied, each opening its book', () => {
-    show(<AllBooks books={books} />);
+  const study = (more: Partial<MyStudy> = {}): MyStudy => ({ books, notes: [], unmatched: [], circles: [], ...more });
+
+  test('all books: a square each, labelled and filled by how much is studied, each opening its book below', () => {
+    show(<AllBooks study={study()} />);
     const squares = screen.getAllByRole('link');
     expect(squares.map(s => s.textContent)).toEqual(['1', '2', '3', '3·1']);
     expect(squares.map(s => s.getAttribute('aria-label'))).toEqual([
@@ -37,16 +39,38 @@ describe('my study', () => {
     ]);
     expect(squares[1].getAttribute('style')).toContain('25%');
     expect(squares[0].getAttribute('style')).toBeNull();
-    expect(squares[3].getAttribute('href')).toBe('/study/books/3-BR1');
+    expect(squares[3].getAttribute('href')).toBe('/?tab=study&book=3-BR1');
+    expect(squares.some(s => s.hasAttribute('aria-current'))).toBe(false);
   });
 
-  test('your books: only those with a section studied, with progress, and "Studying now" from an open circle they are on now', () => {
-    const study: MyStudy = { books, notes: [], unmatched: [], circles: [circle('a'), circle('b', { book: book('1'), completed: true })] };
-    show(<YourBooks study={study} />);
-    const rows = screen.getAllByRole('link');
-    expect(rows.map(r => r.textContent)).toEqual([
-      'Book 1: Title 1›2 of 2 sections', 'Book 2: Title 2›1 of 4 sectionsStudying now',
+  test('the open book\'s square is ringed and closes it; the others open theirs', () => {
+    show(<AllBooks study={study()} chosen="2" />);
+    const [one, two] = screen.getAllByRole('link');
+    expect(two.getAttribute('aria-current')).toBe('true');
+    expect(two.className).toContain('ring-2');
+    expect(two.getAttribute('href')).toBe('/?tab=study');
+    expect(one.getAttribute('href')).toBe('/?tab=study&book=1');
+  });
+
+  test('a dot on a book they are on now: blue studying, orange tutoring (tutoring first), named in the label and legend', () => {
+    const circles = [circle('a'), circle('t', { book: book('1'), role: 'tutor' }), circle('p', { book: book('1') }),
+      circle('done', { book: book('3'), completed: true }), circle('gone', { book: book('3'), current: false })];
+    const { container } = show(<AllBooks study={study({ circles })} />);
+    expect(screen.getAllByRole('link').slice(0, 3).map(s => s.getAttribute('aria-label'))).toEqual([
+      'Book 1: Title 1: studied, tutoring now', 'Book 2: Title 2: 1 of 4 sections, studying now', 'Book 3: Title 3: not started',
     ]);
+    const dots = [...container.querySelectorAll('li > span')].map(d => d.className.match(/bg-\[#\w+\]/)?.[0]);
+    expect(dots).toEqual(['bg-[#c05621]', 'bg-[#2b6cb0]']);
+    expect(container.querySelector('.legend')?.textContent).toContain('studying nowtutoring now');
+  });
+
+  test('an open book: its name with × to close, its progress, sections and history', () => {
+    show(<BookPanel study={study()} book={books[1]} />);
+    expect(screen.getByRole('heading', { name: 'Book 2: Title 2' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Close Book 2: Title 2' }).getAttribute('href')).toBe('/?tab=study');
+    expect(screen.getByText('Studied').nextSibling?.nextSibling?.textContent).toBe('1 of 4');
+    expect(screen.getByText('Facilitated').nextSibling?.nextSibling?.textContent).toBe('0 of 4');
+    expect(screen.getAllByRole('link', { name: /^Section / })).toHaveLength(4);
   });
 
   test('a book: sections studied are dark, those with your note marked', () => {
@@ -163,5 +187,89 @@ describe('your note', () => {
     await wait(0);
     expect(setMySectionNoteAction).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('status').textContent).toBe('Saved');
+  });
+});
+
+describe('studied and facilitated (#87, cn #692)', () => {
+  const occasion = (circleId: string, role: 'tutor' | 'participant', note: string | null = null) =>
+    ({ date: '2026-12-20', circleId, circleTitle: `Circle ${circleId}`, tutorNames: [], role, gatheringId: `g-${circleId}`, note });
+  const section = (n: number, more: Partial<MyStudySection> = {}): MyStudySection => ({
+    id: `2-${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: false, occasions: [],
+    fromRecords: false, record: null, facilitated: false, facilitatedFromRecords: false, ...more,
+  });
+  const tutoredBook: MyStudyBook = {
+    book: book('2'), sections: [
+      section(1, { studied: true, facilitated: true, occasions: [occasion('a', 'tutor', 'Read it twice.')] }),
+      section(2, { studied: true, occasions: [occasion('a', 'participant'), occasion('b', 'participant')] }),
+      section(3, { studied: true, facilitated: true, facilitatedFromRecords: true }), section(4),
+    ],
+    records: [
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2015-08-01', endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status: null },
+      { circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null, source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status: null },
+    ],
+  };
+
+  test('a square: an orange bar under it by the share tutored, named in its label and the legend', () => {
+    const { container } = show(<AllBooks study={{ books: [tutoredBook, studyBook('1', [true, true])], notes: [], unmatched: [], circles: [] }} />);
+    expect(screen.getAllByRole('link')[0].getAttribute('aria-label')).toBe('Book 2: Title 2: 3 of 4 sections, facilitated 2 of 4');
+    expect(screen.getAllByRole('link')[1].getAttribute('aria-label')).toBe('Book 1: Title 1: studied');
+    const bars = container.querySelectorAll('li [style*="width"]');
+    expect([...bars].map(b => (b as HTMLElement).style.width)).toEqual(['50%']);
+    expect(container.querySelector('.legend')?.textContent).toContain('facilitated');
+  });
+
+  test('an open book: Studied and Facilitated bars, and what its own records say, with no word of SRP', () => {
+    show(<BookPanel study={{ books: [tutoredBook], notes: [], unmatched: [], circles: [] }} book={tutoredBook} />);
+    expect(screen.getByText('Studied').nextSibling?.nextSibling?.textContent).toBe('3 of 4');
+    expect(screen.getByText('Facilitated').nextSibling?.nextSibling?.textContent).toBe('2 of 4');
+    expect(screen.getByText('Completed · Facilitated Aug 2015')).toBeTruthy();
+    cleanup();
+    const now: MyStudyBook = { ...tutoredBook, records: tutoredBook.records.map((r, i) => ({ ...r, status: i ? 'REPEATING' : 'IN_PROGRESS', completed: i > 0 })) };
+    show(<BookPanel study={{ books: [now], notes: [], unmatched: [], circles: [] }} book={now} />);
+    expect(screen.getByText('Repeating · Facilitating now')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/SRP/);
+  });
+
+  test('a section cell: studied blue, an orange bar when facilitated, both in its label', () => {
+    show(<BookSections book={tutoredBook} notes={[{ sectionId: '2-2', text: 'Mine', updatedAt: '' }]} />);
+    expect(screen.getAllByRole('link').map(c => c.getAttribute('aria-label'))).toEqual([
+      'Section 1, studied, facilitated', 'Section 2, studied, has a note', 'Section 3, studied, facilitated', 'Section 4, not yet',
+    ]);
+    expect(screen.getAllByRole('link')[0].querySelector('.bg-\\[\\#c05621\\]')).toBeTruthy();
+    expect(screen.getAllByRole('link')[1].querySelector('.bg-\\[\\#c05621\\]')).toBeNull();
+  });
+
+  test('As a tutor: each gathering tutored, with its circle and note; else "Not tutored yet."', () => {
+    show(<TutoredWhen section={tutoredBook.sections[0]} />);
+    expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/study/circles/a');
+    expect(screen.getByText('Read it twice.')).toBeTruthy();
+    cleanup();
+    show(<TutoredWhen section={tutoredBook.sections[1]} />);
+    expect(screen.getByText('Not tutored yet.')).toBeTruthy();
+    cleanup();
+    show(<TutoredWhen section={tutoredBook.sections[2]} />);
+    expect(screen.getByText('Tutored')).toBeTruthy();
+  });
+
+  test('As a participant: only the gatherings they came to as one; tutored alone counts as studied', () => {
+    show(<StudiedWhen section={tutoredBook.sections[0]} />);
+    expect(screen.getByRole('heading', { name: 'As a participant' })).toBeTruthy();
+    expect(screen.getByText('Counted as studied by tutoring it.')).toBeTruthy();
+    cleanup();
+    show(<StudiedWhen section={tutoredBook.sections[1]} />);
+    expect(screen.getAllByText(/^Studied in Circle [ab], Sun, Dec 20, 2026$/)).toHaveLength(2);
+  });
+
+  test("a history row opens to that circle's sections alone: blue studied there, orange tutored there", () => {
+    const circles = [circle('a', { role: 'tutor', book: book('2') })];
+    show(<BookHistory circles={circles} book={{ ...tutoredBook, records: [] }} />);
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('true');
+    const cells = within(screen.getByRole('group', { name: 'Sections in a' })).getAllByRole('link');
+    expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['1.1: facilitated', '1.2: studied']);
+    expect(cells.map(c => c.className.includes('cell-on'))).toEqual([false, true]);
+    expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/study/circles/a');
   });
 });

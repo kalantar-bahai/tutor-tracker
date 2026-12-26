@@ -259,10 +259,10 @@ const MY_STUDY = gql('MyStudy', `query MyStudy {
   myStudy {
     circles { circle { ${SUMMARY} } role current }
     books {
-      book { ${BOOK} } sections { studied fromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors } }
-      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName }
+      book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note } }
+      records { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status }
     }
-    unmatchedRecords { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName }
+    unmatchedRecords { circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status }
   }
   mySectionNotes { sectionId text updatedAt }
 }`);
@@ -298,13 +298,13 @@ const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCi
 
 interface ApiStudyRecord {
   circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; endedOnPrecision: DatePrecision | null;
-  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null;
+  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null; status?: StudyRecord['status'];
 }
 
 const studyRecord = (r: ApiStudyRecord): StudyRecord => ({
   circleId: r.circle?.id ?? null, circleTitle: r.circle?.title ?? null, role: studyRole(r.role), completed: r.completed, endedOn: r.endedOn,
   endedOnPrecision: r.endedOnPrecision ?? null, source: SOURCES[r.source] ?? 'roster', unitNumber: r.unitNumber,
-  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null,
+  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null, status: r.status ?? null,
 });
 const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE: 'keptHere', SRP_ACTIVITY: 'srpActivity', SRP_BOOK: 'srpBook' };
 
@@ -409,14 +409,16 @@ export const api: TutorData = {
   getMyStudy: async () => {
     const data = await request<{ mySectionNotes: MySectionNote[]; myStudy: {
       circles: { circle: ApiSummary; role: string; current: boolean }[]; unmatchedRecords: ApiStudyRecord[];
-      books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; section: SectionRef;
-        occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[] }[] }[] }[];
+      books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; facilitated: boolean;
+        facilitatedFromRecords: boolean; section: SectionRef;
+        occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null; note: string | null }[] }[] }[];
     } }>(MY_STUDY);
     return {
       circles: data.myStudy.circles.map(c => myStudyCircle(c.circle, c.role, c.current)), notes: data.mySectionNotes,
       unmatched: data.myStudy.unmatchedRecords.map(studyRecord),
-      books: data.myStudy.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, occasions }) => ({
-        ...section, studied, occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
+      books: data.myStudy.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, facilitated, facilitatedFromRecords, occasions }) => ({
+        ...section, studied, facilitated, facilitatedFromRecords,
+        occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
         fromRecords, record: fromRecords ? recordOf(b.records, section) : null,
       })) })),
     } satisfies MyStudy;

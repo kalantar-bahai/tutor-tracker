@@ -11,30 +11,35 @@ export function bookLabel(book: BookRef): string {
 
 export type BookState = 'done' | 'part' | 'none' | 'notSetUp';
 
-export interface BookCount { studied: number; total: number; state: BookState; percent: number }
+export interface BookCount {
+  studied: number; total: number; state: BookState; percent: number;
+  /** Sections tutored (cn #692), and their share: the orange bar under a square. */
+  facilitated: number; facilitatedPercent: number;
+}
 
 /** How much of the book they have studied: its sections, retired ones only where studied (cluster-notebook lists those). */
 export function countOf(book: MyStudyBook): BookCount {
   const total = book.sections.length;
   const studied = book.sections.filter(s => s.studied).length;
   const state: BookState = total === 0 ? 'notSetUp' : studied === 0 ? 'none' : studied === total ? 'done' : 'part';
-  return { studied, total, state, percent: total ? Math.round((100 * studied) / total) : 0 };
+  const facilitated = book.sections.filter(s => s.facilitated).length;
+  const share = (n: number) => (total ? Math.round((100 * n) / total) : 0);
+  return { studied, total, state, percent: share(studied), facilitated, facilitatedPercent: share(facilitated) };
 }
 
-/** On the roster now of an open circle for this book. */
-export function studyingNow(circles: MyStudyCircle[], bookKey: string): boolean {
-  return circles.some(c => c.book?.key === bookKey && !c.completed && c.current);
+/**
+ * On the roster now of an open circle for this book (#87): as its tutor ('tutoring', the orange dot) or as a participant
+ * ('studying', the blue one); tutoring first when both.
+ */
+export function nowOn(circles: MyStudyCircle[], bookKey: string): 'tutoring' | 'studying' | null {
+  const now = circles.filter(c => c.book?.key === bookKey && !c.completed && c.current);
+  return now.some(c => c.role === 'tutor') ? 'tutoring' : now.length ? 'studying' : null;
 }
 
 /** Their circles for a book, the earliest start first (several short ones, such as camps, add up to one book). */
 export function circlesFor(circles: MyStudyCircle[], bookKey: string): MyStudyCircle[] {
   return circles.filter(c => c.book?.key === bookKey)
     .sort((a, b) => (a.startedOn ?? '9999').localeCompare(b.startedOn ?? '9999') || a.title.localeCompare(b.title));
-}
-
-/** Books with at least one section studied, in the book list's order. */
-export function yourBooks(study: MyStudy): MyStudyBook[] {
-  return study.books.filter(b => countOf(b).studied > 0);
 }
 
 /** The section and its book, or null when it isn't in the book list. */
@@ -55,6 +60,8 @@ export function findSection(study: MyStudy, sectionId: string) {
  */
 export type BookHistoryEntry = {
   record: ActivityRecord; circle: MyStudyCircle | null; source: StudyRecord['source'] | null;
+  /** A record with no circle here: the sections it covers open under its row (#87). */
+  recordOf: StudyRecord | null;
 };
 export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyItem: (unitNumber: number | null) => string): BookHistoryEntry[] {
   const mine = circlesFor(circles, book.book.key);
@@ -63,7 +70,7 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
     const role = (c?.role ?? r?.role) === 'tutor' ? 'FACILITATOR' : 'PARTICIPANT';
     const completed = c ? c.completed : true;
     return {
-      circle: c, source: r?.source ?? null,
+      circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null,
       record: {
         activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? r?.localityName ?? null, role,
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
@@ -84,3 +91,39 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
     ...book.records.flatMap((r, i) => (r.circleId && seen.has(r.circleId) ? [] : [entry(null, r, mine.length + i)])),
   ];
 }
+
+/**
+ * What the book's own records say (#87, owner's Q48 answer 2), with no word of where they come from: "Completed ·
+ * Facilitated Aug 2015", each date as precisely as held, or "Facilitating now", "Repeating". Only records of no circle here (the person's own SRP record):
+ * a circle's own shows in the history.
+ */
+export type RecordFact = { role: 'tutor' | 'participant'; state: 'done' | 'now' | 'repeating'; endedOn: string | null; precision: StudyRecord['endedOnPrecision'] };
+
+export function recordFacts(book: MyStudyBook): RecordFact[] {
+  const facts = book.records.filter(r => !r.circleId && (r.source === 'srpBook' || r.source === 'srpActivity'))
+    .flatMap((r): RecordFact[] => {
+      // In place of the mark, as SRP's page shows it (Q47): "Facilitating now", "Repeating".
+      const state = r.status === 'REPEATING' ? 'repeating' : r.status === 'IN_PROGRESS' ? 'now' : r.completed ? 'done' : null;
+      return state ? [{ role: r.role, state, endedOn: state === 'done' ? r.endedOn : null, precision: r.endedOnPrecision }] : [];
+    });
+  // Once each: SRP can list a book twice (an activity's item and the person's own).
+  const seen = new Set<string>();
+  return facts.filter(f => { const k = `${f.role}|${f.state}|${f.endedOn}`; return !seen.has(k) && (seen.add(k), true); })
+    .sort((a, b) => (a.role === b.role ? 0 : a.role === 'participant' ? -1 : 1));
+}
+
+/** The sections of one circle alone (#87): blue where they studied there, orange where they tutored there. */
+export function circleSections(book: MyStudyBook, circleId: string): { id: string; unitNumber: number; number: number; studied: boolean; tutored: boolean }[] {
+  return book.sections.flatMap(s => {
+    const here = s.occasions.filter(o => o.circleId === circleId);
+    return here.length ? [{ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: here.some(o => o.role === 'participant'), tutored: here.some(o => o.role === 'tutor') }] : [];
+  });
+}
+
+/** The sections a record with no gatherings covers (its unit, or the whole book), by its role. */
+export function recordSections(book: MyStudyBook, record: Pick<StudyRecord, 'unitNumber' | 'role' | 'completed'>) {
+  if (!record.completed) return [];
+  return book.sections.filter(s => !s.retired && (record.unitNumber === null || s.unitNumber === record.unitNumber))
+    .map(s => ({ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: record.role === 'participant', tutored: record.role === 'tutor' }));
+}
+

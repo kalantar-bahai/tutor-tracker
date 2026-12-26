@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
-import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
-import { bookHistory, bookLabel, circlesFor, countOf, studyingNow, yourBooks } from './myStudy';
+import type { BookRef, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
+import { bookHistory, bookLabel, circleSections, circlesFor, countOf, nowOn, recordFacts, recordSections } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
   book: book(key), records: [],
-  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
+  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
@@ -19,17 +19,18 @@ test('a square is labelled by the book number, a branch course as "3·1"', () =>
 });
 
 test('a book is studied, partly studied, not started, or not set up', () => {
-  expect(countOf(studyBook('1', [true, true]))).toEqual({ studied: 2, total: 2, state: 'done', percent: 100 });
-  expect(countOf(studyBook('1', [true, false, false]))).toEqual({ studied: 1, total: 3, state: 'part', percent: 33 });
-  expect(countOf(studyBook('1', [false]))).toEqual({ studied: 0, total: 1, state: 'none', percent: 0 });
-  expect(countOf(studyBook('1', []))).toEqual({ studied: 0, total: 0, state: 'notSetUp', percent: 0 });
+  expect(countOf(studyBook('1', [true, true]))).toEqual({ studied: 2, total: 2, state: 'done', percent: 100, facilitated: 0, facilitatedPercent: 0 });
+  expect(countOf(studyBook('1', [true, false, false]))).toEqual({ studied: 1, total: 3, state: 'part', percent: 33, facilitated: 0, facilitatedPercent: 0 });
+  expect(countOf(studyBook('1', [false]))).toEqual({ studied: 0, total: 1, state: 'none', percent: 0, facilitated: 0, facilitatedPercent: 0 });
+  expect(countOf(studyBook('1', []))).toEqual({ studied: 0, total: 0, state: 'notSetUp', percent: 0, facilitated: 0, facilitatedPercent: 0 });
 });
 
 test('studying now: an open circle for the book whose roster has them now', () => {
-  expect(studyingNow([circle('a')], '2')).toBe(true);
-  expect(studyingNow([circle('a', { current: false })], '2')).toBe(false);
-  expect(studyingNow([circle('a', { completed: true })], '2')).toBe(false);
-  expect(studyingNow([circle('a')], '1')).toBe(false);
+  expect(nowOn([circle('a')], '2')).toBe('studying');
+  expect(nowOn([circle('a'), circle('t', { role: 'tutor' })], '2')).toBe('tutoring');
+  expect(nowOn([circle('a', { current: false })], '2')).toBeNull();
+  expect(nowOn([circle('a', { completed: true })], '2')).toBeNull();
+  expect(nowOn([circle('a')], '1')).toBeNull();
 });
 
 test("a book's circles, earliest start first, undated last", () => {
@@ -37,18 +38,13 @@ test("a book's circles, earliest start first, undated last", () => {
   expect(circlesFor(circles, '2').map(c => c.id)).toEqual(['first', 'later', 'none']);
 });
 
-test('your books: those with a section studied, in the book list order', () => {
-  const study = { circles: [], notes: [], unmatched: [], books: [studyBook('1', [false]), studyBook('2', [true, false]), studyBook('3', [true])] };
-  expect(yourBooks(study).map(b => b.book.key)).toEqual(['2', '3']);
-});
-
 test("a book's history (#72 A2): each circle with its record, then records of circles not among them, in activity-ui's shape", () => {
   const b: MyStudyBook = {
     ...studyBook('2', []),
     records: [
-      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1, studyItem: null, localityName: null },
-      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null },
-      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null },
+      { circleId: 'camp', circleTitle: 'Camp', role: 'participant', completed: true, endedOn: '2026-06-14', endedOnPrecision: null, source: 'roster', unitNumber: 1, studyItem: null, localityName: null, status: null },
+      { circleId: 'left', circleTitle: 'Left', role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null, status: null },
+      { circleId: null, circleTitle: null, role: 'tutor', completed: true, endedOn: '2020-03-01', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },
     ],
   };
   const circles = [
@@ -68,3 +64,33 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   ]);
 });
 
+test("a book's own records (#87): completed first, then facilitated, each once; a circle's own and those not completed left out", () => {
+  const r = (role: 'tutor' | 'participant', endedOn: string | null, more: Partial<StudyRecord> = {}): StudyRecord => ({
+    circleId: null, circleTitle: null, role, completed: true, endedOn, endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status: null, ...more,
+  });
+  const b: MyStudyBook = { ...studyBook('2', []), records: [
+    r('tutor', '2015-08-01'), r('participant', null), r('tutor', '2015-08-01', { source: 'srpActivity' }),
+    r('participant', '2020-01-01', { circleId: 'c', source: 'roster' }), r('participant', '2019-01-01', { completed: false }),
+  ] };
+  expect(recordFacts(b)).toEqual([{ role: 'participant', state: 'done', endedOn: null, precision: 'MONTH' }, { role: 'tutor', state: 'done', endedOn: '2015-08-01', precision: 'MONTH' }]);
+});
+
+test("one circle's sections, and a record's (its unit, or the whole book) by its role", () => {
+  const b = studyBook('2', [true, true, false]);
+  b.sections[0].occasions = [{ date: 'd', circleId: 'a', circleTitle: 'A', tutorNames: [], role: 'tutor', gatheringId: null, note: null }];
+  b.sections[1].occasions = [{ date: 'd', circleId: 'b', circleTitle: 'B', tutorNames: [], role: 'participant', gatheringId: null, note: null }];
+  expect(circleSections(b, 'a')).toEqual([{ id: '2-0', unitNumber: 1, number: 1, studied: false, tutored: true }]);
+  expect(recordSections(b, { unitNumber: null, role: 'tutor', completed: true }).map(s => [s.number, s.tutored, s.studied])).toEqual([[1, true, false], [2, true, false], [3, true, false]]);
+  expect(recordSections(b, { unitNumber: 2, role: 'participant', completed: true })).toEqual([]);
+  expect(recordSections(b, { unitNumber: null, role: 'participant', completed: false })).toEqual([]);
+});
+
+
+test("a part's status on SRP's page (Q47), in place of its mark: now, repeating; NONE or COMPLETED as the mark says", () => {
+  const r = (role: 'tutor' | 'participant', status: StudyRecord['status'], completed: boolean): StudyRecord => ({
+    circleId: null, circleTitle: null, role, completed, endedOn: '2020-03-01', endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, status,
+  });
+  const facts = (records: StudyRecord[]) => recordFacts({ ...studyBook('2', []), records }).map(f => [f.role, f.state, f.endedOn]);
+  expect(facts([r('tutor', 'IN_PROGRESS', false), r('participant', 'REPEATING', true)])).toEqual([['participant', 'repeating', null], ['tutor', 'now', null]]);
+  expect(facts([r('participant', 'COMPLETED', true), r('tutor', 'NONE', false)])).toEqual([['participant', 'done', '2020-03-01']]);
+});

@@ -1,14 +1,21 @@
-import { ActivityRecordRow, activityLines, DATE_NOT_RECORDED, formatActivityDate, HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
+import { activityLines, DATE_NOT_RECORDED, formatActivityDate, HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import MyStudyCheck from './MyStudyCheck';
 import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
-import { bookHistory, bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
+import { bookHistory, bookLabel, circleSections, countOf, nowOn, recordFacts, recordSections, type BookCount } from '@/lib/myStudy';
+import StudyHistoryRow from './StudyHistoryRow';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
 import { useText } from './useText';
 
-export const bookHref = (key: string) => `/study/books/${encodeURIComponent(key)}`;
+/** A book of My study, opened below the tiles (#87): in the address, so Back closes it and a link reopens it. */
+export const bookHref = (key: string) => `/?tab=study&book=${encodeURIComponent(key)}` as const;
+/** My study with no book open. */
+export const STUDY_HREF = '/?tab=study';
+
+/** The corner dot of a book they are on now (#87): blue studying, orange tutoring. */
+const NOW_DOT = { studying: 'bg-[#2b6cb0]', tutoring: 'bg-[#c05621]' } as const;
 
 const SQUARE: Record<BookCount['state'], string> = {
   done: 'border-[#2c5282] bg-[#2c5282] text-white',
@@ -18,26 +25,43 @@ const SQUARE: Record<BookCount['state'], string> = {
   notSetUp: 'border-dashed border-[#cbd5e0] bg-[#f7fafc] text-[#4a5568]',
 };
 
-/** Every book in the book list, each square showing how much of it they have studied. */
-export function AllBooks({ books }: { books: MyStudyBook[] }) {
+/**
+ * Every book in the book list, each square showing how much of it they have studied, and a dot in its corner while they
+ * are on one of its circles now (#87). A square opens its book below (`chosen`, ringed). Under them, what their record
+ * has that matches no book (Q287), and the check of their own SRP record (Q35 B).
+ */
+export function AllBooks({ study, chosen = null, check = false }: { study: MyStudy; chosen?: string | null; check?: boolean }) {
   const t = useTranslations('study');
   const text = useText();
+  const nows = new Map(study.books.map(b => [b.book.key, nowOn(study.circles, b.book.key)]));
   return (
     <Card title={t('allBooks')}>
       <div className="flex flex-col gap-3 px-4 py-3">
         <ul className="grid grid-cols-7 gap-[6px]">
-          {books.map(b => {
+          {study.books.map(b => {
             const count = countOf(b);
-            const label = t('square', { book: text.heading({ title: '', book: b.book, unitNumber: null }), state: count.state, studied: count.studied, total: count.total });
+            const now = nows.get(b.book.key) ?? null;
+            const label = t('square', {
+              book: text.heading({ title: '', book: b.book, unitNumber: null }), state: count.state, studied: count.studied, total: count.total, facilitated: count.facilitated, now: now ?? 'none',
+            });
+            const open = b.book.key === chosen;
             return (
-              <li key={b.book.key}>
-                <Link href={bookHref(b.book.key)} aria-label={label} title={label}
+              <li key={b.book.key} className="relative">
+                <Link href={open ? STUDY_HREF : bookHref(b.book.key)} scroll={false} aria-label={label} title={label}
+                  aria-current={open ? 'true' : undefined}
                   style={count.state === 'part' ? {
                     background: `linear-gradient(to top, #2c5282 ${count.percent}%, #ebf4ff 0)`, color: count.percent >= 50 ? 'white' : '#1a365d',
                   } : undefined}
-                  className={`flex h-11 items-center justify-center rounded-[8px] border text-[13px] font-bold ${SQUARE[count.state]}`}>
+                  className={`flex h-11 items-center justify-center rounded-[8px] border text-[13px] font-bold ${SQUARE[count.state]} ${open ? 'ring-2 ring-[#2b6cb0] ring-offset-2' : ''}`}>
                   {bookLabel(b.book)}
                 </Link>
+                {/* Tutored (cn #692): a thin orange bar under the square, filled by share. */}
+                {count.facilitated > 0 && (
+                  <span aria-hidden="true" className="mt-[3px] block h-[4px] overflow-hidden rounded bg-[#feebc8]">
+                    <span className="block h-full bg-[#c05621]" style={{ width: `${count.facilitatedPercent}%` }} />
+                  </span>
+                )}
+                {now && <span aria-hidden="true" className={`pointer-events-none absolute -right-[3px] -top-[3px] h-[9px] w-[9px] rounded-full border-[1.5px] border-white ${NOW_DOT[now]}`} />}
               </li>
             );
           })}
@@ -46,9 +70,66 @@ export function AllBooks({ books }: { books: MyStudyBook[] }) {
           <span><i className="cell" style={{ background: '#2c5282', borderColor: '#2c5282' }} />{t('legendDone')}</span>
           <span><i className="cell" style={{ background: 'linear-gradient(to top, #2c5282 50%, #ebf4ff 0)', borderColor: '#2c5282' }} />{t('legendPart')}</span>
           <span><i className="cell" style={{ background: '#edf2f7', borderColor: '#e2e8f0' }} />{t('legendNone')}</span>
+          {study.books.some(b => countOf(b).facilitated > 0) && (
+            <span><i className="flex flex-col justify-end" style={{ height: 18 }}><span className="block h-[4px] w-[18px] rounded bg-[#c05621]" /></i>{t('legendFacilitated')}</span>
+          )}
+          {[...nows.values()].includes('studying') && <span><span className={`mx-[4.5px] inline-block h-[9px] w-[9px] rounded-full ${NOW_DOT.studying}`} />{t('legendStudyingNow')}</span>}
+          {[...nows.values()].includes('tutoring') && <span><span className={`mx-[4.5px] inline-block h-[9px] w-[9px] rounded-full ${NOW_DOT.tutoring}`} />{t('legendTutoringNow')}</span>}
         </div>
       </div>
+      {/* What their SRP record has that matches none of the books (Q35 C): one quiet row each, by SRP's name, with no
+          heading (owner's Q287); it counts nothing and opens nothing. */}
+      {study.unmatched.map((r, i) => (
+        <div key={`unmatched-${i}`} className="flex flex-col gap-1 border-t border-[#edf2f7] px-4 py-3">
+          <span className="text-[15px] font-semibold">{r.studyItem}</span>
+          <span className="text-[13px] text-[#4a5568]">
+            {/* In progress or repeating, as SRP's page shows it (Q47), in place of the mark. */}
+            {r.status === 'IN_PROGRESS' || r.status === 'REPEATING'
+              ? t('recordFact', { role: r.role, state: r.status === 'REPEATING' ? 'repeating' : 'now', date: 'none' })
+              : unmatchedState(r)}
+          </span>
+        </div>
+      ))}
+      {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
+      {check && <MyStudyCheck />}
     </Card>
+  );
+}
+
+/** "completed May 2025", "completed", or "not completed", in the history's own words (activity-ui). */
+const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompleted
+  : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
+
+/** A book opened below the squares (#87): its name with × to close it, its progress, its sections, and its history. */
+export function BookPanel({ study, book }: { study: MyStudy; book: MyStudyBook }) {
+  const t = useTranslations('study');
+  const text = useText();
+  const name = text.heading({ title: '', book: book.book, unitNumber: null });
+  const count = countOf(book);
+  const facts = recordFacts(book);
+  return (
+    <>
+      <section aria-label={name} className="flex flex-col gap-2 rounded-[10px] border border-[#e2e8f0] bg-white py-2 pl-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[17px] font-semibold">{name}</h2>
+          <Link href={STUDY_HREF} scroll={false} aria-label={t('closeBook', { book: name })}
+            className="flex h-11 w-11 shrink-0 items-center justify-center text-[20px] text-[#4a5568]">×</Link>
+        </div>
+        {count.total > 0 && (
+          <span className="flex flex-col gap-1 pr-4">
+            <Bar label={t('studiedBar')} count={count.studied} total={count.total} percent={count.percent} colour="#2c5282" track="#edf2f7" />
+            <Bar label={t('facilitatedBar')} count={count.facilitated} total={count.total} percent={count.facilitatedPercent} colour="#c05621" track="#feebc8" />
+          </span>
+        )}
+        {facts.length > 0 && (
+          <p className="pr-4 text-[13px] text-[#4a5568]">
+            {facts.map(f => t('recordFact', { role: f.role, state: f.state, date: f.endedOn ? formatActivityDate(f.endedOn, f.precision ?? undefined) : 'none' })).join(' · ')}
+          </p>
+        )}
+      </section>
+      <BookSections book={book} notes={study.notes} />
+      <BookHistory circles={study.circles} book={book} />
+    </>
   );
 }
 
@@ -64,47 +145,17 @@ export function ProgressBar({ count }: { count: BookCount }) {
   );
 }
 
-export function StudyingNow() {
+/** A book's Studied or Facilitated bar (#87): its name, the bar, and "n of N". */
+function Bar({ label, count, total, percent, colour, track }: { label: string; count: number; total: number; percent: number; colour: string; track: string }) {
   const t = useTranslations('study');
   return (
-    <span className="self-start rounded-[8px] border border-[#90cdf4] bg-[#ebf4ff] px-[6px] py-[1px] text-[11px] font-semibold text-[#2c5282]">
-      {t('studyingNow')}
+    <span className="flex items-center gap-2 text-[13px] text-[#4a5568]">
+      <span className="w-[76px] shrink-0">{label}</span>
+      <span className="h-2 flex-1 overflow-hidden rounded" style={{ background: track }} aria-hidden="true">
+        <span className="block h-full" style={{ width: `${percent}%`, background: colour }} />
+      </span>
+      <span className="shrink-0">{t('barCount', { count, total })}</span>
     </span>
-  );
-}
-
-/** The books they have studied some of, each with its progress. */
-/** "completed May 2025", "completed", or "not completed", in the history's own words (activity-ui). */
-const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompleted
-  : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
-
-export function YourBooks({ study, check = false }: { study: MyStudy; check?: boolean }) {
-  const t = useTranslations('study');
-  const text = useText();
-  const books = yourBooks(study);
-  return (
-    <Card title={t('yourBooks')}>
-      {books.length === 0 && <p className="p-4 text-[15px]">{t('noBooksYet')}</p>}
-      {books.map(b => (
-        <Link key={b.book.key} href={bookHref(b.book.key)} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          <span className="flex justify-between gap-2 text-[15px] font-semibold">
-            {text.heading({ title: '', book: b.book, unitNumber: null })}<span aria-hidden="true" className="text-[#2c5282]">›</span>
-          </span>
-          <ProgressBar count={countOf(b)} />
-          {studyingNow(study.circles, b.book.key) && <StudyingNow />}
-        </Link>
-      ))}
-      {/* What their SRP record has that matches none of the books (Q35 C): one more row each, by SRP's name, with no
-          heading (owner's Q287); it counts nothing and opens nothing. */}
-      {study.unmatched.map((r, i) => (
-        <div key={`unmatched-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          <span className="text-[15px] font-semibold">{r.studyItem}</span>
-          <span className="text-[13px] text-[#4a5568]">{unmatchedState(r)}</span>
-        </div>
-      ))}
-      {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
-      {check && <MyStudyCheck />}
-    </Card>
   );
 }
 
@@ -145,6 +196,7 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
   const tProgress = useTranslations('progress');
   const noted = new Set(notes.filter(n => n.text.trim()).map(n => n.sectionId));
   const studied = new Set(book.sections.filter(s => s.studied).map(s => s.id));
+  const tutored = new Set(book.sections.filter(s => s.facilitated).map(s => s.id));
   const units = unitsOf(book.sections);
   return (
     <Card title={t('sections')}>
@@ -159,9 +211,10 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
               <div className="grid grid-cols-8 gap-1">
                 {u.sections.map(s => (
                   <Link key={s.id} href={`/study/sections/${encodeURIComponent(s.id)}`}
-                    aria-label={tProgress('sectionLabel', { section: s.number, studied: String(studied.has(s.id)), noted: String(noted.has(s.id)) })}
+                    aria-label={t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)), facilitated: String(tutored.has(s.id)), noted: String(noted.has(s.id)) })}
                     className={`cell h-9 rounded-md text-[13px] ${studied.has(s.id) ? 'cell-on' : ''}`}>
                     {s.number}
+                    {tutored.has(s.id) && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[4px] border-t border-white bg-[#c05621]" />}
                     {noted.has(s.id) && <span aria-hidden="true" className="absolute -top-[2px] left-[2px] text-[10px]">✎</span>}
                   </Link>
                 ))}
@@ -170,6 +223,7 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
           ))}
           <div className="legend" aria-hidden="true">
             <span><i className="cell cell-on" />{tProgress('legendStudied')}</span>
+            <span><i className="cell cell-on"><span className="absolute inset-x-0 bottom-0 h-[4px] border-t border-white bg-[#c05621]" /></i>{t('legendFacilitated')}</span>
             <span><i className="cell" /><span className="-ml-1 text-[11px]">✎</span>{t('yourNotes')}</span>
             <span><i className="cell" />{tProgress('legendNot')}</span>
           </div>
@@ -180,18 +234,20 @@ export function BookSections({ book, notes }: { book: MyStudyBook; notes: MySect
 }
 
 /**
- * Where and when they studied a section: "Studied in Winter Camp, Sun, Dec 20, 2026". One counted by a completed book
- * with no gathering (#72) reads the same, with that circle and its end date; "Studied" when no circle is known (owner's
- * Q38: no word of where the record comes from).
+ * "As a participant" (#87): where and when they studied a section: "Studied in Winter Camp, Sun, Dec 20, 2026". One
+ * counted by a completed book with no gathering (#72) reads the same, with that circle and its end date; "Studied" when
+ * no circle is known (owner's Q38: no word of where the record comes from). Tutoring it counts as studying it.
  */
 export function StudiedWhen({ section }: { section: MyStudySection }) {
   const t = useTranslations('study');
   const text = useText();
-  const { occasions, record } = section;
-  const fromRecords = occasions.length === 0 && section.fromRecords;
+  const { record } = section;
+  const occasions = section.occasions.filter(o => o.role === 'participant');
+  const fromRecords = occasions.length === 0 && section.fromRecords && record?.role !== 'tutor';
+  const byTutoring = occasions.length === 0 && !fromRecords && (section.facilitated || section.record?.role === 'tutor');
   return (
-    <Card>
-      {occasions.length === 0 && !fromRecords && <p className="p-4 text-[15px]">{t('notStudied')}</p>}
+    <Card title={t('asParticipant')}>
+      {occasions.length === 0 && !fromRecords && <p className="p-4 text-[15px]">{t(byTutoring ? 'studiedByTutoring' : 'notStudied')}</p>}
       {fromRecords && (
         <p className="p-4 text-[15px]">
           {record?.circleTitle
@@ -203,6 +259,38 @@ export function StudiedWhen({ section }: { section: MyStudySection }) {
         <p key={`${o.circleId}-${o.date}-${i}`} className="border-b border-[#edf2f7] px-4 py-3 text-[15px] last:border-b-0">
           {t('studiedIn', { role: o.role, circle: o.circleTitle, date: text.day(o.date) })}
         </p>
+      ))}
+    </Card>
+  );
+}
+
+/**
+ * "As a tutor" (#87): each gathering where they tutored a section, with its date, its circle and its note (only where
+ * the viewer may read it: cluster-notebook leaves it out otherwise); "Tutored" for one counted by a record alone.
+ */
+export function TutoredWhen({ section }: { section: MyStudySection }) {
+  const t = useTranslations('study');
+  const text = useText();
+  const occasions = section.occasions.filter(o => o.role === 'tutor');
+  // Counted by a completed book they tutored, with no gathering: that circle and its end date, when known.
+  const record = occasions.length === 0 && section.record?.role === 'tutor' ? section.record : null;
+  return (
+    <Card title={t('asTutor')}>
+      {record && (
+        <p className="p-4 text-[15px]">
+          {record.circleTitle
+            ? t('studiedIn', { role: 'tutor', circle: record.circleTitle, date: formatActivityDate(record.endedOn, record.endedOnPrecision ?? undefined) })
+            : t('tutoredOnly')}
+        </p>
+      )}
+      {occasions.length === 0 && !record && <p className="p-4 text-[15px]">{t(section.facilitatedFromRecords ? 'tutoredOnly' : 'notTutored')}</p>}
+      {occasions.map((o, i) => (
+        <div key={`${o.circleId}-${o.date}-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
+          <Link href={`/study/circles/${encodeURIComponent(o.circleId)}`} className="text-[15px] text-[#2b6cb0]">
+            {t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}
+          </Link>
+          {o.note && <p className="whitespace-pre-line text-[13px] text-[#4a5568]">{o.note}</p>}
+        </div>
       ))}
     </Card>
   );
@@ -232,8 +320,9 @@ export function BookHistory({ circles, book }: { circles: MyStudyCircle[]; book:
           const count = c?.role === 'tutor' && c.participantsOnLastBook ? t('home.participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
-              <ActivityRecordRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
-                done={e.record.personCompleted === false ? false : undefined} href={c ? `/study/circles/${encodeURIComponent(c.id)}` : undefined} />
+              <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
+                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? `/study/circles/${encodeURIComponent(c.id)}` : undefined} circleTitle={c?.title}
+                cells={c ? circleSections(book, c.id) : e.recordOf ? recordSections(book, e.recordOf) : []} />
             </li>
           );
         })}
