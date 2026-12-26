@@ -69,19 +69,25 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
   const entry = (c: MyStudyCircle | null, r: StudyRecord | undefined, i: number): BookHistoryEntry => {
     const role = (c?.role ?? r?.role) === 'tutor' ? 'FACILITATOR' : 'PARTICIPANT';
     const completed = c ? c.completed : true;
+    // The day they stopped being current, once they have (a completed circle's own end otherwise).
+    const left = c && !c.current ? c.leftOn : null;
     return {
       circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null,
       record: {
         activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? r?.localityName ?? null, role,
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
-        startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
+        // Their own dates where known (cn #693, #92): when they joined, and when they stopped; else the circle's.
+        startDate: c?.joinedOn ?? c?.startedOn ?? null, endDate: left ?? r?.endedOn ?? c?.completedOn ?? null, completed,
         current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
-        // Off the roster of a circle still going, with no end date: "· left" (activity-ui #38).
-        left: !!c && !c.completed && !c.current && !(r?.endedOn ?? c.completedOn),
+        // Off the roster of a circle still going: "· left" (activity-ui #38), with the day they left when known.
+        left: !!c && !c.completed && !c.current,
+        // One first seen in, or gone from, a read of SRP that day: "about" (activity-ui #46).
+        startApprox: !!c?.joinedOn && c.joinedHow === 'SRP_READ', endApprox: !!left && c?.leftHow === 'SRP_READ',
         // The circle's own name (activity-ui #34), so two at one place differ.
         title: c?.title ?? r?.circleTitle ?? null,
         // Each date as precisely as SRP holds it (cn #657, activity-ui #36).
-        startPrecision: c?.startedOnPrecision ?? null, endPrecision: r ? r.endedOnPrecision : c?.completedOnPrecision ?? null,
+        // A day of their own is exact to the day.
+        startPrecision: c?.joinedOn ? null : c?.startedOnPrecision ?? null, endPrecision: left ? null : r ? r.endedOnPrecision : c?.completedOnPrecision ?? null,
       },
     };
   };

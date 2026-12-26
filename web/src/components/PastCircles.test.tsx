@@ -13,7 +13,7 @@ afterEach(cleanup);
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: true, book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null, place: 'Northside', placeId: 'n',
   startedOn: '2025-02-02', tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'tutor', current: false,
-  completedOn: '2025-05-18', startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: 6, participantsOnLastBook: 8, ...more,
+  completedOn: '2025-05-18', startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: 6, participantsOnLastBook: 8, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
 
 describe('circles I tutored before (#72)', () => {
@@ -159,4 +159,31 @@ test("left a circle that still goes on: its start, then \"· left\" (activity-ui
   show(<BookHistory circles={[circle('grade-2', { completed: false, completedOn: null, current: false, startedOn: '2026-09-05' })]}
     book={{ book: { key: '1', number: 1, title: 'R' }, sections: [], records: [] }} />);
   expect(screen.getByRole('listitem').textContent).toContain('Sep 5, 2026 · left');
+});
+
+describe("the person's own dates on a circle row (#92, cn #693)", () => {
+  const row = (more: Partial<MyStudyCircle>) => {
+    show(<BookHistory circles={[circle('c', { completed: false, completedOn: null, startedOn: '2026-08-01', ...more })]}
+      book={{ book: { key: '1', number: 1, title: 'R' }, sections: [], records: [] }} />);
+    return screen.getByRole('listitem').textContent;
+  };
+
+  test('when they joined, in place of the circle\'s start; "about" when first seen in a read of SRP', () => {
+    expect(row({ current: true, joinedOn: '2026-10-20', joinedHow: 'APP' })).toContain('Oct 20, 2026 → now');
+    cleanup();
+    expect(row({ current: true, joinedOn: '2026-12-05', joinedHow: 'SRP_READ' })).toContain('about Dec 5, 2026 → now');
+  });
+
+  test('left a circle still going: when they joined and when they stopped, then "· left"', () => {
+    expect(row({ current: false, joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: '2026-11-03', leftHow: 'SRP_READ' }))
+      .toContain('about Sep 5, 2026 → about Nov 3, 2026 · left');
+    cleanup();
+    expect(row({ current: false, leftOn: '2026-11-03', leftHow: 'APP' })).toContain('Aug 1, 2026 → Nov 3, 2026 · left');
+  });
+
+  test('with none of their own, what was shown before', () => {
+    expect(row({ current: true })).toContain('Aug 1, 2026 → now');
+    cleanup();
+    expect(row({ current: false })).toContain('Aug 1, 2026 · left');
+  });
 });

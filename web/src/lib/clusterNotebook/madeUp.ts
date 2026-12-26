@@ -2,7 +2,7 @@ import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, MyStudy, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, MyStudy, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -17,7 +17,11 @@ import type {
 // possibleMatch: kept here only, with the same name and role as someone SRP lists on the circle (#616). left: no longer on
 // the roster now; their gatherings still name them.
 // marked false: took part in a completed circle and was not marked completed (#652).
-interface StoredMember { key: string; personId: string | null; name: string; role: Member['role']; possibleMatch?: true; left?: true; marked?: false }
+interface StoredMember {
+  key: string; personId: string | null; name: string; role: Member['role']; possibleMatch?: true; left?: true; marked?: false;
+  // Their latest period on the roster (cn #693): when they joined and, once left, stopped; SRP_READ approximate.
+  joinedOn?: string; joinedHow?: RosterDateHow; leftOn?: string; leftHow?: RosterDateHow;
+}
 // others: people on it the caller can't see by name.
 interface StoredCircle {
   id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean;
@@ -146,14 +150,14 @@ const person = (circleId: string, personId: string, role: Member['role'] = 'part
 
 const CIRCLES: StoredCircle[] = [
   { id: 'made-up-riverside', title: 'Riverside Book 1', place: 'Northside', startedOn: '2026-10-20', bookKey: '1', unitNumber: null, completed: false, members: [
-    person('riverside', ME, 'tutor'), ...['made-up-ana', 'made-up-ben', 'made-up-cara', 'made-up-dev', 'made-up-eli', 'made-up-nia'].map(p => person('riverside', p)),
+    { ...person('riverside', ME, 'tutor'), joinedOn: '2026-10-20', joinedHow: 'APP' }, ...['made-up-ana', 'made-up-ben', 'made-up-cara', 'made-up-dev', 'made-up-eli', 'made-up-nia'].map(p => person('riverside', p)),
     // Added here, and maybe the Ben Sample SRP lists: the two stay apart.
     { ...person('riverside', 'made-up-ben-2'), possibleMatch: true },
     // On SRP's roster, but cluster-notebook doesn't hold them: no progress page.
     { key: 'made-up-k-riverside-gus', personId: null, name: 'Gus Unheld', role: 'participant' },
   ] },
   { id: 'made-up-oak-hill', title: 'Oak Hill Book 3 Unit 1', place: 'Hilltop', startedOn: '2026-05-02', bookKey: '3', unitNumber: 1, completed: false,
-    members: [person('oak-hill', ME, 'tutor'), ...['made-up-ana', 'made-up-cara', 'made-up-eli'].map(p => person('oak-hill', p))] },
+    members: [{ ...person('oak-hill', ME, 'tutor'), joinedOn: '2026-12-05', joinedHow: 'SRP_READ' }, ...['made-up-ana', 'made-up-cara', 'made-up-eli'].map(p => person('oak-hill', p))] },
   { id: 'made-up-online', title: 'Online Book 10', place: 'Northside', startedOn: null, bookKey: '10', unitNumber: null, completed: false,
     members: [person('online', ME, 'tutor'), person('online', 'made-up-dev')] },
   // Another tutor's circle: its records show in Ana's progress, without a way to its gatherings.
@@ -192,7 +196,7 @@ const CIRCLES: StoredCircle[] = [
     members: [person('camp-3', 'made-up-lee', 'tutor'), person('camp-3', ME), person('camp-3', 'made-up-ivy'), person('camp-3', 'made-up-nia')] },
   // An open circle Sam left: not "Studying now".
   { id: 'made-up-grade-2', title: 'Hilltop Grade 2', place: 'Hilltop', startedOn: '2026-09-05', bookKey: '3-BR1', unitNumber: null, completed: false,
-    members: [person('grade-2', 'made-up-ola', 'tutor'), { ...person('grade-2', ME), left: true }, person('grade-2', 'made-up-hal')] },
+    members: [person('grade-2', 'made-up-ola', 'tutor'), { ...person('grade-2', ME), left: true, joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: '2026-11-03', leftHow: 'SRP_READ' }, person('grade-2', 'made-up-hal')] },
   // Its study item matches no book in the book list.
   { id: 'made-up-reading', title: 'Northside Reading Group', place: 'Northside', startedOn: '2026-08-30', bookKey: 'none', unitNumber: null,
     completed: false, members: [person('reading', 'made-up-ola', 'tutor'), person('reading', 'made-up-ivy')] },
@@ -385,6 +389,8 @@ function studyCircle(c: StoredCircle, personId = ME): MyStudyCircle {
     startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null,
     participantsCompleted: c.completed ? participants.filter(m => m.marked !== false).length : null,
     participantsOnLastBook: c.completed ? participants.length : null,
+    joinedOn: on(c, personId)!.joinedOn ?? null, joinedHow: on(c, personId)!.joinedHow ?? null,
+    leftOn: on(c, personId)!.leftOn ?? null, leftHow: on(c, personId)!.leftHow ?? null,
   };
 }
 

@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, StudyRecord, StudyRecordRef, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, StudyRecord, StudyRecordRef, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -243,7 +243,7 @@ const STUDY_BOOK = `book { ${BOOK} } sections { studied fromRecords facilitated 
 
 const MY_STUDY = gql('MyStudy', `query MyStudy {
   myStudy {
-    circles { circle { ${SUMMARY} } role current }
+    circles { circle { ${SUMMARY} } role current joinedOn joinedHow leftOn leftHow }
     books { ${STUDY_BOOK} }
     unmatchedRecords { ${STUDY_RECORD} }
   }
@@ -256,7 +256,7 @@ const MY_STUDY = gql('MyStudy', `query MyStudy {
 const PARTICIPANT_PROGRESS = gql('ParticipantProgress', `query ParticipantProgress($id: String!) {
   participantProgress(individualId: $id) {
     individualId displayName inSrp canAddNote contact { address phones emails }
-    circles { circle { ${SUMMARY} } role current }
+    circles { circle { ${SUMMARY} } role current joinedOn joinedHow leftOn leftHow }
     books { ${STUDY_BOOK} }
     unmatchedRecords { ${STUDY_RECORD} }
     notes { ${NOTE} }
@@ -293,9 +293,13 @@ type ApiSummary = ApiCircleOverview & {
   participantsCompleted: number | null; participantsOnLastBook: number | null;
 };
 const studyRole = (role: string): StudyRole => (role === 'facilitator' ? 'tutor' : 'participant');
-const myStudyCircle = (c: ApiSummary, role: string, current: boolean): MyStudyCircle =>
+/** The person's own latest period on a circle's roster (cn #693); left out (a circle's own page): none known. */
+type ApiPeriod = { joinedOn?: string | null; joinedHow?: RosterDateHow | null; leftOn?: string | null; leftHow?: RosterDateHow | null };
+
+const myStudyCircle = (c: ApiSummary, role: string, current: boolean, p: ApiPeriod = {}): MyStudyCircle =>
   ({ ...overview(c), role: studyRole(role), current, completedOn: c.completedOn,
-    startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null, participantsCompleted: c.participantsCompleted, participantsOnLastBook: c.participantsOnLastBook });
+    startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null, participantsCompleted: c.participantsCompleted, participantsOnLastBook: c.participantsOnLastBook,
+    joinedOn: p.joinedOn ?? null, joinedHow: p.joinedHow ?? null, leftOn: p.leftOn ?? null, leftHow: p.leftHow ?? null });
 
 interface ApiStudyRecord {
   circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; endedOnPrecision: DatePrecision | null;
@@ -315,7 +319,7 @@ const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE
  * earliest; among equals, the later listed.
  */
 type ApiStudy = {
-  circles: { circle: ApiSummary; role: string; current: boolean }[]; unmatchedRecords: ApiStudyRecord[];
+  circles: ({ circle: ApiSummary; role: string; current: boolean } & ApiPeriod)[]; unmatchedRecords: ApiStudyRecord[];
   books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; facilitated: boolean;
     facilitatedFromRecords: boolean; section: SectionRef;
     occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null; note: string | null }[] }[] }[];
@@ -323,7 +327,7 @@ type ApiStudy = {
 
 /** A person's study, the caller's own (myStudy) or another's (participantProgress, #87), without its notes. */
 const study = (s: ApiStudy): Omit<MyStudy, 'notes'> => ({
-  circles: s.circles.map(c => myStudyCircle(c.circle, c.role, c.current)),
+  circles: s.circles.map(c => myStudyCircle(c.circle, c.role, c.current, c)),
   unmatched: s.unmatchedRecords.map(studyRecord),
   books: s.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, facilitated, facilitatedFromRecords, occasions }) => ({
     ...section, studied, facilitated, facilitatedFromRecords,
