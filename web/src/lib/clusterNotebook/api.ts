@@ -277,7 +277,7 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
   setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
 }`);
 
-const SRP_CHECK = 'status requestedAt checkedAt retryAfter held queued';
+const SRP_CHECK = 'status requestedAt checkedAt retryAfter held queued unreadableRecords { count records { section listName reason studyItem } }';
 const CHECK_MY_STUDY_IN_SRP = gql('CheckMyStudyInSrp', `mutation CheckMyStudyInSrp($id: ID) {
   checkMyStudyInSrp(individualId: $id) { ${SRP_CHECK} }
 }`);

@@ -271,11 +271,13 @@ const CHECK_MS = 5_000;
 const srpCheckDone = (personId: string) => personId in store.srpCheckAskedAt && Date.now() - store.srpCheckAskedAt[personId] >= CHECK_MS;
 function srpCheck(personId: string, queued: boolean): MySrpCheck {
   const asked = store.srpCheckAskedAt[personId];
-  if (asked === undefined) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued };
+  if (asked === undefined) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued, unreadableRecords: null };
   const done = srpCheckDone(personId);
   return {
     status: done ? 'DONE' : 'PENDING', requestedAt: new Date(asked).toISOString(),
     checkedAt: done ? new Date(asked + CHECK_MS).toISOString() : null, retryAfter: null, held: null, queued,
+    // Sam's record has one SRP couldn't read; which and why only an Administrator or a CSO sees, and Sam is neither.
+    unreadableRecords: done && personId === ME ? { count: 1, records: null } : null,
   };
 }
 
