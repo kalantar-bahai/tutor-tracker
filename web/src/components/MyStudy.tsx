@@ -293,8 +293,8 @@ export function TutoredWhen({ section, owner = MINE }: { section: MyStudySection
       {occasions.length === 0 && !record && <p className="p-4 text-[15px]">{t(section.facilitatedFromRecords ? 'tutoredOnly' : 'notTutored')}</p>}
       {occasions.map((o, i) => (
         <div key={`${o.circleId}-${o.date}-${i}`} className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-3 last:border-b-0">
-          {links.circle(o.circleId)
-            ? <Link href={links.circle(o.circleId)!} className="text-[15px] text-[#2b6cb0]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</Link>
+          {links.circle(o.circleId, 'tutor')
+            ? <Link href={links.circle(o.circleId, 'tutor')!} className="text-[15px] text-[#2b6cb0]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</Link>
             : <span className="text-[15px]">{t('tutoredIn', { circle: o.circleTitle, date: text.day(o.date) })}</span>}
           {o.note && <p className="whitespace-pre-line text-[13px] text-[#4a5568]">{o.note}</p>}
         </div>
@@ -329,7 +329,7 @@ export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyC
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
-                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id) ?? undefined : undefined} circleTitle={c?.title}
+                done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id, c.role) ?? undefined : undefined} circleTitle={c?.title}
                 cells={(c ? circleSections(book, c) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
             </li>
           );

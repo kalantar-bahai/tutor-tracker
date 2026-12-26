@@ -35,7 +35,7 @@ const member = (displayName: string, individualId: string | null, role: CircleMe
   ({ attendeeKey: `k-${displayName}`, individualId, displayName, role, studiedCount: null, inSrp: true, possibleMatch: false, ...more });
 const page: Circle = {
   id: 'c', title: 'Riverside Book 1', book: null, unitNumber: null, sections: [], place: { id: 'n1', kind: 'nucleus', clusterName: 'Example Cluster' },
-  canChangePeople: true, canRecord: true, canAddNote: true, rosterOthers: 2, studiedSectionIds: [], gatherings: [],
+  canChangePeople: true, canRecord: true, canAddNote: true, rosterOthers: 2, completed: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
   roster: [
     member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant', { studiedCount: 1 }),
     member('Nia Example', 'nia', 'participant', { inSrp: false }), member('Gus Example', null, 'participant'),

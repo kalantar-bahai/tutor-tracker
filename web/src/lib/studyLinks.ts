@@ -14,7 +14,11 @@ export function studyLinks(owner: StudyOwner) {
     base: base as Route,
     book: (key: string) => `${base}${owner.kind === 'mine' ? '&' : '?'}book=${enc(key)}` as Route,
     section: (id: string) => (owner.kind === 'mine' ? `/study/sections/${enc(id)}` : `/people/${enc(owner.id)}/sections/${enc(id)}`) as Route,
-    /** The caller's own circle page; another person's circles aren't linked (the caller may not see them). */
-    circle: (id: string) => (owner.kind === 'mine' ? `/study/circles/${enc(id)}` as Route : null),
+    /**
+     * The caller's own circle: one they tutored, open or ended, opens the circle page (#101); one they took part in,
+     * their own view. Another person's circles aren't linked (the caller may not see them).
+     */
+    circle: (id: string, role: 'tutor' | 'participant') =>
+      (owner.kind === 'mine' ? (role === 'tutor' ? `/circles/${enc(id)}` : `/study/circles/${enc(id)}`) as Route : null),
   };
 }

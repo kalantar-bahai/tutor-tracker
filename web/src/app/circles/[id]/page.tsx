@@ -11,7 +11,10 @@ import { getCircle, getCircleRosters } from '@/lib/clusterNotebook';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
 
-/** A circle: what it has done, who is in it now, then the notes on its gatherings. */
+/**
+ * A circle: what it has done, who is in it now, then the notes on its gatherings. An ended one (#101) opens here too,
+ * each part as cluster-notebook allows the caller (#701): never Complete or Suspend.
+ */
 export default async function CirclePage({ params, searchParams }: PageProps<'/circles/[id]'>) {
   await requireSignedIn();
   const [{ id }, { saved, deleted, from }] = await Promise.all([params, searchParams]);
@@ -38,7 +41,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
               className="btn-primary flex h-12 items-center justify-center rounded-lg text-base font-semibold">
               {t('circle.record')}
             </Link>
-          ) : <Hint>{t('record.cannotRecord')}</Hint>}
+          ) : <Hint>{circle.completed ? t('problem.circleCompleted') : t('record.cannotRecord')}</Hint>}
         </div>
         <CircleSections circle={circle} />
         <CircleGatherings circle={circle} />
@@ -50,7 +53,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         <Card title={participantWords('sc').Many} action={<AddPerson role="PARTICIPANT" />}>
           <CircleRoster circle={circle} role="participant" />
         </Card>
-        <EndCircle />
+        {/* Never Complete or Suspend on a circle that has ended (#101), whatever it is offered. */}
+        {!circle.completed && <EndCircle />}
         <Card title={t('circle.notes')}>
           <GatheringNotes circle={circle} />
         </Card>

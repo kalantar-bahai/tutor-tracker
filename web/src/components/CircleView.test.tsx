@@ -13,7 +13,7 @@ const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
   sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 2,
   roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
-  studiedSectionIds: ['s1', 's2'],
+  completed: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],
   gatherings: [
     { id: 'g2', date: '2026-12-08', sections: [s(2)], attendeeCount: 3, note: '' },
     { id: 'g1', date: '2026-12-01', sections: [s(1)], attendeeCount: 2, note: 'First line\nSecond line' },
@@ -78,6 +78,21 @@ describe('circle page', () => {
     expect(within(details[0]).getByText('First line')).toBeTruthy();
     fireEvent.click(details[0].querySelector('summary')!);
     expect(within(details[0]).getByRole('link').getAttribute('href')).toBe('/circles/c/gatherings/g1');
+  });
+
+  test('an ended circle (#101): a note the caller may not open has no link; no Gatherings card without them', () => {
+    const ended = { ...circle, completed: true, canRecord: false, gatherings: [], gatheringNotes: [{ gatheringId: null, date: '2026-12-01', note: 'Kept' }] };
+    const { container } = show(<GatheringNotes circle={ended} />);
+    fireEvent.click(container.querySelector('summary')!);
+    expect(within(container.querySelector('details')!).getAllByText('Kept').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+    const { container: none } = show(<CircleGatherings circle={ended} />);
+    expect(none.textContent).toBe('');
+    cleanup();
+    // In its 30 days, or for a coordinator: its gatherings, as on an open circle.
+    show(<CircleGatherings circle={{ ...circle, completed: true, canRecord: false }} />);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Gatherings');
   });
 
   test('"+ Add" on the Gatherings card records a gathering, only for those who can record', () => {

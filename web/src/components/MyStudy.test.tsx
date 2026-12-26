@@ -241,7 +241,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
 
   test('As a tutor: each gathering tutored, with its circle and note; else "Not tutored yet."', () => {
     show(<TutoredWhen section={tutoredBook.sections[0]} />);
-    expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/study/circles/a');
+    expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/circles/a');
     expect(screen.getByText('Read it twice.')).toBeTruthy();
     cleanup();
     show(<TutoredWhen section={tutoredBook.sections[1]} />);
@@ -270,7 +270,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
     const cells = within(screen.getByRole('group', { name: 'Sections in a' })).getAllByRole('link');
     expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['1.1: facilitated', '1.2: studied', '1.3', '1.4']);
     expect(cells.map(c => c.className.includes('cell-on'))).toEqual([false, true, false, false]);
-    expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/study/circles/a');
+    expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/circles/a');
   });
 });
 

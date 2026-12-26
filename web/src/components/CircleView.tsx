@@ -15,6 +15,8 @@ export const recordHref = (circleId: string) => `/circles/${encodeURIComponent(c
 /** The circle's gatherings; "+ Add" in the heading only for those who may record one, as with the button at the top. */
 export function CircleGatherings({ circle }: { circle: Circle }) {
   const t = useTranslations('circle');
+  // An ended circle whose gatherings the caller may not see (a past tutor after 30 days, cn #701): no card.
+  if (circle.completed && circle.gatherings.length === 0 && !circle.canRecord) return null;
   return <EarlierGatherings circleId={circle.id} gatherings={circle.gatherings} title={t('gatherings')}
     addHref={circle.canRecord ? recordHref(circle.id) : undefined} />;
 }
@@ -131,10 +133,11 @@ export function CircleRoster({ circle, role }: { circle: Circle; role: CircleMem
 export function GatheringNotes({ circle }: { circle: Circle }) {
   const t = useTranslations('circle');
   const text = useText();
-  const noted = circle.gatherings.filter(g => g.note.trim());
+  // From cluster-notebook's gatheringNotes (#101): a past tutor reads them without the gatherings list.
+  const noted = circle.gatheringNotes.filter(g => g.note.trim());
   if (noted.length === 0) return <p className="px-4 py-3 text-[15px]">{t('noNotes')}</p>;
-  return noted.map(g => (
-    <details key={g.id} className="group border-b border-[#edf2f7] last:border-b-0">
+  return noted.map((g, i) => (
+    <details key={g.gatheringId ?? `${g.date}-${i}`} className="group border-b border-[#edf2f7] last:border-b-0">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="w-3 shrink-0 text-[13px] text-[#2c5282]">
           <span className="group-open:hidden">▶</span><span className="hidden group-open:inline">▼</span>
@@ -146,7 +149,7 @@ export function GatheringNotes({ circle }: { circle: Circle }) {
       </summary>
       <div className="flex flex-col gap-2 px-4 pb-3 pl-9">
         <p className="whitespace-pre-wrap text-[15px] leading-[1.4]">{g.note.trim()}</p>
-        <Link href={gatheringHref(circle.id, g.id)} className="text-[13px] font-semibold text-[#2c5282]">{t('openGathering')} ›</Link>
+        {g.gatheringId && <Link href={gatheringHref(circle.id, g.gatheringId)} className="text-[13px] font-semibold text-[#2c5282]">{t('openGathering')} ›</Link>}
       </div>
     </details>
   ));

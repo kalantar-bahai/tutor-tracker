@@ -23,8 +23,8 @@ const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticip
 
 const STUDY_CIRCLE = gql('StudyCircle', `query StudyCircle($id: String!) {
   studyCircle(id: $id) {
-    id title unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind clusterName } book { ${BOOK} } sections { ${SECTION} }
-    roster { ${MEMBER} studiedCount } gatherings { id date sectionIds attendeeCount note }
+    id title completed unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind clusterName } book { ${BOOK} } sections { ${SECTION} }
+    roster { ${MEMBER} studiedCount } gatherings { id date sectionIds attendeeCount note } studiedSectionIds gatheringNotes { gatheringId date note }
   }
 }`);
 
@@ -355,6 +355,7 @@ type ApiStudyCircle = Omit<ApiCircle, 'roster' | 'gatherings'> & {
   canRecord: boolean; canAddNote: boolean; changeKinds: string[]; rosterOthers: number; place: { id: string; kind: ApiPlaceKind; clusterName: string | null };
   roster: (ApiMember & { studiedCount: number | null })[];
   gatherings: { id: string; date: string; sectionIds: string[]; attendeeCount: number; note: string | null }[];
+  completed: boolean; studiedSectionIds: string[]; gatheringNotes: { gatheringId: string | null; date: string; note: string }[];
 };
 interface ApiNote { id: string; text: string; createdAt: string; authorName: string | null; circleId: string | null; sectionId: string | null }
 interface Titled { id: string; title: string }
@@ -544,7 +545,9 @@ export const api: TutorData = {
       })),
       canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'),
       place: { id: c.place.id, kind: placeKind(c.place.kind), clusterName: c.place.clusterName },
-      studiedSectionIds: [...new Set(c.gatherings.flatMap(g => g.sectionIds))],
+      // From cluster-notebook (#701), not the gatherings: a past tutor gets what was studied and the notes without them.
+      completed: c.completed, studiedSectionIds: c.studiedSectionIds,
+      gatheringNotes: c.gatheringNotes.map(n => ({ gatheringId: n.gatheringId ?? null, date: n.date, note: n.note })),
     } satisfies Circle;
   },
 

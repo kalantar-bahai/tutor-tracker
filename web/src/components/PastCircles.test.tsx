@@ -33,7 +33,7 @@ describe('circles I tutored before (#72)', () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const [linden, aspen] = screen.getAllByRole('link');
-    expect(linden.getAttribute('href')).toBe('/study/circles/Linden%20Book%203?from=circles');
+    expect(linden.getAttribute('href')).toBe('/circles/Linden%20Book%203');
     expect(within(linden).getByText(/^Northside · Feb 2, 2025 – May 18, 2025/)).toBeTruthy();
     expect(within(linden).getByText('6 of 8 completed')).toBeTruthy();
     // No end date in SRP: said, never made up; no counts: no count line.
@@ -80,10 +80,15 @@ describe("a book's circles and records in one list (#72 A2)", () => {
     expect(linden.textContent).toBe('🎓Facilitator · linden, NorthsideBook 1 · Reflections · Feb 2, 2025 → May 18, 2025 (completed)6 of 8 completed');
     // It opens (#87) to that circle's sections and a link to the circle.
     fireEvent.click(within(linden).getByRole('button', { name: 'Facilitator · linden, Northside' }));
-    expect(within(linden).getByRole('link', { name: 'Open linden ›' }).getAttribute('href')).toBe('/study/circles/linden');
+    expect(within(linden).getByRole('link', { name: 'Open linden ›' }).getAttribute('href')).toBe('/circles/linden');
     expect(unseen.textContent).toBe('📖Participant · Study circleBook 1 · Reflectionskept here only, not in SRP');
     expect(within(unseen).queryByRole('button')).toBeNull();
     expect((unseen.firstElementChild as HTMLElement).style.color).toBe('rgb(113, 128, 150)');
+    cleanup();
+    // One they took part in keeps their own view (#101).
+    show(<BookHistory circles={[circle('willow', { role: 'participant' })]} book={book} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Participant/ }));
+    expect(screen.getByRole('link', { name: 'Open willow ›' }).getAttribute('href')).toBe('/study/circles/willow');
   });
 
   test('none: says so', () => {

@@ -17,6 +17,7 @@ describe('circles', () => {
     id: 'c', title: 'Riverside', unitNumber: null, book, sections: [s(1, 1), s(1, 2)], place: { id: 'n1', kind: 'NUCLEUS' }, changeKinds: [],
     roster: [member('t', 't', 'facilitator'), member('a', 'a'), member('g', null)],
     gatherings: [{ id: 'g2', date: '2026-12-08', sectionIds: ['s1-2'] }, { id: 'g1', date: '2026-12-01', sectionIds: ['s1-1', 's1-2'] }],
+    completed: false, studiedSectionIds: ['s1-2', 's1-1'], gatheringNotes: [],
   };
 
   test('a summary counts participants, names those not held, and gives the last gathering', async () => {
@@ -27,7 +28,19 @@ describe('circles', () => {
     expect(summary.lastGathering).toEqual({ date: '2026-12-08', sections: [s(1, 2)] });
   });
 
-  test('a facilitator is a tutor, and the sections studied are gathered', async () => {
+  test('an ended circle a past tutor opens (#101, cn #701): what was studied and the notes, without the gatherings', async () => {
+    request.mockResolvedValue({ studyCircle: {
+      ...circle, completed: true, canRecord: false, canAddNote: false, rosterOthers: 0, gatherings: [], studiedSectionIds: ['s1-1'],
+      gatheringNotes: [{ gatheringId: null, date: '2026-12-01', note: 'Good' }, { gatheringId: 'g9', date: '2026-11-24', note: 'Fine' }],
+    } });
+    const c = await api.getCircle('c');
+    expect([c.completed, c.gatherings, c.studiedSectionIds]).toEqual([true, [], ['s1-1']]);
+    expect(c.gatheringNotes).toEqual([{ gatheringId: null, date: '2026-12-01', note: 'Good' }, { gatheringId: 'g9', date: '2026-11-24', note: 'Fine' }]);
+    expect(request.mock.calls[0][0]).toContain('completed unitNumber');
+    expect(request.mock.calls[0][0]).toContain('studiedSectionIds gatheringNotes { gatheringId date note }');
+  });
+
+  test('a facilitator is a tutor, and the sections studied are cluster-notebook\'s', async () => {
     request.mockResolvedValue({ studyCircle: { ...circle, canRecord: false, canAddNote: true, rosterOthers: 1 } });
     const c = await api.getCircle('c');
     expect(c.roster.map(m => m.role)).toEqual(['tutor', 'participant', 'participant']);
