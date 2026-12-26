@@ -19,7 +19,7 @@ export default function StudyHistoryRow({ line, count, note, done, circleHref, c
   const opens = cells.length > 0 || Boolean(circleHref);
   return (
     <>
-      <ActivityRecordRow line={line} count={count} note={note} done={done} onOpen={opens ? () => setOpen(o => !o) : undefined} />
+      <ActivityRecordRow line={line} count={count} note={note} done={done} onOpen={opens ? () => setOpen(o => !o) : undefined} expanded={opens ? open : undefined} />
       {open && (
         <div className="flex flex-col gap-2 pb-2 pl-6 pt-1">
           {cells.length > 0 && (
