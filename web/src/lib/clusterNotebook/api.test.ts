@@ -374,7 +374,7 @@ describe('my study with SRP\'s records (#72)', () => {
 
   test('a completed circle\'s counts, and each records-only section names the latest completed book covering its unit, one with a circle first', async () => {
     request.mockResolvedValue({ mySectionNotes: [], myStudy: {
-      circles: [{ circle: summary({ completedOnPrecision: 'MONTH' }), role: 'facilitator', current: false }],
+      circles: [{ circle: summary({ completedOnPrecision: 'MONTH' }), role: 'facilitator', current: false, joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: null, leftHow: null }],
       books: [{
         book: { key: '1', number: 1, title: 'Reflections' },
         sections: [section('s1', 1, true), section('s2', 2, true), section('s3', 3, true), section('s4', 1, false)],
@@ -384,6 +384,10 @@ describe('my study with SRP\'s records (#72)', () => {
       unmatchedRecords: [{ ...record(null, false, null), source: 'SRP_BOOK', studyItem: 'Book 7 (pilot)', localityName: null, status: 'IN_PROGRESS' }],
     } });
     const study = await api.getMyStudy();
+    // Their own period on the roster (cn #693, #92), as given; leftOn null while not recorded.
+    expect(study.circles[0]).toMatchObject({ joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: null, leftHow: null });
+    expect(request.mock.calls[0][0]).toContain('circles { circle {');
+    expect(request.mock.calls[0][0]).toMatch(/role current joinedOn joinedHow leftOn leftHow \}/);
     expect(study.circles[0]).toMatchObject({
       role: 'tutor', completed: true, participantsCompleted: 2, participantsOnLastBook: 3, startedOnPrecision: null, completedOnPrecision: 'MONTH',
     });

@@ -1,4 +1,4 @@
-import type { ActivityRecord } from '@kalantar-bahai/activity-ui';
+import { withOwnDates, type ActivityRecord } from '@kalantar-bahai/activity-ui';
 import type { BookRef, MyStudy, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
 
 // My study (#36): a person's own record, books first, counted across all their circles.
@@ -71,7 +71,9 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
     const completed = c ? c.completed : true;
     return {
       circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null,
-      record: {
+      // Narrowed by their own join and leave dates where known (cn #693, #92), as nucleus-assistant does: activity-ui's
+      // withOwnDates (the later start, the earlier end, "about" for a date read from SRP, "· left").
+      record: withOwnDates({
         activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: c?.place ?? r?.localityName ?? null, role,
         studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
         startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
@@ -82,7 +84,7 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
         title: c?.title ?? r?.circleTitle ?? null,
         // Each date as precisely as SRP holds it (cn #657, activity-ui #36).
         startPrecision: c?.startedOnPrecision ?? null, endPrecision: r ? r.endedOnPrecision : c?.completedOnPrecision ?? null,
-      },
+      }, c ?? {}),
     };
   };
   const seen = new Set(mine.map(c => c.id));

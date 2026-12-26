@@ -314,7 +314,14 @@ export interface MyStudyCircle extends CircleOverview {
   /** A completed circle's participants marked completed on its last book, of those on it (#652): "6 of 8 completed". Null while open. */
   participantsCompleted: number | null;
   participantsOnLastBook: number | null;
+  /**
+   * The person's own latest period on its roster (cn #693, tutor-tracker #92): when they joined (or were made current
+   * again) and, once not current, when they stopped. Null: not recorded. How: APP exact; SRP_READ first seen in, or gone
+   * from, a read of SRP that day (approximate, "about").
+   */
+  joinedOn: string | null; joinedHow: RosterDateHow | null; leftOn: string | null; leftHow: RosterDateHow | null;
 }
+export type RosterDateHow = 'APP' | 'SRP_READ';
 
 /** A gathering where the caller studied (or tutored) a section. */
 export interface StudyOccasion {
