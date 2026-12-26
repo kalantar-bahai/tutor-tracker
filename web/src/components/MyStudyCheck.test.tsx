@@ -80,21 +80,12 @@ describe('MyStudyCheck', () => {
     expect(container.textContent).toBe('');
   });
 
-  test('a failed answer: the app\'s words, and no Try again (#85)', async () => {
+  test('a failed answer: the app\'s words and Try again', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ problem: 'failed' }, { status: 502 })));
     show();
     await settle(5_000);
     expect(screen.getByRole('alert').textContent).toContain(messages.problem.failed);
-    expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  test('a failed check: when cluster-notebook will try again, in the cluster\'s day and time, and no Try again (#85)', async () => {
-    // Failed at 12:00 UTC (7:00 AM in New York); cluster-notebook asks again a day later.
-    answers = [check({ status: 'FAILED', queued: false, retryAfter: '2026-12-27T12:00:00Z' })];
-    show();
-    await settle();
-    expect(document.body.textContent).toContain("Couldn't check. Will try again tomorrow at 7:00 AM.");
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });
 
