@@ -2,7 +2,7 @@ import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -257,11 +257,26 @@ function initialStore() {
     // Sam's own notes on sections, which only Sam sees.
     myNotes: { [sectionId('2', 1, 4)]: { text: 'Memorize the quotation for next week.', updatedAt: '2026-06-13T21:00:00Z' } } as
       Record<string, { text: string; updatedAt: string }>,
+    // When Sam's own SRP check (Q35 B) was asked for: none until My study opens; it is done CHECK_MS later.
+    srpCheckAskedAt: null as number | null,
   };
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV7?: ReturnType<typeof initialStore> }).madeUpStoreV7 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV8?: ReturnType<typeof initialStore> }).madeUpStoreV8 ??= initialStore());
+
+/** How long Sam's made-up SRP check takes, so "Looking for additional records…" shows and the rows then arrive. */
+const CHECK_MS = 5_000;
+const srpCheckDone = () => store.srpCheckAskedAt !== null && Date.now() - store.srpCheckAskedAt >= CHECK_MS;
+function srpCheck(queued: boolean): MySrpCheck {
+  const asked = store.srpCheckAskedAt;
+  if (asked === null) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued };
+  const done = srpCheckDone();
+  return {
+    status: done ? 'DONE' : 'PENDING', requestedAt: new Date(asked).toISOString(),
+    checkedAt: done ? new Date(asked + CHECK_MS).toISOString() : null, retryAfter: null, held: null, queued,
+  };
+}
 
 function find<T>(items: T[], match: (item: T) => boolean): T {
   const item = items.find(match);
@@ -527,6 +542,14 @@ export const madeUp: TutorData = {
   getTutorCircles: async individualId =>
     accompanies() ? CIRCLES.filter(c => tutors(c).some(m => m.personId === individualId)).map(overview) : [],
 
+  // Asked for only when none was, as cluster-notebook asks none within a day of the last.
+  checkMyStudyInSrp: async () => {
+    const queued = store.srpCheckAskedAt === null;
+    if (queued) store.srpCheckAskedAt = Date.now();
+    return srpCheck(queued);
+  },
+  getMySrpCheck: async () => srpCheck(false),
+
   getMyStudy: async () => {
     // Sam's own SRP record (Q35 C): a Grade 2 circle at a locality not read here, a Book 4 of no activity, and two
     // that match no book.
@@ -534,7 +557,8 @@ export const madeUp: TutorData = {
       circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null,
       source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, ...more,
     } });
-    const srpRecords = [
+    // Only once a check is done, as cluster-notebook has them only after one.
+    const srpRecords = !srpCheckDone() ? [] : [
       srp('3-BR1', { source: 'srpActivity', studyItem: 'Grade 2', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }),
       srp('4', { studyItem: 'Book 4', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
       srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),

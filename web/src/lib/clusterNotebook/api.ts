@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note,
-  CircleRosters, CreateArea, CreatePlace, FoundPerson, StudyRecord, StudyRecordRef, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, StudyRecord, StudyRecordRef, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -279,6 +279,14 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
   setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
 }`);
 
+const SRP_CHECK = 'status requestedAt checkedAt retryAfter held queued';
+const CHECK_MY_STUDY_IN_SRP = gql('CheckMyStudyInSrp', `mutation CheckMyStudyInSrp {
+  checkMyStudyInSrp { ${SRP_CHECK} }
+}`);
+const MY_SRP_CHECK = gql('MySrpCheck', `query MySrpCheck {
+  myStudy { srpCheck { ${SRP_CHECK} } }
+}`);
+
 type ApiSummary = ApiCircleOverview & {
   completedOn: string | null; startedOnPrecision: DatePrecision | null; completedOnPrecision: DatePrecision | null;
   participantsCompleted: number | null; participantsOnLastBook: number | null;
@@ -432,6 +440,9 @@ export const api: TutorData = {
 
   setMySectionNote: async (sectionId, text) =>
     (await request<{ setMySectionNote: MySectionNote | null }>(SET_MY_SECTION_NOTE, { sectionId, text })).setMySectionNote,
+
+  checkMyStudyInSrp: async () => (await request<{ checkMyStudyInSrp: MySrpCheck }>(CHECK_MY_STUDY_IN_SRP)).checkMyStudyInSrp,
+  getMySrpCheck: async () => (await request<{ myStudy: { srpCheck: MySrpCheck | null } }>(MY_SRP_CHECK)).myStudy.srpCheck,
 
   getCircleStarts: async () => {
     const data = await request<{ circleCreatePlaces: ApiStudyPlace[]; circleCreateAreas: ApiCreateArea[]; myCircleCreates: ApiCircleCreate[] }>(CIRCLE_STARTS);

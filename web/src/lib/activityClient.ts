@@ -1,5 +1,7 @@
-import { placeOf, SaveError, saveAnswerError, type ActivityChangeBody, type ActivityClient, type PersonDetails, type StudyPlace } from '@kalantar-bahai/activity-ui';
-import type { FoundPerson } from './clusterNotebook/types';
+import {
+  placeOf, SaveError, saveAnswerError, type ActivityChangeBody, type ActivityClient, type PersonDetails, type SrpCheckAnswer, type StudyPlace,
+} from '@kalantar-bahai/activity-ui';
+import type { FoundPerson, MySrpCheck } from './clusterNotebook/types';
 import type { Problem } from './problem';
 
 // The activity screens' server calls (#42), through this app's own routes under /api/activity. cluster-notebook
@@ -89,6 +91,29 @@ export function activityClient(say: (problem: Problem) => string): ActivityClien
     personDetails: async (_nucleus, personId) => ({ personId, status: 'none' }),
     saveDetails: notHere,
     writeRole: notHere,
+    // My study's check of the caller's own SRP record (Q35 B): always the caller's, whatever id usePersonCheck gives.
+    srpActivities: {
+      check: () => srpCheckCall({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, say),
+      read: () => srpCheckCall(undefined, say),
+    },
+  };
+}
+
+async function srpCheckCall(init: RequestInit | undefined, say: (problem: Problem) => string): Promise<SrpCheckAnswer> {
+  const answer = await call<{ check: MySrpCheck | null }>('/api/my-study/srp-check', init);
+  return answer.problem ? { s: null, error: say(answer.problem) } : { s: srpCheckState(answer.data.check), error: null };
+}
+
+/**
+ * cluster-notebook's MyStudySrpCheck as activity-ui's check state. Never checked and none asked for (status null), or
+ * SRP has no record of them (held NOT_IN_SRP): nothing to show, as for someone not in SRP. It finds no entries or books
+ * of its own: what it finds comes with myStudy.
+ */
+export function srpCheckState(c: MySrpCheck | null): NonNullable<SrpCheckAnswer['s']> {
+  const none = !c?.status || c.held === 'NOT_IN_SRP';
+  return {
+    status: none ? 'NOT_FOUND' : c!.status!, requestedAt: c?.requestedAt ?? '', startedAt: c?.status === 'RUNNING' ? c.requestedAt : null,
+    checkedAt: c?.checkedAt ?? null, retryAfter: c?.retryAfter ?? null, error: none ? 'NOT_IN_SRP' : null, entries: [], books: [],
   };
 }
 

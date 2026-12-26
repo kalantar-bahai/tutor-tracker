@@ -40,6 +40,8 @@ export const getStudyItems = async () => (await source()).getStudyItems();
 export const startCircle = async (input: CircleStartInput) => (await source()).startCircle(input);
 export const searchPeople = async (placeId: string, search: string, limit: number) => (await source()).searchPeople(placeId, search, limit);
 export const setMySectionNote = async (sectionId: string, text: string) => (await source()).setMySectionNote(sectionId, text);
+export const checkMyStudyInSrp = async () => (await source()).checkMyStudyInSrp();
+export const getMySrpCheck = async () => (await source()).getMySrpCheck();
 
 /** How to address the person: nickname, else first name, else family name. */
 export function displayName(me: Me): string {

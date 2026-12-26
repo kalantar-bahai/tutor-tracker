@@ -353,6 +353,15 @@ export interface StudyRecord {
   /** The person's own SRP record (Q35 C): SRP's name for it ("Book 1"), and for an activity its locality. Null for a roster's. */
   studyItem: string | null; localityName: string | null;
 }
+/**
+ * The check of the caller's own SRP record (Q35 B, cluster-notebook's MyStudySrpCheck). status null: never checked.
+ * PENDING or RUNNING: "Looking for additional records…"; once DONE, myStudy has what it found. held NOT_IN_SRP: SRP has
+ * no record of them, so none is asked for. retryAfter: when a FAILED one may be asked for again.
+ */
+export interface MySrpCheck {
+  status: 'PENDING' | 'RUNNING' | 'DONE' | 'NOT_FOUND' | 'FAILED' | null;
+  requestedAt: string | null; checkedAt: string | null; retryAfter: string | null; held: 'NOT_IN_SRP' | null; queued: boolean;
+}
 /** A roster's, kept here only, or the person's own SRP record: an activity we hold no roster of, or a book of none. */
 export type StudyRecordSource = 'roster' | 'keptHere' | 'srpActivity' | 'srpBook';
 
@@ -413,6 +422,10 @@ export interface TutorData {
   getMyCircle(id: string): Promise<MyCircle>;
   /** Sets the caller's note on a section; blank text deletes it (null). */
   setMySectionNote(sectionId: string, text: string): Promise<MySectionNote | null>;
+  /** Asks for the check of the caller's own SRP record (Q35 B): queued only when none waits or ended in the last day. */
+  checkMyStudyInSrp(): Promise<MySrpCheck>;
+  /** Where that check stands; reading it asks for nothing. Null signed out. */
+  getMySrpCheck(): Promise<MySrpCheck | null>;
   /** Where the caller may start a study circle, and the study circles they asked for that SRP doesn't show yet. */
   getCircleStarts(): Promise<CircleStarts>;
   /** Stops showing a refused or failed start of the caller's own (cluster-notebook's dismissActivityChange). */
