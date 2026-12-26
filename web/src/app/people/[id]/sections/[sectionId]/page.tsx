@@ -34,7 +34,7 @@ export default async function SectionOfPerson({ params }: PageProps<'/people/[id
         subtitle={t('section.where', { book: t('text.bookTitle', { book: book.number, title: book.title }), unit: section.unitNumber, section: section.number })} />
       <Page>
         <StudiedWhen section={section} />
-        <TutoredWhen section={section} owner={owner} />
+        <TutoredWhen section={section} bookKey={book.key} owner={owner} />
         <Card title={t('section.notes')}>
           <NoteList notes={person.notes.filter(n => n.section?.id === sid)} />
           {person.canAddNote && (

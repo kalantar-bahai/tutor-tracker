@@ -115,6 +115,9 @@ const ACCOUNTS: Record<string, AccountState> = { [ME]: 'hasAccount', 'made-up-le
 interface MadeUpBook extends BookRef { units: { number: number; title: string | null; count: number }[]; retired?: string[] }
 
 const sectionId = (key: string, unit: number, section: number) => `made-up-b${key}-u${unit}-s${section}`;
+/** A day this many days before today, for what must stay recent (#101's 30 days after a circle ends). */
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
 const run = (key: string, unit: number, from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => sectionId(key, unit, from + i));
 
@@ -184,7 +187,8 @@ const CIRCLES: StoredCircle[] = [
   { id: 'made-up-linden', title: 'Linden Book 3 Unit 2', place: 'Northside', startedOn: '2025-02-02', bookKey: '3', unitNumber: 2, completed: true,
     completedOn: '2025-05-01', completedOnPrecision: 'MONTH', members: [person('linden', ME, 'tutor'), person('linden', 'made-up-ana'), person('linden', 'made-up-ben'),
       { ...person('linden', 'made-up-cara'), marked: false }] },
-  { id: 'made-up-aspen', title: 'Aspen Book 1', place: 'Southside', startedOn: '2024-09-01', bookKey: '1', unitNumber: null, completed: true,
+  // Ended ten days ago (#101): its past tutor keeps its gatherings for 30 days after.
+  { id: 'made-up-aspen', title: 'Aspen Book 1', place: 'Southside', startedOn: '2024-09-01', bookKey: '1', unitNumber: null, completed: true, completedOn: daysAgo(10),
     members: [person('aspen', ME, 'tutor'), person('aspen', 'made-up-dev'), person('aspen', 'made-up-eli')] },
   // Sam's Book 2, in three short camps of one unit each; the last is under way.
   { id: 'made-up-camp-1', title: 'Summer Camp Book 2 Unit 1', place: 'Southside', startedOn: '2026-06-12', bookKey: '2', unitNumber: 1, completed: true,
@@ -237,6 +241,9 @@ function initialStore() {
       gathering(20, 'made-up-camp-3', '2026-12-13', ['made-up-lee', 'made-up-ivy', 'made-up-nia'], run('2', 3, 1, 3)),
       gathering(21, 'made-up-camp-3', '2026-12-20', ['made-up-lee', ME, 'made-up-ivy', 'made-up-nia'], run('2', 3, 4, 5)),
       gathering(22, 'made-up-grade-2', '2026-09-12', ['made-up-ola', ME, 'made-up-hal'], run('3-BR1', 1, 1, 2)),
+      // Sam's ended circles (#101): Linden long ago, Aspen ten days ago.
+      gathering(23, 'made-up-linden', '2025-03-10', [ME, 'made-up-ana', 'made-up-ben'], run('3', 2, 1, 4), 'Ana led the songs; Ben asked about the role of the teacher.'),
+      gathering(24, 'made-up-aspen', daysAgo(14), [ME, 'made-up-dev', 'made-up-eli'], run('1', 3, 9, 11), 'Last gathering: Dev and Eli finished Unit 3.'),
     ],
     notes: [
       { id: 'made-up-n1', personId: ana, authorId: 'made-up-lee', createdAt: '2026-11-07T19:30:00Z', circleId: 'made-up-maple-court', sectionId: null, text: 'Missed sections 7–8 of Unit 3; worth revisiting.' },
@@ -268,7 +275,7 @@ function initialStore() {
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV9?: ReturnType<typeof initialStore> }).madeUpStoreV9 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV10?: ReturnType<typeof initialStore> }).madeUpStoreV10 ??= initialStore());
 
 /** How long Sam's made-up SRP check takes, so "Looking for additional records…" shows and the rows then arrive. */
 const CHECK_MS = 5_000;
@@ -303,7 +310,9 @@ const circleOf = (id: string) => find(CIRCLES, c => c.id === id);
 const tutors = (c: StoredCircle) => c.members.filter(m => m.role === 'tutor');
 const myCircles = () => viewer() === 'accompanier' ? [] : CIRCLES.filter(c => !c.completed && tutors(c).some(m => m.personId === ME));
 /** Those the caller may open: their own, and with Accompanying every circle (all are in the made-up areas). */
-const visibleCircles = () => accompanies() ? CIRCLES : myCircles();
+/** Circles that have ended which the caller tutored (#101): they still open, with what cluster-notebook #701 allows. */
+const pastTutored = () => viewer() === 'accompanier' ? [] : CIRCLES.filter(c => c.completed && tutors(c).some(m => m.personId === ME));
+const visibleCircles = () => accompanies() ? CIRCLES : [...myCircles(), ...pastTutored()];
 const isMine = (c: StoredCircle) => myCircles().includes(c);
 const gatheringsOf = (circleId: string) =>
   store.gatherings.filter(g => g.circleId === circleId).sort((a, b) => b.date.localeCompare(a.date));
@@ -509,18 +518,24 @@ export const madeUp: TutorData = {
   getCircle: async (id): Promise<Circle> => {
     const c = find(visibleCircles(), circle => circle.id === id);
     const gatherings = gatheringsOf(id);
+    // An ended circle (cluster-notebook #701): whoever accompanies its area does everything but Complete or Suspend; its
+    // past tutor reads what was studied, its people and its notes, and keeps its gatherings for 30 days after.
+    const recent = !!c.completedOn && Date.now() - Date.parse(c.completedOn) <= 30 * 86_400_000;
+    const opens = !c.completed ? true : accompanies() || recent;
     return {
-      id, title: c.title, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
+      id, title: c.title, completed: !!c.completed, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
-      canRecord: isMine(c) && !c.completed, canAddNote: isMine(c) && id !== 'made-up-online',
-      // Its tutor adds and takes people off an open circle (cluster-notebook #625).
+      // A past tutor in the 30 days records a missed gathering and corrects the others (cn #701, coordinator).
+      canRecord: c.completed ? opens : isMine(c), canAddNote: (c.completed ? opens : isMine(c)) && id !== 'made-up-online',
+      // Its tutor adds and takes people off an open circle (cluster-notebook #625); no one on an ended one yet (#701's SRP question).
       canChangePeople: isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
       // Progress only for the caller's participants, whose study record a tutor may read.
       roster: onRoster(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: c.others ?? 0,
       studiedSectionIds: unique(gatherings.flatMap(g => g.sectionIds)),
-      gatherings: gatherings.map(g => ({
+      gatherings: opens ? gatherings.map(g => ({
         id: g.id, date: g.date, sections: g.sectionIds.map(sectionRef), attendeeCount: g.attendeeKeys.length, note: g.note,
-      })),
+      })) : [],
+      gatheringNotes: gatherings.filter(g => g.note.trim()).map(g => ({ gatheringId: opens ? g.id : null, date: g.date, note: g.note })),
     };
   },
 

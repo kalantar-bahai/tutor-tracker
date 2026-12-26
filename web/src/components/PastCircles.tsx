@@ -1,3 +1,4 @@
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { MyStudyCircle } from '@/lib/clusterNotebook/types';
@@ -21,7 +22,7 @@ export default function PastCircles({ circles }: { circles: MyStudyCircle[] }) {
   return (
     <CollapsibleCard title={t('pastCircles', { count: past.length })} defaultOpen={false}>
       {past.map(c => (
-        <Link key={c.id} href={`/study/circles/${encodeURIComponent(c.id)}?from=circles`}
+        <Link key={c.id} href={`/circles/${encodeURIComponent(c.id)}` as Route}
           className="flex flex-col gap-1 border-b border-[#edf2f7] px-4 py-[14px] last:border-b-0">
           <span className="flex justify-between gap-2">
             <span className="text-base font-semibold">{c.title}</span>

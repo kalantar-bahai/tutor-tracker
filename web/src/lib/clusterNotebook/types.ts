@@ -163,6 +163,8 @@ export interface CircleStarts { places: CreatePlace[]; areas: CreateArea[]; crea
 export interface Circle {
   id: string;
   title: string;
+  /** Ended (#101): no Complete or Suspend; what else shows is what cluster-notebook allows. */
+  completed: boolean;
   /** Where it is. */
   place: StudyPlaceRef;
   book: BookRef | null;
@@ -180,8 +182,10 @@ export interface Circle {
   rosterOthers: number;
   /** Sections studied in any of this circle's gatherings. */
   studiedSectionIds: string[];
-  /** This circle's gatherings, newest first. */
+  /** This circle's gatherings, newest first; empty when the caller may not see them (a past tutor, cn #701). */
   gatherings: CircleGathering[];
+  /** The notes on its gatherings, newest first (cn #701): gatheringId null where the caller may not open that gathering. */
+  gatheringNotes: { gatheringId: string | null; date: string; note: string }[];
 }
 
 export interface Gathering {
