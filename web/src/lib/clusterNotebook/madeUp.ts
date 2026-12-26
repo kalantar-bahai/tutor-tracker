@@ -277,6 +277,10 @@ function srpCheck(personId: string, queued: boolean): MySrpCheck {
   const asked = store.srpCheckAskedAt[personId];
   if (asked === undefined) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued, unreadableRecords: null };
   const done = srpCheckDone(personId);
+  // Ben's check fails (#85): cluster-notebook asks SRP again a day later, by itself.
+  if (done && personId === 'made-up-ben') {
+    return { status: 'FAILED', requestedAt: new Date(asked).toISOString(), checkedAt: null, retryAfter: new Date(asked + CHECK_MS + 86_400_000).toISOString(), held: null, queued, unreadableRecords: null };
+  }
   return {
     status: done ? 'DONE' : 'PENDING', requestedAt: new Date(asked).toISOString(),
     checkedAt: done ? new Date(asked + CHECK_MS).toISOString() : null, retryAfter: null, held: null, queued,
