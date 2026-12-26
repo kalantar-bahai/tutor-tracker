@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
-import type { BookRef, MyStudyBook, MyStudyCircle } from './clusterNotebook/types';
-import { bookHistory, bookLabel, circlesFor, countOf, nowOn } from './myStudy';
+import type { BookRef, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
+import { bookHistory, bookLabel, circleSections, circlesFor, countOf, nowOn, recordFacts, recordSections } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
   book: book(key), records: [],
-  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], fromRecords: false, record: null })),
+  sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
@@ -19,10 +19,10 @@ test('a square is labelled by the book number, a branch course as "3·1"', () =>
 });
 
 test('a book is studied, partly studied, not started, or not set up', () => {
-  expect(countOf(studyBook('1', [true, true]))).toEqual({ studied: 2, total: 2, state: 'done', percent: 100 });
-  expect(countOf(studyBook('1', [true, false, false]))).toEqual({ studied: 1, total: 3, state: 'part', percent: 33 });
-  expect(countOf(studyBook('1', [false]))).toEqual({ studied: 0, total: 1, state: 'none', percent: 0 });
-  expect(countOf(studyBook('1', []))).toEqual({ studied: 0, total: 0, state: 'notSetUp', percent: 0 });
+  expect(countOf(studyBook('1', [true, true]))).toEqual({ studied: 2, total: 2, state: 'done', percent: 100, facilitated: 0, facilitatedPercent: 0 });
+  expect(countOf(studyBook('1', [true, false, false]))).toEqual({ studied: 1, total: 3, state: 'part', percent: 33, facilitated: 0, facilitatedPercent: 0 });
+  expect(countOf(studyBook('1', [false]))).toEqual({ studied: 0, total: 1, state: 'none', percent: 0, facilitated: 0, facilitatedPercent: 0 });
+  expect(countOf(studyBook('1', []))).toEqual({ studied: 0, total: 0, state: 'notSetUp', percent: 0, facilitated: 0, facilitatedPercent: 0 });
 });
 
 test('studying now: an open circle for the book whose roster has them now', () => {
@@ -62,5 +62,26 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
     [null, 'keptHere', expect.objectContaining({ heldAt: null, studyItem: 'Book 2', completed: true, personCompleted: false })],
     [null, 'roster', expect.objectContaining({ role: 'FACILITATOR', endDate: '2020-03-01', personCompleted: true })],
   ]);
+});
+
+test("a book's own records (#87): completed first, then facilitated, each once; a circle's own and those not completed left out", () => {
+  const r = (role: 'tutor' | 'participant', endedOn: string | null, more: Partial<StudyRecord> = {}): StudyRecord => ({
+    circleId: null, circleTitle: null, role, completed: true, endedOn, endedOnPrecision: 'MONTH', source: 'srpBook', unitNumber: null, studyItem: 'Book 2', localityName: null, ...more,
+  });
+  const b: MyStudyBook = { ...studyBook('2', []), records: [
+    r('tutor', '2015-08-01'), r('participant', null), r('tutor', '2015-08-01', { source: 'srpActivity' }),
+    r('participant', '2020-01-01', { circleId: 'c', source: 'roster' }), r('participant', '2019-01-01', { completed: false }),
+  ] };
+  expect(recordFacts(b)).toEqual([{ role: 'participant', endedOn: null, precision: 'MONTH' }, { role: 'tutor', endedOn: '2015-08-01', precision: 'MONTH' }]);
+});
+
+test("one circle's sections, and a record's (its unit, or the whole book) by its role", () => {
+  const b = studyBook('2', [true, true, false]);
+  b.sections[0].occasions = [{ date: 'd', circleId: 'a', circleTitle: 'A', tutorNames: [], role: 'tutor', gatheringId: null, note: null }];
+  b.sections[1].occasions = [{ date: 'd', circleId: 'b', circleTitle: 'B', tutorNames: [], role: 'participant', gatheringId: null, note: null }];
+  expect(circleSections(b, 'a')).toEqual([{ id: '2-0', unitNumber: 1, number: 1, studied: false, tutored: true }]);
+  expect(recordSections(b, { unitNumber: null, role: 'tutor', completed: true }).map(s => [s.number, s.tutored, s.studied])).toEqual([[1, true, false], [2, true, false], [3, true, false]]);
+  expect(recordSections(b, { unitNumber: 2, role: 'participant', completed: true })).toEqual([]);
+  expect(recordSections(b, { unitNumber: null, role: 'participant', completed: false })).toEqual([]);
 });
 

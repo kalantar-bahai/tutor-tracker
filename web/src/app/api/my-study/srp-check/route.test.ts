@@ -48,7 +48,7 @@ describe('/api/my-study/srp-check', () => {
 
     vi.setSystemTime(Date.parse('2026-12-26T12:00:06Z'));
     expect(await read(await GET())).toEqual([200, { check: expect.objectContaining({ status: 'DONE', checkedAt: '2026-12-26T12:00:05.000Z' }) }]);
-    expect(await srpRows()).toBe(2);
+    expect(await srpRows()).toBe(3);
     expect((await getMyStudy()).unmatched.map(r => r.studyItem)).toEqual(['Book 7 (pilot edition)', 'Spiritual Empowerment of Junior Youth']);
   });
 });

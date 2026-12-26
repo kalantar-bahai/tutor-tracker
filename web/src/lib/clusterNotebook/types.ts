@@ -332,13 +332,22 @@ export interface MyStudyCircle extends CircleOverview {
 }
 
 /** A gathering where the caller studied (or tutored) a section. */
-export interface StudyOccasion { date: string; circleId: string; circleTitle: string; tutorNames: string[]; role: StudyRole }
+export interface StudyOccasion {
+  date: string; circleId: string; circleTitle: string; tutorNames: string[]; role: StudyRole;
+  /** The gathering (cn #692): null when the caller may not see its circle; its note only where they may read it. */
+  gatheringId: string | null; note: string | null;
+}
 
 /** A completed book of SRP's records that counts a section with no gathering (#652): its circle and end date, when known. */
 export interface StudyRecordRef { circleTitle: string | null; role: StudyRole; endedOn: string | null; endedOnPrecision: DatePrecision | null }
 
 export interface MyStudySection extends SectionRef {
   studied: boolean; occasions: StudyOccasion[];
+  /**
+   * Tutored (cn #692, owner's Q48): ticked as tutor at a gathering that covered it, or by a record alone
+   * (facilitatedFromRecords): SRP's Facilitated mark, or tutoring a completed book. Tutoring a section counts as studying it.
+   */
+  facilitated: boolean; facilitatedFromRecords: boolean;
   /** Counted by a completed book of SRP's records, with no gathering (#652); `record` is that book, when it can be told. */
   fromRecords: boolean; record: StudyRecordRef | null;
 }

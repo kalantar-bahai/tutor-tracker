@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, test } from 'vitest';
 import messages from '../../messages/en.json';
 import type { MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
-import { AllBooks, BookHistory, BookSections, StudiedWhen } from './MyStudy';
+import { AllBooks, BookHistory, BookSections, StudiedWhen, TutoredWhen } from './MyStudy';
 import PastCircles, { pastCircles } from './PastCircles';
 
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
@@ -49,11 +49,14 @@ describe('circles I tutored before (#72)', () => {
 
 describe('a section counted by a completed book, with no gathering (#72; owner\'s Q38: no word of SRP)', () => {
   const section = (more: Partial<MyStudySection>): MyStudySection =>
-    ({ id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], fromRecords: true, record: null, ...more });
+    ({ id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: true, record: null, ...more });
 
   test('reads as any study, with the circle and its end date when the record has them; else just "Studied"', () => {
-    show(<StudiedWhen section={section({ record: { circleTitle: 'Linden Book 3', role: 'tutor', endedOn: '2025-05-18', endedOnPrecision: null } })} />);
+    // A book they tutored: under "As a tutor" (#87); "As a participant" says tutoring it counts.
+    const tutored = section({ record: { circleTitle: 'Linden Book 3', role: 'tutor', endedOn: '2025-05-18', endedOnPrecision: null } });
+    show(<><StudiedWhen section={tutored} /><TutoredWhen section={tutored} /></>);
     expect(screen.getByText('Tutored in Linden Book 3, May 18, 2025')).toBeTruthy();
+    expect(screen.getByText('Counted as studied by tutoring it.')).toBeTruthy();
     cleanup();
     show(<StudiedWhen section={section({ record: { circleTitle: 'Aspen', role: 'participant', endedOn: null, endedOnPrecision: null } })} />);
     expect(screen.getByText('Studied in Aspen, date not recorded')).toBeTruthy();
@@ -75,9 +78,11 @@ describe("a book's circles and records in one list (#72 A2)", () => {
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     const [linden, unseen] = screen.getAllByRole('listitem');
     expect(linden.textContent).toBe('🎓Facilitator · linden, NorthsideBook 1 · Reflections · Feb 2, 2025 → May 18, 2025 (completed)6 of 8 completed');
-    expect(within(linden).getByRole('link').getAttribute('href')).toBe('/study/circles/linden');
+    // It opens (#87) to that circle's sections and a link to the circle.
+    fireEvent.click(within(linden).getByRole('button', { name: 'Facilitator · linden, Northside' }));
+    expect(within(linden).getByRole('link', { name: 'Open linden ›' }).getAttribute('href')).toBe('/study/circles/linden');
     expect(unseen.textContent).toBe('📖Participant · Study circleBook 1 · Reflectionskept here only, not in SRP');
-    expect(within(unseen).queryByRole('link')).toBeNull();
+    expect(within(unseen).queryByRole('button')).toBeNull();
     expect((unseen.firstElementChild as HTMLElement).style.color).toBe('rgb(113, 128, 150)');
   });
 
@@ -93,9 +98,9 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Circles I tutored before/ }));
     expect(screen.getByText(/^Northside · 2025 – May 2025/)).toBeTruthy();
     cleanup();
-    const section: MyStudySection = { id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], fromRecords: true,
+    const section: MyStudySection = { id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], fromRecords: true, facilitated: true, facilitatedFromRecords: true,
       record: { circleTitle: 'Linden', role: 'tutor', endedOn: '2025-05-01', endedOnPrecision: 'MONTH' } };
-    show(<StudiedWhen section={section} />);
+    show(<TutoredWhen section={section} />);
     expect(screen.getByText('Tutored in Linden, May 2025')).toBeTruthy();
   });
 
@@ -110,7 +115,7 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
 
 test("a book's sections counted with no gathering look like any studied, with no word of SRP (owner's Q38)", () => {
   const sec = (n: number, fromRecords: boolean): MyStudySection =>
-    ({ id: `s${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: true, occasions: [], fromRecords, record: null });
+    ({ id: `s${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: true, occasions: [], fromRecords, record: null, facilitated: false, facilitatedFromRecords: false });
   show(<BookSections book={{ book: { key: '1', number: 1, title: 'R' }, sections: [sec(1, true), sec(2, false)], records: [] }} notes={[]} />);
   expect(screen.getByText(/2 of 2/)).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/SRP/);

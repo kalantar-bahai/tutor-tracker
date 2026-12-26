@@ -304,7 +304,7 @@
   "study": {
     "allBooks": "All books",
     "notLinked": "Your study record isn’t available: your sign-in isn’t linked to anyone in the cluster’s records yet. Ask a coordinator to give you access.",
-    "square": "{book}: {state, select, done {studied} part {{studied} of {total} sections} notSetUp {not set up yet} other {not started}}{now, select, tutoring {, tutoring now} studying {, studying now} other {}}",
+    "square": "{book}: {state, select, done {studied} part {{studied} of {total} sections} notSetUp {not set up yet} other {not started}}{facilitated, select, 0 {} other {, facilitated {facilitated} of {total}}}{now, select, tutoring {, tutoring now} studying {, studying now} other {}}",
     "progress": "{studied} of {total} sections",
     "legendDone": "studied",
     "legendPart": "partly",
@@ -344,7 +344,22 @@
     "keptHere": "kept here only, not in SRP",
     "legendStudyingNow": "studying now",
     "legendTutoringNow": "tutoring now",
-    "closeBook": "Close {book}"
+    "closeBook": "Close {book}",
+    "studiedBar": "Studied",
+    "facilitatedBar": "Facilitated",
+    "barCount": "{count} of {total}",
+    "recordFact": "{role, select, tutor {Facilitated} other {Completed}}{date, select, none {} other { {date}}}",
+    "sectionLabel": "Section {section}, {studied, select, true {studied} other {not yet}}{facilitated, select, true {, facilitated} other {}}{noted, select, true {, has a note} other {}}",
+    "legendFacilitated": "facilitated",
+    "asParticipant": "As a participant",
+    "asTutor": "As a tutor",
+    "notTutored": "Not tutored yet.",
+    "tutoredOnly": "Tutored",
+    "studiedByTutoring": "Counted as studied by tutoring it.",
+    "tutoredIn": "{circle}, {date}",
+    "circleSections": "Sections in {circle}",
+    "openCircle": "Open {circle}",
+    "legendStudiedHere": "studied"
   },
   "picker": {
     "age": {

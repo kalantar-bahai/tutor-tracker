@@ -561,6 +561,8 @@ export const madeUp: TutorData = {
     const srpRecords = !srpCheckDone() ? [] : [
       srp('3-BR1', { source: 'srpActivity', studyItem: 'Grade 2', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }),
       srp('4', { studyItem: 'Book 4', endedOn: '2022-01-01', endedOnPrecision: 'YEAR' }),
+      // Tutored long ago, as SRP's Books and Courses marks it (Facilitated): every section of Book 1 counts as tutored.
+      srp('1', { role: 'tutor', studyItem: 'Book 1', endedOn: '2015-08-01', endedOnPrecision: 'MONTH' }),
       srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),
       srp(null, { source: 'srpActivity', studyItem: 'Spiritual Empowerment of Junior Youth', localityName: 'Riverbend', completed: false }),
     ];
@@ -575,6 +577,17 @@ export const madeUp: TutorData = {
         records.set(sec.id, { circleTitle: c.title, role: meOn(c)!.role, endedOn: c.completedOn ?? null, endedOnPrecision: c.completedOnPrecision ?? null });
       }
     }
+    // Tutored with no gathering here (cn #692): a completed book they tutored, of a roster or of SRP's own record.
+    const tutoredByRecord = new Set<string>();
+    const tutoredBooks = [
+      ...ended.filter(c => meOn(c)!.role === 'tutor').map(c => ({ bookKey: c.bookKey, unitNumber: c.unitNumber })),
+      ...srpRecords.filter(x => x.record.role === 'tutor' && x.record.completed).map(x => ({ bookKey: x.bookKey, unitNumber: x.record.unitNumber })),
+    ];
+    for (const { bookKey, unitNumber } of tutoredBooks) {
+      const book = BOOKS.find(b => b.key === bookKey);
+      for (const sec of book ? sectionsOfBook(book, unitNumber) : []) tutoredByRecord.add(sec.id);
+    }
+    const tutoredHere = new Set(mine.filter(o => o.tutored).flatMap(o => o.g.sectionIds));
     for (const { bookKey, record: r } of srpRecords.filter(x => x.record.completed && x.bookKey)) {
       const book = BOOKS.find(b => b.key === bookKey);
       for (const sec of book ? sectionsOfBook(book, r.unitNumber) : []) {
@@ -590,11 +603,12 @@ export const madeUp: TutorData = {
           endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null,
         })).concat(srpRecords.filter(r => r.bookKey === b.key).map(r => r.record)),
         sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
-          ...s, studied: studied.has(s.id) || records.has(s.id),
+          ...s, studied: studied.has(s.id) || records.has(s.id) || tutoredByRecord.has(s.id),
+          facilitated: tutoredHere.has(s.id) || tutoredByRecord.has(s.id), facilitatedFromRecords: !tutoredHere.has(s.id) && tutoredByRecord.has(s.id),
           fromRecords: !studied.has(s.id) && records.has(s.id), record: studied.has(s.id) ? null : records.get(s.id) ?? null,
           occasions: mine.filter(o => o.g.sectionIds.includes(s.id)).sort((x, y) => y.g.date.localeCompare(x.g.date)).map(({ g, circle, tutored }) => ({
             date: g.date, circleId: circle.id, circleTitle: circle.title, tutorNames: tutors(circle).map(m => m.name),
-            role: tutored ? 'tutor' as const : 'participant' as const,
+            role: tutored ? 'tutor' as const : 'participant' as const, gatheringId: g.id, note: g.note || null,
           })),
         })),
       })),
