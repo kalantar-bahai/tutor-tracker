@@ -3,8 +3,9 @@ import { SignIn } from '@clerk/nextjs';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { signInCantWork, verdictOf } from '@/lib/clerkAuth';
+import { needsTokenRefresh, signInCantWork, verdictOf } from '@/lib/clerkAuth';
 import { madeUpData } from '@/lib/madeUpSwitch';
+import RefreshSession from './RefreshSession';
 
 // Catch-all route: Clerk's <SignIn /> needs every sub-step (factor-one, sso-callback, ...) under /sign-in/*.
 // Google's OAuth verification checks that the sign-in flow links to the privacy policy and terms.
@@ -13,11 +14,17 @@ export default async function SignInPage() {
   const t = await getTranslations();
   const verdict = verdictOf(await headers());
   // The browser is signed in but the server can't verify it: <SignIn /> would send it back to `/`, and round again.
-  const failed = signInCantWork(verdict, (await cookies()).getAll().map(c => c.name));
+  const names = (await cookies()).getAll().map(c => c.name);
+  const failed = signInCantWork(verdict, names);
+  // Its token expired and the server couldn't refresh it (#98): the browser does, then goes back.
+  const refresh = !failed && needsTokenRefresh(verdict, names);
+  const tf = await getTranslations('signInFailed');
   return (
     <div className="signin-page">
       <div>
-        {failed ? <SignInFailed reason={verdict.reason} t={await getTranslations('signInFailed')} /> : <SignIn />}
+        {failed ? <SignInFailed reason={verdict.reason} t={tf} />
+          : refresh ? <RefreshSession working={tf('refreshing')} failed={<SignInFailed reason={verdict.reason} t={tf} />} />
+          : <SignIn />}
         <div className="signin-legal-links">
           <Link href="/privacy">{t('legal.privacy')}</Link>
           <Link href="/terms">{t('legal.terms')}</Link>
