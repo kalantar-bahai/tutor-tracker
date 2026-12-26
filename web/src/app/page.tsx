@@ -79,7 +79,7 @@ async function MyStudyTab() {
   return (
     <>
       <AllBooks books={study.data.books} />
-      <YourBooks study={study.data} />
+      <YourBooks study={study.data} check />
       <Hint>{t('fromCircles')}</Hint>
     </>
   );

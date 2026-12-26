@@ -1,6 +1,7 @@
 import { ActivityRecordRow, activityLines, DATE_NOT_RECORDED, formatActivityDate, HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
+import MyStudyCheck from './MyStudyCheck';
 import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
 import { bookHistory, bookLabel, countOf, studyingNow, yourBooks, type BookCount } from '@/lib/myStudy';
 import { unitsOf } from '@/lib/sections';
@@ -77,7 +78,7 @@ export function StudyingNow() {
 const unmatchedState = (r: StudyRecord) => !r.completed ? HISTORY_WORDS.notCompleted
   : r.endedOn ? `${HISTORY_WORDS.completed} ${formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)}` : HISTORY_WORDS.completed;
 
-export function YourBooks({ study }: { study: MyStudy }) {
+export function YourBooks({ study, check = false }: { study: MyStudy; check?: boolean }) {
   const t = useTranslations('study');
   const text = useText();
   const books = yourBooks(study);
@@ -101,6 +102,8 @@ export function YourBooks({ study }: { study: MyStudy }) {
           <span className="text-[13px] text-[#4a5568]">{unmatchedState(r)}</span>
         </div>
       ))}
+      {/* Their own SRP record, checked when My study opens (Q35 B): what it finds joins the books above. */}
+      {check && <MyStudyCheck />}
     </Card>
   );
 }
