@@ -14,7 +14,7 @@ import MyStudyCheck from './MyStudyCheck';
 // My study's own SRP check (Q35 B): one quiet line, and the page read again once when a check it waited for is done.
 
 const check = (more: Partial<MySrpCheck> = {}): MySrpCheck => ({
-  status: 'PENDING', requestedAt: '2026-12-26T12:00:00Z', checkedAt: null, retryAfter: null, held: null, queued: true, ...more,
+  status: 'PENDING', requestedAt: '2026-12-26T12:00:00Z', checkedAt: null, retryAfter: null, held: null, queued: true, unreadableRecords: null, ...more,
 });
 let answers: MySrpCheck[];
 const calls: string[] = [];
@@ -55,6 +55,22 @@ describe('MyStudyCheck', () => {
     await settle();
     expect(screen.getByText('Checked 5 min ago')).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  test('records that couldn\'t be read: how many, after "Checked"; and why, only where cluster-notebook gives it', async () => {
+    answers = [check({ status: 'DONE', checkedAt: '2026-12-26T11:55:00Z', queued: false, unreadableRecords: { count: 2, records: null } })];
+    show();
+    await settle();
+    expect(document.body.textContent).toContain("2 records couldn't be read.");
+    expect(srpCheckState(check({ status: 'DONE', unreadableRecords: { count: 2, records: [
+      { section: 'BOOKS_AND_COURSES', listName: 'StudyCircles', reason: 'missing grade', studyItem: 'Book 3 (G1)' },
+      { section: 'ACTIVITY_HISTORY', listName: null, reason: 'bad date', studyItem: null },
+    ] } })).unreadableRecords).toEqual({ count: 2, records: [
+      { section: 'Books and Courses', label: 'Book 3 (G1)', reason: 'missing grade' },
+      { section: 'Activity History', label: null, reason: 'bad date' },
+    ] });
+    expect(srpCheckState(check({ status: 'DONE', unreadableRecords: { count: 1, records: [{ section: 'BOOKS_AND_COURSES', listName: 'StudyCircles', reason: 'r', studyItem: null }] } }))
+      .unreadableRecords?.records?.[0].label).toBe('StudyCircles');
   });
 
   test('not in SRP, or never checked: nothing shown', async () => {

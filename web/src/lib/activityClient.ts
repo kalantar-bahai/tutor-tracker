@@ -117,8 +117,17 @@ export function srpCheckState(c: MySrpCheck | null): NonNullable<SrpCheckAnswer[
   return {
     status: none ? 'NOT_FOUND' : c!.status!, requestedAt: c?.requestedAt ?? '', startedAt: c?.status === 'RUNNING' ? c.requestedAt : null,
     checkedAt: c?.checkedAt ?? null, retryAfter: c?.retryAfter ?? null, error: none ? 'NOT_IN_SRP' : null, entries: [], books: [],
+    // "1 record couldn't be read" (activity-ui #42; owner: tolerate and flag, never hide), and why where cluster-notebook
+    // gives it: each named by SRP's label for it, else its list (coordinator, 2026-12-26).
+    unreadableRecords: c?.unreadableRecords ? {
+      count: c.unreadableRecords.count,
+      records: c.unreadableRecords.records?.map(r => ({ section: SRP_SECTIONS[r.section] ?? r.section, label: r.studyItem ?? r.listName, reason: r.reason })) ?? null,
+    } : null,
   };
 }
+
+/** The parts of a person's SRP record, as SRP's own page names them. */
+const SRP_SECTIONS: Record<string, string> = { BOOKS_AND_COURSES: 'Books and Courses', ACTIVITY_HISTORY: 'Activity History' };
 
 /** Sends one change; null once cluster-notebook has taken it, else why not. */
 export async function sendChange(body: ActivityChangeBody): Promise<Problem | null> {

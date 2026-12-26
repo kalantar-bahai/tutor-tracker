@@ -360,6 +360,14 @@ export interface StudyRecord {
 export interface MySrpCheck {
   status: 'PENDING' | 'RUNNING' | 'DONE' | 'NOT_FOUND' | 'FAILED' | null;
   requestedAt: string | null; checkedAt: string | null; retryAfter: string | null; held: 'NOT_IN_SRP' | null; queued: boolean;
+  /**
+   * Records of the check that couldn't be read (cn #684), left out of the rest: how many, for whoever sees the check;
+   * which and why (SRP's key names and codes, never values) for Administrators and CSOs only, else null.
+   */
+  unreadableRecords: {
+    count: number;
+    records: { section: 'BOOKS_AND_COURSES' | 'ACTIVITY_HISTORY'; listName: string | null; reason: string; studyItem: string | null }[] | null;
+  } | null;
 }
 /** A roster's, kept here only, or the person's own SRP record: an activity we hold no roster of, or a book of none. */
 export type StudyRecordSource = 'roster' | 'keptHere' | 'srpActivity' | 'srpBook';
