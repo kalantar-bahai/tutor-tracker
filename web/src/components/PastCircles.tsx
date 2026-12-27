@@ -29,7 +29,8 @@ export default function PastCircles({ circles }: { circles: MyStudyCircle[] }) {
             <span aria-hidden="true" className="shrink-0 text-[#2c5282]">›</span>
           </span>
           <CircleFacts circle={c} />
-          {c.participantsOnLastBook ? (
+          {/* No one completes a suspended circle (#103): no count. */}
+          {c.participantsOnLastBook && !c.suspended ? (
             <span className="text-sm text-[#4a5568]">{t('participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook })}</span>
           ) : null}
         </Link>

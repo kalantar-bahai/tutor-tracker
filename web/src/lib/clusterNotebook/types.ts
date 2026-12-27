@@ -165,6 +165,8 @@ export interface Circle {
   title: string;
   /** Ended (#101): no Complete or Suspend; what else shows is what cluster-notebook allows. */
   completed: boolean;
+  /** Ended by Suspend (#103, cn #703): its comment in SRP carries #suspended. Ended, so completed is true too. */
+  suspended: boolean;
   /** Where it is. */
   place: StudyPlaceRef;
   book: BookRef | null;
@@ -276,6 +278,8 @@ export interface CircleOverview {
   id: string;
   title: string;
   completed: boolean;
+  /** Ended by Suspend (#103, cn #703): reads "Suspended", not "Completed". */
+  suspended: boolean;
   book: BookRef | null;
   unitNumber: number | null;
   /** The nucleus or locality the circle is in: the lists group by it. */

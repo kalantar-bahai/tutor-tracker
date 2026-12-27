@@ -111,7 +111,7 @@ export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
                                 <span aria-hidden="true" className="shrink-0 text-[#2c5282]">›</span>
                               </span>
                               <span className="text-[13px] text-[#4a5568]">
-                                {[c.completed ? t('completed') : t('active'), counts(c, false)].filter(Boolean).join(' · ')}
+                                {[c.completed ? t(c.suspended ? 'suspended' : 'completed') : t('active'), counts(c, false)].filter(Boolean).join(' · ')}
                               </span>
                             </Link>
                           </li>

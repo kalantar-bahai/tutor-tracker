@@ -13,7 +13,7 @@ const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
   sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 2,
   roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
-  completed: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],
+  completed: false, suspended: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],
   gatherings: [
     { id: 'g2', date: '2026-12-08', sections: [s(2)], attendeeCount: 3, note: '' },
     { id: 'g1', date: '2026-12-01', sections: [s(1)], attendeeCount: 2, note: 'First line\nSecond line' },

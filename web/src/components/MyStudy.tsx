@@ -166,19 +166,20 @@ function Bar({ label, count, total, percent, colour, track }: { label: string; c
 
 /**
  * "Started Sep 7, 2026", or "Jun 12, 2026 – Jun 14, 2026" once completed; a completed one with no end date in SRP says
- * so, never making one up (#72).
+ * so, never making one up (#72). A suspended one adds "Suspended" (#103).
  */
 export function useCircleDates() {
   const t = useTranslations('study');
   // History dates in activity-ui's one wording (formatActivityDate, #72 step A2): never a made-up day.
   // Each as precisely as SRP holds it (cn #657): "May 2025" for a month, never a made-up day.
-  return (c: MyStudyCircle) => {
+  return (c: MyStudyCircle) => [ended(c), c.suspended ? t('suspended') : null].filter(Boolean).join(' · ') || null;
+  function ended(c: MyStudyCircle) {
     const started = c.startedOn && t('started', { date: formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined) });
     if (c.completed && !c.completedOn) return [started, DATE_NOT_RECORDED].filter(Boolean).join(' · ');
     return c.completed && c.startedOn && c.completedOn
       ? t('dates', { from: formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined), to: formatActivityDate(c.completedOn, c.completedOnPrecision ?? undefined) })
       : started || null;
-  };
+  }
 }
 
 /** Place, dates and tutors, on one line. */
@@ -326,7 +327,7 @@ export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyC
       <ul>
         {ordered.map((e, i) => {
           const c = e.circle;
-          const count = c?.role === 'tutor' && c.participantsOnLastBook ? t('home.participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
+          const count = c?.role === 'tutor' && c.participantsOnLastBook && !c.suspended ? t('home.participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}

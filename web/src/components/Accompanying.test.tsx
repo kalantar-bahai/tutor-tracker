@@ -14,7 +14,7 @@ import TutorList from './TutorList';
 
 const book = { key: '1', number: 1, title: 'Reflections' };
 const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
-  id, title: id, completed: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
+  id, title: id, completed: false, suspended: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
   tutors: [{ individualId: 't', displayName: 'Tia Tutor', account: 'hasAccount', inSrp: true }],
   participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: '2026-12-15', ...more,
 });
@@ -85,6 +85,16 @@ describe('circles in your areas', () => {
     expect(document.querySelector('a[href^="/circles/year?"]')!.textContent).toContain('started a year or more ago');
     expect(document.querySelector('a[href^="/circles/done?"]')!.textContent).not.toContain('ago');
     expect(document.querySelector('a[href^="/circles/done?"]')!.textContent).toContain('Completed');
+  });
+
+  test('a suspended circle (#103): under Completed, tagged "Suspended"', () => {
+    show(<AreaCircles circles={[circle('stopped', { completed: true, suspended: true })]} today={TODAY} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    open(/Northside/);
+    expect(rows()).toEqual(['/circles/stopped?from=accompanying']);
+    const row = document.querySelector('a[href^="/circles/stopped?"]')!;
+    expect(row.textContent).toContain('Suspended');
+    expect(row.textContent).not.toContain('Completed');
   });
 
   test('no start date: the place alone, and last in its place; no sections set up: no "n of m"; a tutor not held: no icon', () => {
@@ -187,16 +197,17 @@ describe('tutors', () => {
   });
 
   test("a row opens to load that tutor's circles, open first, each a link; tapping again closes it", async () => {
-    tutorCirclesAction.mockResolvedValue({ circles: [circle('Willow', { completed: true }), circle('Birch')] });
+    tutorCirclesAction.mockResolvedValue({ circles: [circle('Willow', { completed: true }), circle('Birch'), circle('Maple', { completed: true, suspended: true })] });
     show(<TutorList tutors={tutors} />);
     const row = screen.getByRole('button', { name: /Ben Invited/ });
     await act(async () => fireEvent.click(row));
     expect(tutorCirclesAction).toHaveBeenCalledWith('b');
     expect(row.getAttribute('aria-expanded')).toBe('true');
     const links = within(document.getElementById(row.getAttribute('aria-controls')!)!).getAllByRole('link');
-    expect(links.map(l => l.getAttribute('href'))).toEqual(['/circles/Birch?from=accompanying', '/circles/Willow?from=accompanying']);
+    expect(links.map(l => l.getAttribute('href'))).toEqual(['/circles/Birch?from=accompanying', '/circles/Maple?from=accompanying', '/circles/Willow?from=accompanying']);
     expect(links.map(l => l.textContent)).toEqual([
       'Book 1: Reflections · Northside›Active · 4 of 33 sections',
+      'Book 1: Reflections · Northside›Suspended · 4 of 33 sections',
       'Book 1: Reflections · Northside›Completed · 4 of 33 sections',
     ]);
     fireEvent.click(row);

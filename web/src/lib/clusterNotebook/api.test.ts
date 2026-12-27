@@ -36,8 +36,13 @@ describe('circles', () => {
     const c = await api.getCircle('c');
     expect([c.completed, c.gatherings, c.studiedSectionIds]).toEqual([true, [], ['s1-1']]);
     expect(c.gatheringNotes).toEqual([{ gatheringId: null, date: '2026-12-01', note: 'Good' }, { gatheringId: 'g9', date: '2026-11-24', note: 'Fine' }]);
-    expect(request.mock.calls[0][0]).toContain('completed unitNumber');
+    expect(request.mock.calls[0][0]).toContain('completed suspended unitNumber');
     expect(request.mock.calls[0][0]).toContain('studiedSectionIds gatheringNotes { gatheringId date note }');
+  });
+
+  test('a suspended circle reads as suspended (#103, cn #703)', async () => {
+    request.mockResolvedValue({ studyCircle: { ...circle, completed: true, suspended: true } });
+    expect((await api.getCircle('c')).suspended).toBe(true);
   });
 
   test('a facilitator is a tutor, and the sections studied are cluster-notebook\'s', async () => {
@@ -170,6 +175,12 @@ describe('accompanying', () => {
       { individualId: null, displayName: 'Pat', account: 'none' },
     ]);
     expect(c).toMatchObject({ participantCount: 4, sectionsDone: 3, sectionTotal: 33, lastGatheringOn: '2026-12-08' });
+  });
+
+  test('a suspended circle in the lists (#103, cn #703)', async () => {
+    request.mockResolvedValue({ studyCircles: [{ ...overview, completed: true, suspended: true }, { ...overview, id: 'd', suspended: false }] });
+    expect((await api.getAreaCircles(true)).map(c => c.suspended)).toEqual([true, false]);
+    expect(request.mock.calls[0][0]).toMatch(/id title completed suspended unitNumber/);
   });
 
   test("a tutor's circles: open and completed, for that tutor", async () => {

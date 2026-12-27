@@ -26,6 +26,8 @@ interface StoredMember {
 interface StoredCircle {
   id: string; title: string; place: string; startedOn: string | null; bookKey: string; unitNumber: number | null; completed: boolean;
   completedOn?: string; members: StoredMember[]; others?: number;
+  // Ended by Suspend (cn #703): completed too, with no one marked completed.
+  suspended?: boolean;
   // How precisely SRP holds the dates (cn #657); left out: as given.
   startedOnPrecision?: DatePrecision; completedOnPrecision?: DatePrecision;
 }
@@ -190,6 +192,9 @@ const CIRCLES: StoredCircle[] = [
   // Ended ten days ago (#101): its past tutor keeps its gatherings for 30 days after.
   { id: 'made-up-aspen', title: 'Aspen Book 1', place: 'Southside', startedOn: '2024-09-01', bookKey: '1', unitNumber: null, completed: true, completedOn: daysAgo(10),
     members: [person('aspen', ME, 'tutor'), person('aspen', 'made-up-dev'), person('aspen', 'made-up-eli')] },
+  // Suspended (#103, cn #703): stopped before Book 1 was done; Sam took part, no one completed it.
+  { id: 'made-up-maple', title: 'Maple Book 1', place: 'Northside', startedOn: '2026-02-08', bookKey: '1', unitNumber: null, completed: true, suspended: true,
+    completedOn: '2026-04-12', members: [person('maple', 'made-up-kim', 'tutor'), { ...person('maple', ME), marked: false }, { ...person('maple', 'made-up-jo'), marked: false }] },
   // Sam's Book 2, in three short camps of one unit each; the last is under way.
   { id: 'made-up-camp-1', title: 'Summer Camp Book 2 Unit 1', place: 'Southside', startedOn: '2026-06-12', bookKey: '2', unitNumber: 1, completed: true,
     completedOn: '2026-06-14', members: [person('camp-1', 'made-up-lee', 'tutor'), person('camp-1', ME), person('camp-1', 'made-up-hal'), person('camp-1', 'made-up-ivy')],
@@ -409,7 +414,7 @@ function studyCircle(c: StoredCircle, personId = ME): MyStudyCircle {
 
 function overview(c: StoredCircle): CircleOverview {
   return {
-    id: c.id, title: c.title, completed: c.completed, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
+    id: c.id, title: c.title, completed: c.completed, suspended: !!c.suspended, book: circleBook(c), unitNumber: c.unitNumber, place: c.place,
     placeId: placeId(c.place), startedOn: c.startedOn,
     tutors: tutors(c).map(m => ({ individualId: m.personId, displayName: m.name, account: account(m.personId), inSrp: inSrp(m.personId) })),
     participantCount: participantsOf(c).length, ...circleCounts(c), lastGatheringOn: lastGatheringOn(c),
@@ -523,7 +528,7 @@ export const madeUp: TutorData = {
     const recent = !!c.completedOn && Date.now() - Date.parse(c.completedOn) <= 30 * 86_400_000;
     const opens = !c.completed ? true : accompanies() || recent;
     return {
-      id, title: c.title, completed: !!c.completed, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
+      id, title: c.title, completed: !!c.completed, suspended: !!c.suspended, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
       // A past tutor in the 30 days records a missed gathering and corrects the others (cn #701, coordinator).
       canRecord: c.completed ? opens : isMine(c), canAddNote: (c.completed ? opens : isMine(c)) && id !== 'made-up-online',

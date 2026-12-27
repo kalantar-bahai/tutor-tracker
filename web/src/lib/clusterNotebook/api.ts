@@ -23,7 +23,7 @@ const MY_PARTICIPANTS = gql('MyParticipants', 'query MyParticipants { myParticip
 
 const STUDY_CIRCLE = gql('StudyCircle', `query StudyCircle($id: String!) {
   studyCircle(id: $id) {
-    id title completed unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind clusterName } book { ${BOOK} } sections { ${SECTION} }
+    id title completed suspended unitNumber canRecord canAddNote changeKinds rosterOthers place { id kind clusterName } book { ${BOOK} } sections { ${SECTION} }
     roster { ${MEMBER} studiedCount } gatherings { id date sectionIds attendeeCount note } studiedSectionIds gatheringNotes { gatheringId date note }
   }
 }`);
@@ -38,7 +38,7 @@ const GATHERING = gql('Gathering', `query Gathering($id: String!) {
 // The Accompanying lists (cluster-notebook #602).
 const CAN_ACCOMPANY = gql('CanAccompany', 'query CanAccompany { canAccompany }');
 
-const CIRCLE_OVERVIEW = `id title completed unitNumber book { ${BOOK} } startedOn place { id name }
+const CIRCLE_OVERVIEW = `id title completed suspended unitNumber book { ${BOOK} } startedOn place { id name }
     tutors { id name accountState inSrp } participantCount sectionsDone sectionTotal lastGatheringOn`;
 
 const STUDY_CIRCLES = gql('StudyCircles', `query StudyCircles($includeCompleted: Boolean!, $tutorId: String) {
@@ -218,7 +218,7 @@ export function circleCreate(c: ApiCircleCreate): CircleCreate | null {
 
 type ApiAccountState = 'HAS_ACCOUNT' | 'INVITED' | 'NO_ACCOUNT';
 interface ApiCircleOverview {
-  id: string; title: string; completed: boolean; unitNumber: number | null; book: BookRef | null; place: { id: string; name: string }; startedOn: string | null;
+  id: string; title: string; completed: boolean; suspended: boolean; unitNumber: number | null; book: BookRef | null; place: { id: string; name: string }; startedOn: string | null;
   tutors: { id: string | null; name: string; accountState: ApiAccountState; inSrp: boolean }[];
   participantCount: number; sectionsDone: number; sectionTotal: number; lastGatheringOn: string | null;
 }
@@ -228,7 +228,7 @@ export const accountState = (state: string): AccountState =>
   state === 'HAS_ACCOUNT' ? 'hasAccount' : state === 'INVITED' ? 'invited' : 'none';
 
 const overview = (c: ApiCircleOverview): CircleOverview => ({
-  id: c.id, title: c.title, completed: c.completed, book: c.book, unitNumber: c.unitNumber, place: c.place.name, placeId: c.place.id, startedOn: c.startedOn,
+  id: c.id, title: c.title, completed: c.completed, suspended: c.suspended, book: c.book, unitNumber: c.unitNumber, place: c.place.name, placeId: c.place.id, startedOn: c.startedOn,
   tutors: c.tutors.map(t => ({ individualId: t.id, displayName: t.name, account: accountState(t.accountState), inSrp: t.inSrp })),
   participantCount: c.participantCount, sectionsDone: c.sectionsDone, sectionTotal: c.sectionTotal, lastGatheringOn: c.lastGatheringOn,
 });
@@ -355,7 +355,7 @@ type ApiStudyCircle = Omit<ApiCircle, 'roster' | 'gatherings'> & {
   canRecord: boolean; canAddNote: boolean; changeKinds: string[]; rosterOthers: number; place: { id: string; kind: ApiPlaceKind; clusterName: string | null };
   roster: (ApiMember & { studiedCount: number | null })[];
   gatherings: { id: string; date: string; sectionIds: string[]; attendeeCount: number; note: string | null }[];
-  completed: boolean; studiedSectionIds: string[]; gatheringNotes: { gatheringId: string | null; date: string; note: string }[];
+  completed: boolean; suspended: boolean; studiedSectionIds: string[]; gatheringNotes: { gatheringId: string | null; date: string; note: string }[];
 };
 interface ApiNote { id: string; text: string; createdAt: string; authorName: string | null; circleId: string | null; sectionId: string | null }
 interface Titled { id: string; title: string }
@@ -546,7 +546,7 @@ export const api: TutorData = {
       canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'),
       place: { id: c.place.id, kind: placeKind(c.place.kind), clusterName: c.place.clusterName },
       // From cluster-notebook (#701), not the gatherings: a past tutor gets what was studied and the notes without them.
-      completed: c.completed, studiedSectionIds: c.studiedSectionIds,
+      completed: c.completed, suspended: c.suspended, studiedSectionIds: c.studiedSectionIds,
       gatheringNotes: c.gatheringNotes.map(n => ({ gatheringId: n.gatheringId ?? null, date: n.date, note: n.note })),
     } satisfies Circle;
   },
