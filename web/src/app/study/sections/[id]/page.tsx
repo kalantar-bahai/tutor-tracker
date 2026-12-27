@@ -30,8 +30,8 @@ export default async function MySection({ params, searchParams }: PageProps<'/st
       <AppHeader title={t('sectionTitle', { book: book.number, unit: section.unitNumber, section: section.number })}
         subtitle={book.title} back={bookHref(book.key)} />
       <Page>
-        <StudiedWhen section={section} bookKey={book.key} fromCircle={fromCircle} />
-        <TutoredWhen section={section} bookKey={book.key} fromCircle={fromCircle} />
+        <StudiedWhen section={section} bookKey={book.key} fromCircle={fromCircle} circles={study.circles} />
+        <TutoredWhen section={section} bookKey={book.key} fromCircle={fromCircle} circles={study.circles} />
         <SectionNotes section={section} top={<MyNote sectionId={id} initial={note?.text ?? ''} />} />
       </Page>
     </>

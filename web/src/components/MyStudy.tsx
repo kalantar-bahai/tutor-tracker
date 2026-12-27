@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import MyStudyCheck from './MyStudyCheck';
 import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord, StudyRole, StudySummary } from '@/lib/clusterNotebook/types';
-import { bookHistory, bookLabel, circleSections, countOf, nowOn, recordFacts, recordSections, type BookCount } from '@/lib/myStudy';
+import { bookHistory, bookLabel, circleSections, circlesNow, countOf, nowOn, recordFacts, recordSections, type BookCount } from '@/lib/myStudy';
 import SectionCell from './SectionCell';
 import StudyHistoryRow from './StudyHistoryRow';
 import { unitsOf } from '@/lib/sections';
@@ -252,7 +252,7 @@ type SectionTime = { key: string; date: string | null; circleId: string | null; 
  * they had it in that role, and every record that counts it (cn #715): a circle's with its end date, "Studied, Jun 2023"
  * for one with no circle, never a word of where it comes from (Q38).
  */
-function useSectionTimes(section: MyStudySection, role: StudyRole): SectionTime[] {
+function useSectionTimes(section: MyStudySection, role: StudyRole, now: MyStudyCircle[] = []): SectionTime[] {
   const t = useTranslations('study');
   const text = useText();
   const said = (circle: string | null, date: string | null, at: string) => role === 'tutor'
@@ -266,7 +266,11 @@ function useSectionTimes(section: MyStudySection, role: StudyRole): SectionTime[
       text: said(r.circleTitle, r.endedOn, formatActivityDate(r.endedOn, r.endedOnPrecision ?? undefined)),
     })),
   ];
-  return times.sort((x, y) => Number(x.date === null) - Number(y.date === null) || (y.date ?? '').localeCompare(x.date ?? ''));
+  times.sort((x, y) => Number(x.date === null) - Number(y.date === null) || (y.date ?? '').localeCompare(x.date ?? ''));
+  // An open circle they're on now that covers it, with no gathering there yet (#115): first, as the latest.
+  const since = (c: MyStudyCircle) => c.startedOn ? formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined) : null;
+  return [...now.map((c): SectionTime => ({ key: `now-${c.id}`, date: null, circleId: c.id,
+    text: t('inNow', { role, circle: c.title, since: since(c) ?? 'none' }) })), ...times];
 }
 
 /** One list of times, each opening its circle where the viewer may, and "this circle" on the one they came from (#111). */
@@ -288,12 +292,14 @@ function SectionTimes({ times, role, bookKey, owner, fromCircle }: { times: Sect
  * "As a participant" (#87, #111): every time they studied the section, by a gathering or a record. Tutoring it counts as
  * studying it, said so when that is all there is.
  */
-export function StudiedWhen({ section, bookKey = '', owner = MINE, fromCircle }: { section: MyStudySection; bookKey?: string; owner?: StudyOwner; fromCircle?: string }) {
+export function StudiedWhen({ section, bookKey = '', owner = MINE, fromCircle, circles = [] }: { section: MyStudySection; bookKey?: string; owner?: StudyOwner; fromCircle?: string; circles?: MyStudyCircle[] }) {
   const t = useTranslations('study');
-  const times = useSectionTimes(section, 'participant');
+  const times = useSectionTimes(section, 'participant', circlesNow(circles, bookKey, section, 'participant'));
+  const counted = times.some(x => !x.key.startsWith('now-'));
   return (
     <Card title={t('asParticipant')}>
-      {times.length === 0 && <p className="p-4 text-[15px]">{t(section.facilitated ? 'studiedByTutoring' : 'notStudied')}</p>}
+      {!counted && section.facilitated && <p className="p-4 text-[15px]">{t('studiedByTutoring')}</p>}
+      {times.length === 0 && !section.facilitated && <p className="p-4 text-[15px]">{t('notStudied')}</p>}
       <SectionTimes times={times} role="participant" bookKey={bookKey} owner={owner} fromCircle={fromCircle} />
     </Card>
   );
@@ -304,12 +310,14 @@ export function StudiedWhen({ section, bookKey = '', owner = MINE, fromCircle }:
  * Its gatherings' notes are in the section's Notes (SectionNotes). bookKey: the section's book, which its circle's Back
  * returns to (#101).
  */
-export function TutoredWhen({ section, bookKey, owner = MINE, fromCircle }: { section: MyStudySection; bookKey: string; owner?: StudyOwner; fromCircle?: string }) {
+export function TutoredWhen({ section, bookKey, owner = MINE, fromCircle, circles = [] }: { section: MyStudySection; bookKey: string; owner?: StudyOwner; fromCircle?: string; circles?: MyStudyCircle[] }) {
   const t = useTranslations('study');
-  const times = useSectionTimes(section, 'tutor');
+  const times = useSectionTimes(section, 'tutor', circlesNow(circles, bookKey, section, 'tutor'));
+  const counted = times.some(x => !x.key.startsWith('now-'));
   return (
     <Card title={t('asTutor')}>
-      {times.length === 0 && <p className="p-4 text-[15px]">{t(section.facilitatedFromRecords ? 'tutoredOnly' : 'notTutored')}</p>}
+      {!counted && section.facilitatedFromRecords && <p className="p-4 text-[15px]">{t('tutoredOnly')}</p>}
+      {times.length === 0 && !section.facilitatedFromRecords && <p className="p-4 text-[15px]">{t('notTutored')}</p>}
       <SectionTimes times={times} role="tutor" bookKey={bookKey} owner={owner} fromCircle={fromCircle} />
     </Card>
   );

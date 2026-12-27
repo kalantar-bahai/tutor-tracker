@@ -293,3 +293,36 @@ describe('a section\'s page: every time studied and tutored, one Notes list (#11
     expect(items[1]).toBe('Gathering note · Sun, Dec 13, 2026 · OAKWent slowly.');
   });
 });
+
+describe('an open circle they are on now that covers the section (#115, owner\'s Q58)', () => {
+  const open = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
+    id, title: id.toUpperCase(), completed: false, suspended: false, book: { key: '10', number: 10, title: 'T' }, unitNumber: 3, place: 'P', placeId: 'p',
+    startedOn: '2026-03-01', tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true,
+    completedOn: null, startedOnPrecision: 'MONTH', completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null,
+    joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
+  });
+  const section: MyStudySection = {
+    id: 's', unitNumber: 3, unitTitle: null, number: 3, retired: false, studied: true, fromRecords: true, facilitated: false, facilitatedFromRecords: false,
+    occasions: [], records: [rec('Old', 'participant', '2024-05-01', { endedOnPrecision: 'MONTH' })],
+  };
+  const circles = [
+    open('now'), open('ticked'), open('whole', { unitNumber: null, startedOn: null }), open('u2', { unitNumber: 2 }), open('other', { book: { key: '9', number: 9, title: 'T' } }),
+    open('left', { current: false }), open('done', { completed: true }), open('stopped', { completed: true, suspended: true }), open('mine', { role: 'tutor' }),
+  ];
+  const ticked = { ...section, occasions: [{ date: '2026-04-02', circleId: 'ticked', circleTitle: 'TICKED', tutorNames: [], role: 'participant' as const, gatheringId: 'g', note: null }] };
+
+  test('"Studying now in …, since …" first, unless a gathering there has them at it; only open ones covering it, of this book', () => {
+    show(<StudiedWhen section={ticked} bookKey="10" circles={circles} fromCircle="now" />);
+    expect([...document.querySelectorAll('section p')].map(p => p.textContent)).toEqual([
+      'Studying now in NOW, since Mar 2026this circle', 'Studying now in WHOLE', 'Studied in TICKED, Thu, Apr 2, 2026', 'Studied in Old, May 2024',
+    ]);
+  });
+
+  test('"Tutoring now in …" as a tutor; it counts nothing, so with nothing else, the same empty words go with it', () => {
+    show(<TutoredWhen section={section} bookKey="10" circles={circles} />);
+    expect([...document.querySelectorAll('section p')].map(p => p.textContent)).toEqual(['Tutoring now in MINE, since Mar 2026']);
+    cleanup();
+    show(<StudiedWhen section={{ ...section, records: [], studied: false, fromRecords: false }} bookKey="10" circles={[open('now')]} />);
+    expect([...document.querySelectorAll('section p')].map(p => p.textContent)).toEqual(['Studying now in NOW, since Mar 2026']);
+  });
+});
