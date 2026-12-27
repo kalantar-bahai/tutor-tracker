@@ -255,9 +255,9 @@ type SectionTime = { key: string; date: string | null; circleId: string | null; 
 function useSectionTimes(section: MyStudySection, role: StudyRole, now: MyStudyCircle[] = []): SectionTime[] {
   const t = useTranslations('study');
   const text = useText();
-  const said = (circle: string | null, date: string | null, at: string) => role === 'tutor'
-    ? (circle ? t('tutoredIn', { circle, date: at }) : date ? t('studiedOn', { role, date: at }) : t('tutoredOnly'))
-    : (circle ? t('studiedIn', { role, circle, date: at }) : date ? t('studiedOn', { role, date: at }) : t('studiedOnly'));
+  // "Tutored in …" / "Studied in …"; with no circle, its date alone; with neither, said so (#117): not a bare "Studied".
+  const said = (circle: string | null, date: string | null, at: string) =>
+    circle ? t('studiedIn', { role, circle, date: at }) : date ? t('studiedOn', { role, date: at }) : t('recordedUndated', { role });
   const times = [
     ...section.occasions.filter(o => o.role === role).map((o, i): SectionTime =>
       ({ key: `g-${o.gatheringId ?? i}-${o.date}`, date: o.date, circleId: o.circleId, text: said(o.circleTitle, o.date, text.day(o.date)) })),
