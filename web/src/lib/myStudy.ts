@@ -1,5 +1,5 @@
 import { withOwnDates, type ActivityRecord } from '@kalantar-bahai/activity-ui';
-import type { BookRef, MyStudy, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
+import type { BookRef, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord, StudyRole } from './clusterNotebook/types';
 
 // My study (#36): a person's own record, books first, counted across all their circles.
 
@@ -34,6 +34,23 @@ export function countOf(book: MyStudyBook): BookCount {
 export function nowOn(circles: MyStudyCircle[], bookKey: string): 'tutoring' | 'studying' | null {
   const now = circles.filter(c => c.book?.key === bookKey && !c.completed && c.current);
   return now.some(c => c.role === 'tutor') ? 'tutoring' : now.length ? 'studying' : null;
+}
+
+/**
+ * Whether a circle covers a section, by cluster-notebook's unitNumber ("the one unit it covers; null for a whole book"):
+ * the rule a circle's row grid uses too (#109).
+ */
+export function covers(circle: Pick<MyStudyCircle, 'unitNumber'>, section: Pick<MyStudySection, 'unitNumber' | 'retired'>): boolean {
+  return !section.retired && (circle.unitNumber === null || section.unitNumber === circle.unitNumber);
+}
+
+/**
+ * The open circles of this book they're on now in this role whose study covers the section (#115, owner's Q58): each
+ * "Studying now in …" on its page until a gathering there has them at it. They count nothing.
+ */
+export function circlesNow(circles: MyStudyCircle[], bookKey: string, section: MyStudySection, role: StudyRole): MyStudyCircle[] {
+  return circles.filter(c => c.role === role && c.current && !c.completed && !c.suspended && c.book?.key === bookKey && covers(c, section)
+    && !section.occasions.some(o => o.role === role && o.circleId === c.id));
 }
 
 /** Their circles for a book, the earliest start first (several short ones, such as camps, add up to one book). */
@@ -137,9 +154,9 @@ export function circleSections(book: MyStudyBook, circle: Pick<MyStudyCircle, 'i
   return book.sections.flatMap(s => {
     const here = s.occasions.filter(o => o.circleId === circle.id);
     const byRecord = counted.has(s.id);
-    const ours = circle.unitNumber === null || s.unitNumber === circle.unitNumber;
+    const ours = covers(circle, s);
     // As the Sections card marks them (#109): studied by any gathering there, tutoring included, or by its record.
-    return here.length || byRecord || (ours && !s.retired)
+    return here.length || byRecord || ours
       ? [{ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: here.length > 0 || byRecord,
         tutored: here.some(o => o.role === 'tutor') || (byRecord && record?.role === 'tutor') }] : [];
   });

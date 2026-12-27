@@ -33,8 +33,8 @@ export default async function SectionOfPerson({ params, searchParams }: PageProp
       <AppHeader title={person.displayName} back={studyLinks(owner).book(book.key)}
         subtitle={t('section.where', { book: t('text.bookTitle', { book: book.number, title: book.title }), unit: section.unitNumber, section: section.number })} />
       <Page>
-        <StudiedWhen section={section} bookKey={book.key} owner={owner} fromCircle={fromCircle} />
-        <TutoredWhen section={section} bookKey={book.key} owner={owner} fromCircle={fromCircle} />
+        <StudiedWhen section={section} bookKey={book.key} owner={owner} fromCircle={fromCircle} circles={person.study.circles} />
+        <TutoredWhen section={section} bookKey={book.key} owner={owner} fromCircle={fromCircle} circles={person.study.circles} />
         {/* A new note is on the section, not a circle (#111). */}
         <SectionNotes section={section} notes={person.notes.filter(n => n.section?.id === sid)} footer={person.canAddNote && (
           <div className="px-4 py-3"><AddNote people={[{ id: individualId, displayName: person.displayName }]} sectionId={sid} label={t('note.add')} /></div>
