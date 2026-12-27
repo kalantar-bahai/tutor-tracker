@@ -9,6 +9,7 @@ import { getMyStudy } from '@/lib/clusterNotebook';
 import { findSection } from '@/lib/myStudy';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
+import { openedFrom } from '@/lib/studyLinks';
 
 /**
  * A section of the caller's own study (#111, owner's Q56): every time they studied it and tutored it, the circle they
@@ -17,8 +18,7 @@ import { requireSignedIn } from '@/lib/session';
 export default async function MySection({ params, searchParams }: PageProps<'/study/sections/[id]'>) {
   await requireSignedIn();
   const id = decodeURIComponent((await params).id);
-  const { circle } = await searchParams;
-  const fromCircle = typeof circle === 'string' ? circle : undefined;
+  const fromCircle = openedFrom(await searchParams);
   const { data: study, problem } = await load('getMyStudy', getMyStudy);
   const found = study && findSection(study, id);
   if (problem || !found) return <ProblemPage problem={problem ?? 'notFound'} back="/?tab=study" />;
