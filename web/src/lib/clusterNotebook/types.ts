@@ -378,6 +378,11 @@ export interface StudyRecord {
    * facilitating now) and REPEATING (also completed) show in place of a mark. Null for other records, or read before SRP gave it.
    */
   status: 'NONE' | 'COMPLETED' | 'IN_PROGRESS' | 'REPEATING' | null;
+  /**
+   * The sections this record itself counts, as cluster-notebook gives them (cn #711, #105), in book order: all of a
+   * completed item, the first 5 of an unfinished one once its circle ended (#709); none where it counts none.
+   */
+  sectionIds: string[];
 }
 /**
  * The check of the caller's own SRP record (Q35 B, cluster-notebook's MyStudySrpCheck). status null: never checked.

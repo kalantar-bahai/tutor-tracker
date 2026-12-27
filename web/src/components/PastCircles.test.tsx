@@ -87,8 +87,8 @@ describe("a book's circles and records in one list (#72 A2)", () => {
 
   test('activity-ui rows: role and place, the book and dates, a tutor\'s count, the source; a circle opens; not completed is grey', () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [
-      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },
-      { circleId: null, circleTitle: null, role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null, status: null },
+      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null, sectionIds: [] },
+      { circleId: null, circleTitle: null, role: 'participant', completed: false, endedOn: null, endedOnPrecision: null, source: 'keptHere', unitNumber: null, studyItem: null, localityName: null, status: null, sectionIds: [] },
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     const [linden, unseen] = screen.getAllByRole('listitem');
@@ -126,7 +126,7 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
 
   test("a book's row: each date as precisely as SRP holds it (activity-ui #36)", () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'R' }, sections: [], records: [
-      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-01', endedOnPrecision: 'MONTH', source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },
+      { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-01', endedOnPrecision: 'MONTH', source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null, sectionIds: [] },
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     expect(screen.getByRole('listitem').textContent).toContain('Feb 2, 2025 → May 2025 (completed)');
@@ -144,7 +144,7 @@ test("a book's sections counted with no gathering look like any studied, with no
 describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
   const srp = (more: Partial<StudyRecord>): StudyRecord => ({
     circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null, source: 'srpActivity',
-    unitNumber: null, studyItem: 'Book 1', localityName: null, status: null, ...more,
+    unitNumber: null, studyItem: 'Book 1', localityName: null, status: null, sectionIds: [], ...more,
   });
 
   test("in a book's list: its locality as the place, its date as precise as SRP's, no link and no note", () => {
@@ -157,6 +157,20 @@ describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
     expect(own.textContent).toBe('📖Participant · Study circleBook 1 · Reflections · start date not recorded, ended 2022 (completed)');
     expect(screen.queryByRole('link')).toBeNull();
     expect(document.body.textContent).not.toMatch(/SRP/);
+  });
+
+  test('an unfinished one opens to the sections cluster-notebook says it counts (#105, cn #709/#711); one counting none opens nothing', () => {
+    const sec = (n: number): MyStudySection =>
+      ({ id: `s${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: n <= 5, occasions: [], fromRecords: n <= 5, record: null, facilitated: false, facilitatedFromRecords: false });
+    const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [1, 2, 3, 4, 5, 6, 7].map(sec), records: [
+      srp({ localityName: 'Riverbend', completed: false, endedOn: '2024-11-01', endedOnPrecision: 'MONTH', sectionIds: ['s1', 's2', 's3', 's4', 's5'] }),
+      srp({ localityName: 'Hilltop', completed: false }),
+    ] };
+    show(<BookHistory circles={[]} book={book} />);
+    const [counted, none] = screen.getAllByRole('listitem');
+    fireEvent.click(within(counted).getByRole('button'));
+    expect(within(counted).getAllByRole('link').map(l => l.textContent)).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5']);
+    expect(within(none).queryByRole('button')).toBeNull();
   });
 
   test('what matches no book: a quiet row under the squares, by its own name, with no heading of its own; it opens nothing', () => {
