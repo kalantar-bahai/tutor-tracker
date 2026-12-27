@@ -309,7 +309,7 @@ describe("another person's study (#87 part B)", () => {
     fireEvent.click(screen.getByRole('button', { name: /^Participant/ }));
     const grid = screen.getByRole('group', { name: 'Sections in c' });
     // Each carries the circle it was opened from, which the section page marks (#111).
-    expect(within(grid).getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['/people/made-up-ana/sections/2-1?circle=c', '/people/made-up-ana/sections/2-2?circle=c']);
+    expect(within(grid).getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['/people/made-up-ana/sections/2-1?activity=c', '/people/made-up-ana/sections/2-2?activity=c']);
     expect(grid.querySelector('.cell-on')).toBeNull();
     expect(screen.queryByRole('link', { name: /^Open / })).toBeNull();
   });

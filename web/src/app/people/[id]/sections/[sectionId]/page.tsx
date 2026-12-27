@@ -9,7 +9,7 @@ import { getProgress } from '@/lib/clusterNotebook';
 import { findSection } from '@/lib/myStudy';
 import { load } from '@/lib/problem';
 import { requireSignedIn } from '@/lib/session';
-import { studyLinks } from '@/lib/studyLinks';
+import { openedFrom, studyLinks } from '@/lib/studyLinks';
 
 /**
  * A section of another person's study (#87, #111): every time they studied it and tutored it, the circle the caller
@@ -18,8 +18,8 @@ import { studyLinks } from '@/lib/studyLinks';
  */
 export default async function SectionOfPerson({ params, searchParams }: PageProps<'/people/[id]/sections/[sectionId]'>) {
   await requireSignedIn();
-  const [{ id, sectionId }, { circle }] = await Promise.all([params, searchParams]);
-  const fromCircle = typeof circle === 'string' ? circle : undefined;
+  const [{ id, sectionId }, query] = await Promise.all([params, searchParams]);
+  const fromCircle = openedFrom(query);
   const individualId = decodeURIComponent(id);
   const sid = decodeURIComponent(sectionId);
   const { data: person, problem } = await load('getProgress', () => getProgress(individualId));
