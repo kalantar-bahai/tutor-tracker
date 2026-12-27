@@ -254,7 +254,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
 
   test('As a tutor: each gathering tutored, with its circle; its note in the section\'s Notes (#111); else "Not tutored yet."', () => {
     show(<><TutoredWhen bookKey="2" section={tutoredBook.sections[0]} /><SectionNotes section={tutoredBook.sections[0]} /></>);
-    expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/circles/a?from=study&book=2');
+    expect(screen.getByRole('link', { name: 'Tutored in Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/circles/a?from=study&book=2');
     const notes = screen.getByRole('heading', { name: 'Notes on this section' }).closest('section') ?? document.body;
     expect(within(notes as HTMLElement).getByText('Read it twice.')).toBeTruthy();
     expect(within(notes as HTMLElement).getByText(/Gathering note/)).toBeTruthy();
@@ -317,7 +317,7 @@ describe("another person's study (#87 part B)", () => {
   test('As a tutor on their page: the gathering is named, not linked', () => {
     const section = { ...b.sections[0], facilitated: true, occasions: [{ date: '2026-12-20', circleId: 'c', circleTitle: 'Willow', tutorNames: [], role: 'tutor' as const, gatheringId: null, note: null }] };
     show(<TutoredWhen bookKey="2" section={section} owner={owner} />);
-    expect(screen.getByText('Willow, Sun, Dec 20, 2026')).toBeTruthy();
+    expect(screen.getByText('Tutored in Willow, Sun, Dec 20, 2026')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
   });
 });

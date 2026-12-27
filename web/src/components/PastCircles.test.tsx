@@ -66,11 +66,11 @@ describe('a section counted by a completed book, with no gathering (#72; owner\'
   const section = (more: Partial<MyStudySection>): MyStudySection =>
     ({ id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: true, records: [], ...more });
 
-  test('reads as any study, with the circle and its end date when the record has them; else just "Studied"', () => {
+  test('reads as any study, with the circle and its end date when the record has them; else "Study recorded without dates" (#117)', () => {
     // A book they tutored: under "As a tutor" (#87); "As a participant" says tutoring it counts.
     const tutored = section({ facilitated: true, facilitatedFromRecords: true, records: [rec('Linden Book 3', 'tutor', '2025-05-18')] });
     show(<><StudiedWhen section={tutored} /><TutoredWhen bookKey="2" section={tutored} /></>);
-    expect(screen.getByText('Linden Book 3, May 18, 2025')).toBeTruthy();
+    expect(screen.getByText('Tutored in Linden Book 3, May 18, 2025')).toBeTruthy();
     expect(screen.getByText('Counted as studied by tutoring it.')).toBeTruthy();
     cleanup();
     show(<StudiedWhen section={section({ records: [rec('Aspen', 'participant', null)] })} />);
@@ -81,7 +81,10 @@ describe('a section counted by a completed book, with no gathering (#72; owner\'
     expect(screen.getByText('Studied, Jun 2023')).toBeTruthy();
     cleanup();
     show(<StudiedWhen section={section({ records: [rec(null, 'participant', null)] })} />);
-    expect(screen.getByText('Studied')).toBeTruthy();
+    expect(screen.getByText('Study recorded without dates')).toBeTruthy();
+    cleanup();
+    show(<TutoredWhen bookKey="2" section={section({ records: [rec(null, 'tutor', null)] })} />);
+    expect(screen.getByText('Tutoring recorded without dates')).toBeTruthy();
     cleanup();
     show(<StudiedWhen section={section({ studied: false, fromRecords: false })} />);
     expect(screen.getByText('Not studied yet.')).toBeTruthy();
@@ -132,7 +135,7 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
     const section: MyStudySection = { id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], fromRecords: true, facilitated: true, facilitatedFromRecords: true,
       records: [rec('Linden', 'tutor', '2025-05-01', { endedOnPrecision: 'MONTH' })] };
     show(<TutoredWhen bookKey="2" section={section} />);
-    expect(screen.getByText('Linden, May 2025')).toBeTruthy();
+    expect(screen.getByText('Tutored in Linden, May 2025')).toBeTruthy();
   });
 
   test("a book's row: each date as precisely as SRP holds it (activity-ui #36)", () => {
@@ -277,10 +280,10 @@ describe('a section\'s page: every time studied and tutored, one Notes list (#11
     show(<><StudiedWhen section={section} bookKey="1" fromCircle="willow" /><TutoredWhen section={section} bookKey="1" fromCircle="willow" /></>);
     const [participant, tutor] = [...document.querySelectorAll('section')];
     expect([...participant.querySelectorAll('p')].map(p => p.textContent)).toEqual([
-      'Studied in CAMP, Sat, Jun 13, 2026', 'Studied in Willow, Jul 20, 2025this circle', 'Studied',
+      'Studied in CAMP, Sat, Jun 13, 2026', 'Studied in Willow, Jul 20, 2025this circle', 'Study recorded without dates',
     ]);
     // Tutored in a circle kept only in SRP (a record) and one with gatherings; their notes are under Notes.
-    expect([...tutor.querySelectorAll('p')].map(p => p.textContent)).toEqual(['OAK, Sun, Dec 13, 2026', 'Birch, Mar 2024']);
+    expect([...tutor.querySelectorAll('p')].map(p => p.textContent)).toEqual(['Tutored in OAK, Sun, Dec 13, 2026', 'Tutored in Birch, Mar 2024']);
     expect(screen.getAllByText('this circle')).toHaveLength(1);
     expect(screen.queryByText('Went slowly.')).toBeNull();
   });
