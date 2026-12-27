@@ -139,8 +139,8 @@ test('progress: notes are given their circle and section', async () => {
       circles: [], unmatchedRecords: [],
       books: [{ book, records: [], sections: [
         { studied: true, fromRecords: false, facilitated: true, facilitatedFromRecords: false, section: s(1, 1),
-          occasions: [{ date: '2026-12-01', role: 'facilitator', circleId: 'other', circleTitle: 'Another circle', tutors: [], gatheringId: null, note: null }] },
-        { studied: false, fromRecords: false, facilitated: false, facilitatedFromRecords: false, section: s(1, 2), occasions: [] },
+          occasions: [{ date: '2026-12-01', role: 'facilitator', circleId: 'other', circleTitle: 'Another circle', tutors: [], gatheringId: null, note: null }], records: [] },
+        { studied: false, fromRecords: false, facilitated: false, facilitatedFromRecords: false, section: s(1, 2), occasions: [], records: [] },
       ] }],
       notes: [
         { id: 'n1', text: 'x', createdAt: '2026-12-01T20:00:00Z', authorName: null, circleId: 'other', sectionId: 's1-1' },
@@ -423,8 +423,8 @@ describe('my study with SRP\'s records (#72)', () => {
     place: { id: 'n', name: 'Northside' }, tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 4, lastGatheringOn: null,
     completedOn: '2025-05-18', participantsCompleted: 2, participantsOnLastBook: 3, ...over,
   });
-  const section = (id: string, unitNumber: number, fromRecords: boolean) =>
-    ({ studied: fromRecords, fromRecords, section: { id, unitNumber, unitTitle: null, number: 1, retired: false }, occasions: [] });
+  const section = (id: string, unitNumber: number, fromRecords: boolean, records: unknown[] = []) =>
+    ({ studied: fromRecords, fromRecords, section: { id, unitNumber, unitTitle: null, number: 1, retired: false }, occasions: [], records });
   // What each counts, as cluster-notebook gives it (cn #711): a completed one its unit (or book); else none.
   const UNITS: Record<string, number> = { s1: 1, s2: 2, s3: 3, s4: 1 };
   const counts = (unitNumber: number | null) => Object.keys(UNITS).filter(id => unitNumber === null || UNITS[id] === unitNumber);
@@ -451,12 +451,7 @@ describe('my study with SRP\'s records (#72)', () => {
     expect(study.circles[0]).toMatchObject({
       role: 'tutor', completed: true, participantsCompleted: 2, participantsOnLastBook: 3, startedOnPrecision: null, completedOnPrecision: 'MONTH',
     });
-    expect(study.books[0].sections.map(s => [s.id, s.fromRecords, s.record])).toEqual([
-      ['s1', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01', endedOnPrecision: 'YEAR' }],
-      ['s2', true, { circleTitle: 'Unit 2', role: 'tutor', endedOn: '2025-05-18', endedOnPrecision: null }],
-      ['s3', true, { circleTitle: 'Old', role: 'tutor', endedOn: '2020-01-01', endedOnPrecision: 'YEAR' }],
-      ['s4', false, null],
-    ]);
+    expect(study.books[0].sections.map(s => [s.id, s.fromRecords])).toEqual([['s1', true], ['s2', true], ['s3', true], ['s4', false]]);
     expect(request.mock.calls[0][0]).toMatch(/completedOn startedOnPrecision completedOnPrecision participantsCompleted participantsOnLastBook/);
     expect(study.books[0].records.map(r => [r.circleId, r.completed, r.source, r.unitNumber])).toEqual([
       ['id-Old', true, 'roster', null], ['id-Unit 2', true, 'roster', 2], ['id-Left', false, 'keptHere', null], [null, true, 'roster', 3],
@@ -471,15 +466,18 @@ describe('my study with SRP\'s records (#72)', () => {
     expect(request.mock.calls[0][0]).toMatch(/records \{ circle \{ id title \} role completed endedOn endedOnPrecision source unitNumber studyItem localityName status sectionIds \}/);
   });
 
-  test('a section is named by a record cluster-notebook says counts it (#105, cn #711): a completed one first, else an unfinished book\'s', async () => {
-    const unfinished = { ...record('Maple', false, null, '2026-04-12'), sectionIds: ['s1', 's2'] };
+  test('each section carries every record cluster-notebook says counts it, in its order (#111, cn #715)', async () => {
+    const unfinished = { ...record('Maple', false, null, '2026-04-12'), sectionIds: ['s1'] };
+    const old = { ...record(null, true, null, '2020-01-01'), source: 'SRP_ACTIVITY', sectionIds: ['s1'] };
     request.mockResolvedValue({ mySectionNotes: [], myStudy: {
       circles: [], unmatchedRecords: [],
-      books: [{ book: { key: '1', number: 1, title: 'Reflections' }, sections: [section('s1', 1, true), section('s2', 2, true)],
-        records: [unfinished, { ...record(null, true, 2, '2020-01-01'), source: 'SRP_ACTIVITY' }] }],
+      books: [{ book: { key: '1', number: 1, title: 'Reflections' }, sections: [section('s1', 1, true, [unfinished, old]), section('s2', 1, false)], records: [unfinished, old] }],
     } });
     const study = await api.getMyStudy();
-    expect(study.books[0].sections.map(s => s.record?.circleTitle ?? s.record?.endedOn)).toEqual(['Maple', '2020-01-01']);
-    expect(study.books[0].records[0].sectionIds).toEqual(['s1', 's2']);
+    expect(study.books[0].sections[0].records.map(r => [r.circleTitle, r.endedOn, r.completed, r.source])).toEqual([
+      ['Maple', '2026-04-12', false, 'roster'], [null, '2020-01-01', true, 'srpActivity'],
+    ]);
+    expect(study.books[0].sections[1].records).toEqual([]);
+    expect(request.mock.calls[0][0]).toMatch(/occasions \{ [^}]* \}\s+records \{ circle \{ id title \} role completed/);
   });
 });

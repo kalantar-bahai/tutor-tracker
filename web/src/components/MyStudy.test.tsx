@@ -10,6 +10,7 @@ vi.mock('@/app/actions', () => ({ setMySectionNoteAction }));
 
 import { MyCircleGatherings, MyCircleRoster } from './MyCircle';
 import MyNote, { SAVE_AFTER_MS } from './MyNote';
+import SectionNotes from './SectionNotes';
 import { AllBooks, BookHistory, BookPanel, BookSections, StudiedWhen, TutoredWhen } from './MyStudy';
 
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
@@ -18,7 +19,7 @@ afterEach(cleanup);
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[], number?: number): MyStudyBook => ({
   book: book(key, number), records: [],
-  sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, record: null })),
+  sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, records: [] })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
   id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
@@ -207,7 +208,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
     ({ date: '2026-12-20', circleId, circleTitle: `Circle ${circleId}`, tutorNames: [], role, gatheringId: `g-${circleId}`, note });
   const section = (n: number, more: Partial<MyStudySection> = {}): MyStudySection => ({
     id: `2-${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: false, occasions: [],
-    fromRecords: false, record: null, facilitated: false, facilitatedFromRecords: false, ...more,
+    fromRecords: false, records: [], facilitated: false, facilitatedFromRecords: false, ...more,
   });
   const tutoredBook: MyStudyBook = {
     book: book('2'), sections: [
@@ -251,10 +252,12 @@ describe('studied and facilitated (#87, cn #692)', () => {
     expect(screen.getAllByRole('link')[1].querySelector('.bg-\\[\\#c05621\\]')).toBeNull();
   });
 
-  test('As a tutor: each gathering tutored, with its circle and note; else "Not tutored yet."', () => {
-    show(<TutoredWhen bookKey="2" section={tutoredBook.sections[0]} />);
+  test('As a tutor: each gathering tutored, with its circle; its note in the section\'s Notes (#111); else "Not tutored yet."', () => {
+    show(<><TutoredWhen bookKey="2" section={tutoredBook.sections[0]} /><SectionNotes section={tutoredBook.sections[0]} /></>);
     expect(screen.getByRole('link', { name: 'Circle a, Sun, Dec 20, 2026' }).getAttribute('href')).toBe('/circles/a?from=study&book=2');
-    expect(screen.getByText('Read it twice.')).toBeTruthy();
+    const notes = screen.getByRole('heading', { name: 'Notes on this section' }).closest('section') ?? document.body;
+    expect(within(notes as HTMLElement).getByText('Read it twice.')).toBeTruthy();
+    expect(within(notes as HTMLElement).getByText(/Gathering note/)).toBeTruthy();
     cleanup();
     show(<TutoredWhen bookKey="2" section={tutoredBook.sections[1]} />);
     expect(screen.getByText('Not tutored yet.')).toBeTruthy();
@@ -305,7 +308,8 @@ describe("another person's study (#87 part B)", () => {
     // Their circle, with no sections of theirs there (#94): its grid, blank, and no link of the caller's.
     fireEvent.click(screen.getByRole('button', { name: /^Participant/ }));
     const grid = screen.getByRole('group', { name: 'Sections in c' });
-    expect(within(grid).getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['/people/made-up-ana/sections/2-1', '/people/made-up-ana/sections/2-2']);
+    // Each carries the circle it was opened from, which the section page marks (#111).
+    expect(within(grid).getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['/people/made-up-ana/sections/2-1?circle=c', '/people/made-up-ana/sections/2-2?circle=c']);
     expect(grid.querySelector('.cell-on')).toBeNull();
     expect(screen.queryByRole('link', { name: /^Open / })).toBeNull();
   });

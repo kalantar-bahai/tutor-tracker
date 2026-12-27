@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { setMySectionNoteAction, type SaveResult } from '@/app/actions';
-import Card from './Card';
 
 /** How long typing must pause before the note saves. */
 export const SAVE_AFTER_MS = 1000;
@@ -52,18 +51,18 @@ export default function MyNote({ sectionId, initial }: { sectionId: string; init
     timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
   }
 
+  // In the section's one Notes card (#111), at its top: no card of its own.
   return (
-    <Card title={t('yourNotes')}>
-      <div className="flex flex-col gap-2 px-4 py-3">
-        <textarea aria-label={t('noteLabel')} value={text} placeholder={t('notePlaceholder')}
-          onChange={e => change(e.target.value)} onBlur={() => void save()}
-          className="field min-h-[110px] resize-y p-[10px] text-base" />
-        <p role="status" className={`text-[13px] ${status === 'failed' ? 'text-[#c53030]' : 'text-[#4a5568]'}`}>
-          {status === 'saving' ? t('noteSaving') : status === 'saved' ? t('noteSaved') : status === 'deleted' ? t('noteDeleted')
-            : status === 'failed' ? t('noteNotSaved') : ''}
-        </p>
-        <p className="text-[13px] text-[#4a5568]">{t('onlyYou')}</p>
-      </div>
-    </Card>
+    <div className="flex flex-col gap-2 border-b border-[#edf2f7] px-4 py-3">
+      <span className="text-xs text-[#4a5568]">{t('yourNotes')}</span>
+      <textarea aria-label={t('noteLabel')} value={text} placeholder={t('notePlaceholder')}
+        onChange={e => change(e.target.value)} onBlur={() => void save()}
+        className="field min-h-[110px] resize-y p-[10px] text-base" />
+      <p role="status" className={`text-[13px] ${status === 'failed' ? 'text-[#c53030]' : 'text-[#4a5568]'}`}>
+        {status === 'saving' ? t('noteSaving') : status === 'saved' ? t('noteSaved') : status === 'deleted' ? t('noteDeleted')
+          : status === 'failed' ? t('noteNotSaved') : ''}
+      </p>
+      <p className="text-[13px] text-[#4a5568]">{t('onlyYou')}</p>
+    </div>
   );
 }

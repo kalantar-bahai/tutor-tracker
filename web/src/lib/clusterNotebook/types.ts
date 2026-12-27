@@ -350,8 +350,6 @@ export interface StudyOccasion {
   gatheringId: string | null; note: string | null;
 }
 
-/** A completed book of SRP's records that counts a section with no gathering (#652): its circle and end date, when known. */
-export interface StudyRecordRef { circleTitle: string | null; role: StudyRole; endedOn: string | null; endedOnPrecision: DatePrecision | null }
 
 export interface MyStudySection extends SectionRef {
   studied: boolean; occasions: StudyOccasion[];
@@ -360,8 +358,10 @@ export interface MyStudySection extends SectionRef {
    * (facilitatedFromRecords): SRP's Facilitated mark, or tutoring a completed book. Tutoring a section counts as studying it.
    */
   facilitated: boolean; facilitatedFromRecords: boolean;
-  /** Counted by a completed book of SRP's records, with no gathering (#652); `record` is that book, when it can be told. */
-  fromRecords: boolean; record: StudyRecordRef | null;
+  /** Counted by one of the book's records, with no gathering (#652, #709). */
+  fromRecords: boolean;
+  /** Every record of the book that counts it (cn #715, #111), newest first, undated last: each time studied or tutored by a record. */
+  records: StudyRecord[];
 }
 
 /**
