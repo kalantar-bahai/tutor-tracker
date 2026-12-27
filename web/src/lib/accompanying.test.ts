@@ -4,7 +4,7 @@ import type { BookRef, CircleOverview } from './clusterNotebook/types';
 
 const book = (n: number, key = String(n)): BookRef => ({ key, number: n, title: `Title ${key}` });
 const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
-  id, title: id, place: 'Northside', placeId: 'north', startedOn: null, lastGatheringOn: null, completed: false,
+  id, title: id, place: 'Northside', placeId: 'north', startedOn: null, lastGatheringOn: null, completed: false, suspended: false,
   book: book(1), unitNumber: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, ...more,
 });
 

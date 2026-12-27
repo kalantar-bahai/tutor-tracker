@@ -1,6 +1,7 @@
+import { activityDatesText } from '@kalantar-bahai/activity-ui';
 import { expect, test } from 'vitest';
 import type { BookRef, MyStudyBook, MyStudyCircle, StudyRecord } from './clusterNotebook/types';
-import { bookHistory, bookLabel, circleSections, circlesFor, countOf, nowOn, recordFacts, recordSections } from './myStudy';
+import { bookHistory, bookLabel, circleRecord, circleSections, circlesFor, countOf, nowOn, recordFacts, recordSections } from './myStudy';
 
 const book = (key: string, number = Number.parseInt(key, 10)): BookRef => ({ key, number, title: `Title ${key}` });
 const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
@@ -8,7 +9,7 @@ const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
   sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
-  id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
+  id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
   participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
 
@@ -96,4 +97,12 @@ test("a part's status on SRP's page (Q47), in place of its mark: now, repeating;
   const facts = (records: StudyRecord[]) => recordFacts({ ...studyBook('2', []), records }).map(f => [f.role, f.state, f.endedOn]);
   expect(facts([r('tutor', 'IN_PROGRESS', false), r('participant', 'REPEATING', true)])).toEqual([['participant', 'repeating', null], ['tutor', 'now', null]]);
   expect(facts([r('participant', 'COMPLETED', true), r('tutor', 'NONE', false)])).toEqual([['participant', 'done', '2020-03-01']]);
+});
+
+test('a circle\'s own page reads its dates as its row does (#103): their own, and their mark from its roster', () => {
+  const ended = circle('c', { completed: true, startedOn: '2026-09-01', completedOn: '2026-11-30', current: false, joinedOn: '2026-10-01', joinedHow: 'SRP_READ' });
+  const dates = (c: MyStudyCircle, mark: boolean | null) => activityDatesText(circleRecord(c, undefined, c.id, 'Book 2', 'Title 2', mark));
+  expect(dates(ended, true)).toBe('about Oct 1, 2026 → Nov 30, 2026 (completed)');
+  expect(dates(ended, false)).toBe('about Oct 1, 2026 → Nov 30, 2026 (did not complete)');
+  expect(dates({ ...ended, suspended: true }, false)).toBe('about Oct 1, 2026 → Nov 30, 2026 (suspended)');
 });

@@ -155,7 +155,7 @@ function CircleRow({ circle: c, today }: { circle: CircleOverview; today: string
           <span className="text-sm text-[#4a5568]">{counts(c)}</span>
           <span className="flex flex-wrap items-center gap-2 text-[13px] text-[#4a5568]">
             {c.lastGatheringOn ? t('lastGathering', { date: text.day(c.lastGatheringOn) }) : home('noGatherings')}
-            {c.completed && <CompletedTag />}
+            {c.completed && <CompletedTag suspended={c.suspended} />}
           </span>
         </Link>
       </li>

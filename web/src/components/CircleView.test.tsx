@@ -8,12 +8,13 @@ import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, Gathering
 
 const s = (number: number, retired = false) => ({ id: `s${number}`, unitNumber: 1, unitTitle: null, number, retired });
 const m = (name: string, individualId: string | null, studiedCount: number | null, role: CircleMember['role'] = 'participant'): CircleMember =>
-  ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount, inSrp: true, possibleMatch: false });
+  ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount, inSrp: true, possibleMatch: false, completed: null });
 const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
   sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 2,
   roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
-  completed: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],
+  summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
+  completed: false, suspended: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],
   gatherings: [
     { id: 'g2', date: '2026-12-08', sections: [s(2)], attendeeCount: 3, note: '' },
     { id: 'g1', date: '2026-12-01', sections: [s(1)], attendeeCount: 2, note: 'First line\nSecond line' },
@@ -68,6 +69,31 @@ describe('circle page', () => {
     expect(chip.getAttribute('title')).toBe('Same name and role as someone SRP lists on this circle');
     expect(within(links[2]).queryByText('Possible match')).toBeNull();
     expect(screen.getByText(/3 participants/)).toBeTruthy();
+  });
+
+  test('an ended circle\'s facts (#103, cn #704): place, its own dates, tutors and "N of M completed"; who completed', () => {
+    const ended: Circle = {
+      ...circle, completed: true, canRecord: false,
+      summary: { ...circle.summary, completed: true, startedOn: '2026-02-08', completedOn: '2026-11-30', participantsCompleted: 1, participantsOnLastBook: 2,
+        tutors: [{ individualId: 't', displayName: 'Tia Tutor', account: 'hasAccount', inSrp: true }] },
+      roster: [m('Tia Tutor', 't', null, 'tutor'), { ...m('Ana', 'a', 4), completed: true }, { ...m('Ben', 'b', 2), completed: false }],
+    };
+    show(<><CircleCovers circle={ended} /><CircleRoster circle={ended} role="participant" /></>);
+    expect(screen.getByText('Northside · Feb 8, 2026 – Nov 30, 2026 · Tutor: Tia Tutor')).toBeTruthy();
+    expect(screen.getByText('1 of 2 completed')).toBeTruthy();
+    const [ana, ben] = screen.getAllByRole('link');
+    expect(within(ana).getByText('completed').className).toContain('text-[#276749]');
+    expect(within(ben).getByText('not completed').className).toContain('text-[#718096]');
+    cleanup();
+    // Suspended: "Suspended", and no count or marks, as no one completes it.
+    const stopped = { ...ended, suspended: true, summary: { ...ended.summary, suspended: true, participantsCompleted: 0 } };
+    show(<><CircleCovers circle={stopped} /><CircleRoster circle={stopped} role="participant" /></>);
+    expect(screen.getByText('Northside · Feb 8, 2026 – Nov 30, 2026 · Suspended · Tutor: Tia Tutor')).toBeTruthy();
+    expect(screen.queryByText(/of 2 completed|^completed$|not completed/)).toBeNull();
+    cleanup();
+    // Open: no count, no marks.
+    show(<><CircleCovers circle={circle} /><CircleRoster circle={circle} role="participant" /></>);
+    expect(screen.queryByText(/completed/)).toBeNull();
   });
 
   test('only gatherings with a note are listed, closed to their first line', () => {

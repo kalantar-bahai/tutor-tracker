@@ -11,7 +11,7 @@ const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en"
 afterEach(cleanup);
 
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
-  id, title: id, completed: true, book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null, place: 'Northside', placeId: 'n',
+  id, title: id, completed: true, suspended: false, book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null, place: 'Northside', placeId: 'n',
   startedOn: '2025-02-02', tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'tutor', current: false,
   completedOn: '2025-05-18', startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: 6, participantsOnLastBook: 8, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
@@ -39,6 +39,14 @@ describe('circles I tutored before (#72)', () => {
     // No end date in SRP: said, never made up; no counts: no count line.
     expect(within(aspen).getByText(/^Northside · Started Feb 2, 2025 · date not recorded/)).toBeTruthy();
     expect(within(aspen).queryByText(/completed$/)).toBeNull();
+  });
+
+  test('a suspended one (#103): "Suspended" after its dates, and no count, as no one completes it', () => {
+    show(<PastCircles circles={[circle('Maple Book 1', { suspended: true, participantsCompleted: 0 })]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Circles I tutored before (1)' }));
+    const maple = screen.getByRole('link');
+    expect(within(maple).getByText(/^Northside · Feb 2, 2025 – May 18, 2025 · Suspended/)).toBeTruthy();
+    expect(within(maple).queryByText(/completed$/)).toBeNull();
   });
 
   test('none: no card', () => {
@@ -70,6 +78,13 @@ describe('a section counted by a completed book, with no gathering (#72; owner\'
 });
 
 describe("a book's circles and records in one list (#72 A2)", () => {
+  test('a suspended circle a tutor tutored (#103): reads "(suspended)", with no "N of M completed"', () => {
+    const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [] };
+    show(<BookHistory circles={[circle('maple', { suspended: true, participantsCompleted: 0 })]} book={book} />);
+    expect(screen.getByRole('listitem').textContent).toMatch(/Feb 2, 2025 → May 18, 2025 \(suspended\)$/);
+    cleanup();
+  });
+
   test('activity-ui rows: role and place, the book and dates, a tutor\'s count, the source; a circle opens; not completed is grey', () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [
       { circleId: 'linden', circleTitle: 'Linden', role: 'tutor', completed: true, endedOn: '2025-05-18', endedOnPrecision: null, source: 'roster', unitNumber: null, studyItem: null, localityName: null, status: null },

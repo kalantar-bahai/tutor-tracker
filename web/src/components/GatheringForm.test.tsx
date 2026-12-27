@@ -10,10 +10,11 @@ vi.mock('@/app/actions', () => ({ saveGatheringAction, addNoteAction, deleteGath
 
 import GatheringForm from './GatheringForm';
 
-const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const, studiedCount: null, inSrp: true, possibleMatch: false });
+const member = (key: string, displayName: string) => ({ attendeeKey: `k-${key}`, individualId: key, displayName, role: 'participant' as const, studiedCount: null, inSrp: true, possibleMatch: false, completed: null });
 const circle = {
   id: 'c', title: 'Riverside Book 10', book: { key: '10', number: 10, title: 'Made up' }, unitNumber: null, sections: [],
-  place: { id: 'p', kind: 'nucleus' as const, clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 0, completed: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
+  place: { id: 'p', kind: 'nucleus' as const, clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 0, completed: false, suspended: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
+  summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
   roster: [member('ana', 'Ana Example'), member('ben', 'Ben Sample')],
 };
 

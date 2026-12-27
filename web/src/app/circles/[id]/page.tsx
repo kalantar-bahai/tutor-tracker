@@ -42,7 +42,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
               className="btn-primary flex h-12 items-center justify-center rounded-lg text-base font-semibold">
               {t('circle.record')}
             </Link>
-          ) : <Hint>{circle.completed ? t('problem.circleCompleted') : t('record.cannotRecord')}</Hint>}
+          ) : <Hint>{circle.suspended ? t('problem.circleSuspended') : circle.completed ? t('problem.circleCompleted') : t('record.cannotRecord')}</Hint>}
         </div>
         <CircleSections circle={circle} />
         <CircleGatherings circle={circle} />

@@ -21,7 +21,7 @@ const studyBook = (key: string, studied: boolean[], number?: number): MyStudyBoo
   sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, record: null })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
-  id, title: id, completed: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
+  id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
   participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
 
@@ -87,10 +87,10 @@ describe('my circle', () => {
   const myCircle: MyCircle = {
     summary: circle('c'), rosterOthers: 2,
     roster: [
-      { displayName: 'Ana Example', role: 'participant', inSrp: true, isYou: false },
-      { displayName: 'Sam Tutor', role: 'participant', inSrp: true, isYou: true },
-      { displayName: 'Lee Othertutor', role: 'tutor', inSrp: true, isYou: false },
-      { displayName: 'Nia Newcomer', role: 'participant', inSrp: false, isYou: false },
+      { displayName: 'Ana Example', role: 'participant', inSrp: true, isYou: false, completed: null },
+      { displayName: 'Sam Tutor', role: 'participant', inSrp: true, isYou: true, completed: null },
+      { displayName: 'Lee Othertutor', role: 'tutor', inSrp: true, isYou: false, completed: null },
+      { displayName: 'Nia Newcomer', role: 'participant', inSrp: false, isYou: false, completed: null },
     ],
     gatherings: [
       { date: '2026-12-20', sections: [{ id: 's4', unitNumber: 3, unitTitle: null, number: 4, retired: false }], youCame: true, attendeesOthers: 1,
@@ -104,6 +104,18 @@ describe('my circle', () => {
     expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Lee Othertutor · tutor', 'Ana Example', 'you', 'Nia Newcomer']);
     expect(within(screen.getAllByRole('listitem')[3]).getByRole('img', { name: 'Not linked to SRP yet' })).toBeTruthy();
     expect(screen.getByText('And 2 others you can’t see by name.')).toBeTruthy();
+  });
+
+  test('an ended circle (#103, cn #704): who completed, the caller too; none on a suspended one', () => {
+    const ended: MyCircle = { ...myCircle, summary: circle('c', { completed: true }), roster: [
+      { displayName: 'Ana Example', role: 'participant', inSrp: true, isYou: false, completed: false },
+      { displayName: 'Sam Tutor', role: 'participant', inSrp: true, isYou: true, completed: true },
+    ] };
+    show(<MyCircleRoster circle={ended} />);
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Ana Examplenot completed', 'youcompleted']);
+    cleanup();
+    show(<MyCircleRoster circle={{ ...ended, summary: circle('c', { completed: true, suspended: true }) }} />);
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Ana Example', 'you']);
   });
 
   test('gatherings: ✓ where the caller came, and who came', () => {

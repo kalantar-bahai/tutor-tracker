@@ -66,30 +66,38 @@ export type BookHistoryEntry = {
 /** Where a circle met, unless its title already says so ("Book 8, Chapelboro - …"): the row names it once (#94). */
 const placeUnlessNamed = (place: string | null, title: string | null) => place && title?.includes(place) ? null : place;
 
+/**
+ * One of their circles, or a record of one, as activity-ui's ActivityRecord: what its record says (their completion,
+ * SRP's end date), narrowed by their own join and leave dates where known. The row in "Your circles for this book", and
+ * the dates on the circle's own page (#103). personCompleted: their mark where there is no record, as its roster gives it.
+ */
+export function circleRecord(c: MyStudyCircle | null, r: StudyRecord | undefined, key: string, studyItem: string | null, bookTitle: string | null,
+  personCompleted?: boolean | null): ActivityRecord {
+  const role = (c?.role ?? r?.role) === 'tutor' ? 'FACILITATOR' : 'PARTICIPANT';
+  const completed = c ? c.completed : true;
+  return withOwnDates({
+    activityId: c?.id ?? key, activityType: 'sc', heldAt: placeUnlessNamed(c?.place ?? r?.localityName ?? null, c?.title ?? r?.circleTitle ?? null), role,
+    studyItem, studyItemTitle: bookTitle,
+    startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
+    current: !completed && (c?.current ?? false), personCompleted: personCompleted !== undefined ? personCompleted : r ? r.completed : null,
+    // Ended by Suspend (cn #703, #103): "(suspended)" in place of "(completed)" or "(did not complete)" (activity-ui #50).
+    suspended: c?.suspended ?? false,
+    // Off the roster of a circle still going, with no end date: "· left" (activity-ui #38).
+    left: !!c && !c.completed && !c.current && !(r?.endedOn ?? c.completedOn),
+    // The circle's own name (activity-ui #34), so two at one place differ.
+    title: c?.title ?? r?.circleTitle ?? null,
+    // Each date as precisely as SRP holds it (cn #657, activity-ui #36).
+    startPrecision: c?.startedOnPrecision ?? null, endPrecision: r ? r.endedOnPrecision : c?.completedOnPrecision ?? null,
+  }, c ?? {});
+}
+
 export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyItem: (unitNumber: number | null) => string): BookHistoryEntry[] {
   const mine = circlesFor(circles, book.book.key);
   const recordOf = (id: string) => book.records.filter(r => r.circleId === id).at(-1);
-  const entry = (c: MyStudyCircle | null, r: StudyRecord | undefined, i: number): BookHistoryEntry => {
-    const role = (c?.role ?? r?.role) === 'tutor' ? 'FACILITATOR' : 'PARTICIPANT';
-    const completed = c ? c.completed : true;
-    return {
-      circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null,
-      // Narrowed by their own join and leave dates where known (cn #693, #92), as nucleus-assistant does: activity-ui's
-      // withOwnDates (the later start, the earlier end, "about" for a date read from SRP, "· left").
-      record: withOwnDates({
-        activityId: c?.id ?? `record-${i}`, activityType: 'sc', heldAt: placeUnlessNamed(c?.place ?? r?.localityName ?? null, c?.title ?? r?.circleTitle ?? null), role,
-        studyItem: studyItem(c ? c.unitNumber : r?.unitNumber ?? null), studyItemTitle: book.book.title,
-        startDate: c?.startedOn ?? null, endDate: r?.endedOn ?? c?.completedOn ?? null, completed,
-        current: !completed && (c?.current ?? false), personCompleted: r ? r.completed : null,
-        // Off the roster of a circle still going, with no end date: "· left" (activity-ui #38).
-        left: !!c && !c.completed && !c.current && !(r?.endedOn ?? c.completedOn),
-        // The circle's own name (activity-ui #34), so two at one place differ.
-        title: c?.title ?? r?.circleTitle ?? null,
-        // Each date as precisely as SRP holds it (cn #657, activity-ui #36).
-        startPrecision: c?.startedOnPrecision ?? null, endPrecision: r ? r.endedOnPrecision : c?.completedOnPrecision ?? null,
-      }, c ?? {}),
-    };
-  };
+  const entry = (c: MyStudyCircle | null, r: StudyRecord | undefined, i: number): BookHistoryEntry => ({
+    circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null,
+    record: circleRecord(c, r, `record-${i}`, studyItem(c ? c.unitNumber : r?.unitNumber ?? null), book.book.title),
+  });
   const seen = new Set(mine.map(c => c.id));
   return [
     ...mine.map((c, i) => entry(c, recordOf(c.id), i)),

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { MyStudyCircle } from '@/lib/clusterNotebook/types';
 import CollapsibleCard from './CollapsibleCard';
-import { CircleFacts } from './MyStudy';
+import { CircleFacts, useCompletedCount } from './MyStudy';
 
 /** The completed circles the caller tutored, the latest ended first, those with no end date recorded last (#72). */
 export function pastCircles(circles: MyStudyCircle[]): MyStudyCircle[] {
@@ -18,6 +18,7 @@ export function pastCircles(circles: MyStudyCircle[]): MyStudyCircle[] {
 export default function PastCircles({ circles }: { circles: MyStudyCircle[] }) {
   const t = useTranslations('home');
   const past = pastCircles(circles);
+  const completedCount = useCompletedCount();
   if (past.length === 0) return null;
   return (
     <CollapsibleCard title={t('pastCircles', { count: past.length })} defaultOpen={false}>
@@ -29,9 +30,7 @@ export default function PastCircles({ circles }: { circles: MyStudyCircle[] }) {
             <span aria-hidden="true" className="shrink-0 text-[#2c5282]">›</span>
           </span>
           <CircleFacts circle={c} />
-          {c.participantsOnLastBook ? (
-            <span className="text-sm text-[#4a5568]">{t('participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook })}</span>
-          ) : null}
+          {completedCount(c) && <span className="text-sm text-[#4a5568]">{completedCount(c)}</span>}
         </Link>
       ))}
     </CollapsibleCard>

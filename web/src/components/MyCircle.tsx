@@ -1,6 +1,7 @@
 import { useFormatter, useTranslations } from 'next-intl';
 import type { MyCircle } from '@/lib/clusterNotebook/types';
 import Card from './Card';
+import { CompletedMark } from './CircleView';
 import { SrpDot } from './SrpMarks';
 import { useText } from './useText';
 
@@ -13,9 +14,12 @@ export function MyCircleRoster({ circle }: { circle: MyCircle }) {
       <ul>
         {people.map((p, i) => (
           <li key={`${p.displayName}-${i}`} className="flex min-h-11 items-center border-b border-[#edf2f7] px-4 py-2 text-[15px] last:border-b-0">
-            <span>
-              {p.isYou ? <strong>{t('you')}</strong> : p.displayName}<SrpDot inSrp={p.inSrp} />
-              {p.role === 'tutor' && <span className="text-[13px] text-[#4a5568]"> · {t('tutorRole')}</span>}
+            <span className="flex flex-col">
+              <span>
+                {p.isYou ? <strong>{t('you')}</strong> : p.displayName}<SrpDot inSrp={p.inSrp} />
+                {p.role === 'tutor' && <span className="text-[13px] text-[#4a5568]"> · {t('tutorRole')}</span>}
+              </span>
+              <CompletedMark completed={p.completed} suspended={circle.summary.suspended} />
             </span>
           </li>
         ))}

@@ -2,7 +2,7 @@ import { activityLines, DATE_NOT_RECORDED, formatActivityDate, HISTORY_WORDS } f
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import MyStudyCheck from './MyStudyCheck';
-import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord } from '@/lib/clusterNotebook/types';
+import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord, StudySummary } from '@/lib/clusterNotebook/types';
 import { bookHistory, bookLabel, circleSections, countOf, nowOn, recordFacts, recordSections, type BookCount } from '@/lib/myStudy';
 import StudyHistoryRow from './StudyHistoryRow';
 import { unitsOf } from '@/lib/sections';
@@ -166,30 +166,40 @@ function Bar({ label, count, total, percent, colour, track }: { label: string; c
 
 /**
  * "Started Sep 7, 2026", or "Jun 12, 2026 – Jun 14, 2026" once completed; a completed one with no end date in SRP says
- * so, never making one up (#72).
+ * so, never making one up (#72). A suspended one adds "Suspended" (#103).
  */
 export function useCircleDates() {
   const t = useTranslations('study');
   // History dates in activity-ui's one wording (formatActivityDate, #72 step A2): never a made-up day.
   // Each as precisely as SRP holds it (cn #657): "May 2025" for a month, never a made-up day.
-  return (c: MyStudyCircle) => {
+  return (c: StudySummary) => [ended(c), c.suspended ? t('suspended') : null].filter(Boolean).join(' · ') || null;
+  function ended(c: StudySummary) {
     const started = c.startedOn && t('started', { date: formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined) });
     if (c.completed && !c.completedOn) return [started, DATE_NOT_RECORDED].filter(Boolean).join(' · ');
     return c.completed && c.startedOn && c.completedOn
       ? t('dates', { from: formatActivityDate(c.startedOn, c.startedOnPrecision ?? undefined), to: formatActivityDate(c.completedOn, c.completedOnPrecision ?? undefined) })
       : started || null;
-  };
+  }
 }
 
-/** Place, dates and tutors, on one line. */
-export function CircleFacts({ circle }: { circle: MyStudyCircle }) {
+/**
+ * "6 of 8 completed", for a completed circle with its count; none for a suspended one, which no one completes (#103).
+ */
+export function useCompletedCount() {
+  const t = useTranslations('home');
+  return (c: StudySummary) => c.completed && !c.suspended && c.participantsOnLastBook
+    ? t('participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
+}
+
+/** Place, dates and tutors, on one line. dates: in place of the circle's own (a person's own page, #103). */
+export function CircleFacts({ circle, dates: own }: { circle: StudySummary; dates?: string | null }) {
   const t = useTranslations('study');
   const format = useFormatter();
   const dates = useCircleDates();
   const tutors = circle.tutors.map(x => x.displayName);
   return (
     <span className="text-[13px] text-[#4a5568]">
-      {[circle.place, dates(circle), tutors.length ? t('tutors', { count: tutors.length, names: format.list(tutors) }) : t('noTutor')]
+      {[circle.place, own !== undefined ? own : dates(circle), tutors.length ? t('tutors', { count: tutors.length, names: format.list(tutors) }) : t('noTutor')]
         .filter(Boolean).join(' · ')}
     </span>
   );
@@ -312,6 +322,7 @@ export function TutoredWhen({ section, bookKey, owner = MINE }: { section: MyStu
 export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyCircle[]; book: MyStudyBook; owner?: StudyOwner }) {
   const t = useTranslations();
   const links = studyLinks(owner);
+  const completedCount = useCompletedCount();
   const studyItem = (unit: number | null) => {
     const name = t('text.book', { book: book.book.number });
     return unit === null ? name : t('text.bookUnit', { book: name, unit });
@@ -326,7 +337,7 @@ export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyC
       <ul>
         {ordered.map((e, i) => {
           const c = e.circle;
-          const count = c?.role === 'tutor' && c.participantsOnLastBook ? t('home.participantsCompleted', { completed: c.participantsCompleted ?? 0, total: c.participantsOnLastBook }) : undefined;
+          const count = c?.role === 'tutor' ? completedCount(c) : undefined;
           return (
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}

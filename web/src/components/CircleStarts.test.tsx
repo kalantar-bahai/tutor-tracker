@@ -15,7 +15,7 @@ import CircleList from './CircleList';
 const book = { key: '1', number: 1, title: 'Reflections' };
 const mine: CircleSummary = { id: 'c', title: 'Riverside', book, unitNumber: null, placeId: 'north', participantCount: 2, unheld: [], lastGathering: null };
 const area: CircleOverview = {
-  id: 'a', title: 'a', completed: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
+  id: 'a', title: 'a', completed: false, suspended: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
   tutors: [], participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: null,
 };
 const create = (more: Partial<CircleCreate> = {}): CircleCreate => ({
