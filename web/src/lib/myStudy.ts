@@ -140,9 +140,9 @@ export function circleSections(book: MyStudyBook, circle: Pick<MyStudyCircle, 'i
 }
 
 /** The sections a record with no gatherings covers (its unit, or the whole book), by its role. */
-export function recordSections(book: MyStudyBook, record: Pick<StudyRecord, 'unitNumber' | 'role' | 'completed'>) {
-  if (!record.completed) return [];
-  return book.sections.filter(s => !s.retired && (record.unitNumber === null || s.unitNumber === record.unitNumber))
+export function recordSections(book: MyStudyBook, record: Pick<StudyRecord, 'sectionIds' | 'role'>) {
+  const counted = new Set(record.sectionIds);
+  return book.sections.filter(s => counted.has(s.id))
     .map(s => ({ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: record.role === 'participant', tutored: record.role === 'tutor' }));
 }
 

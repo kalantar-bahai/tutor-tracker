@@ -446,8 +446,16 @@ function studyOf(personId: string): Omit<MyStudy, 'notes'> {
   // that match no book.
   const srp = (bookKey: string | null, more: Partial<StudyRecord>): { bookKey: string | null; record: StudyRecord } => ({ bookKey, record: {
     circleId: null, circleTitle: null, role: 'participant', completed: true, endedOn: null, endedOnPrecision: null,
-    source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, status: null, ...more,
+    source: 'srpBook', unitNumber: null, studyItem: null, localityName: null, status: null, sectionIds: [], ...more,
   } });
+  // What a record counts (cn #711), as cluster-notebook counts it: all of a completed item; once it ended, the first 5
+  // of an unfinished one, unless gatherings ticked them on it (#709).
+  const counted = (bookKey: string | null, unitNumber: number | null, completed: boolean, ended: boolean, ticked: Set<string>) => {
+    const book = BOOKS.find(b => b.key === bookKey);
+    const item = book ? sectionsOfBook(book, unitNumber).filter(s => !s.retired).map(s => s.id) : [];
+    if (completed) return item;
+    return !ended || item.some(id => ticked.has(id)) ? [] : item.slice(0, 5);
+  };
   // Only once a check is done, as cluster-notebook has them only after one.
   const srpRecords = personId !== ME || !srpCheckDone(ME) ? [] : [
     srp('3-BR1', { source: 'srpActivity', studyItem: 'Grade 2', localityName: 'Riverbend', endedOn: '2023-06-01', endedOnPrecision: 'MONTH' }),
@@ -459,7 +467,10 @@ function studyOf(personId: string): Omit<MyStudy, 'notes'> {
     srp('2', { studyItem: 'Book 2', status: 'IN_PROGRESS', completed: false }),
     srp(null, { studyItem: 'Book 7 (pilot edition)', endedOn: '2019-01-01', endedOnPrecision: 'YEAR' }),
     srp(null, { source: 'srpActivity', studyItem: 'Spiritual Empowerment of Junior Youth', localityName: 'Riverbend', completed: false }),
-  ];
+    // Taken part in and not finished, with SRP's date (#709, #105): its first 5 sections count.
+    srp('3', { source: 'srpActivity', studyItem: 'Book 3 Unit 1', localityName: 'Riverbend', unitNumber: 1, completed: false, endedOn: '2024-11-01', endedOnPrecision: 'MONTH' }),
+  ].map(x => ({ ...x, record: { ...x.record,
+    sectionIds: counted(x.bookKey, x.record.unitNumber, x.record.completed, x.record.source === 'srpActivity' && !!x.record.endedOn, new Set()) } }));
   const mine = occasions(personId);
   const meOn = (c: StoredCircle) => on(c, personId);
   const studied = new Set(mine.flatMap(o => o.g.sectionIds));
@@ -484,20 +495,30 @@ function studyOf(personId: string): Omit<MyStudy, 'notes'> {
     for (const sec of book ? sectionsOfBook(book, unitNumber) : []) tutoredByRecord.add(sec.id);
   }
   const tutoredHere = new Set(mine.filter(o => o.tutored).flatMap(o => o.g.sectionIds));
-  for (const { bookKey, record: r } of srpRecords.filter(x => x.record.completed && x.bookKey)) {
-    const book = BOOKS.find(b => b.key === bookKey);
-    for (const sec of book ? sectionsOfBook(book, r.unitNumber) : []) {
-      if (!records.has(sec.id)) records.set(sec.id, { circleTitle: null, role: r.role, endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision });
+  const rosterRecords = ended.map((c): { bookKey: string; record: StudyRecord } => {
+    const completed = meOn(c)!.marked !== false;
+    const ticked = new Set(mine.filter(o => o.circle.id === c.id).flatMap(o => o.g.sectionIds));
+    return { bookKey: c.bookKey, record: {
+      circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed, endedOn: c.completedOn ?? null,
+      endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null, status: null,
+      sectionIds: counted(c.bookKey, c.unitNumber, completed, true, ticked),
+    } };
+  });
+  // Then SRP's completed ones, and the first sections an unfinished one counts (#709): each only where nothing above did.
+  const counting = [
+    ...srpRecords.filter(x => x.record.completed).map(x => ({ ...x.record, circleTitle: null })),
+    ...rosterRecords.filter(x => !x.record.completed).map(x => x.record), ...srpRecords.filter(x => !x.record.completed).map(x => x.record),
+  ];
+  for (const r of counting) {
+    for (const id of r.sectionIds) {
+      if (!records.has(id)) records.set(id, { circleTitle: r.circleTitle, role: r.role, endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision });
     }
   }
   return {
     circles: CIRCLES.filter(meOn).map(c => studyCircle(c, personId)),
     books: BOOKS.map(b => ({
       book: bookRef(b),
-      records: ended.filter(c => c.bookKey === b.key).map((c): StudyRecord => ({
-        circleId: c.id, circleTitle: c.title, role: meOn(c)!.role, completed: meOn(c)!.marked !== false, endedOn: c.completedOn ?? null,
-        endedOnPrecision: c.completedOnPrecision ?? null, source: 'roster', unitNumber: c.unitNumber, studyItem: null, localityName: null, status: null,
-      })).concat(srpRecords.filter(r => r.bookKey === b.key).map(r => r.record)),
+      records: [...rosterRecords, ...srpRecords].filter(r => r.bookKey === b.key).map(r => r.record),
       sections: sectionsOfBook(b).filter(s => !s.retired || studied.has(s.id)).map(s => ({
         ...s, studied: studied.has(s.id) || records.has(s.id) || tutoredByRecord.has(s.id),
         facilitated: tutoredHere.has(s.id) || tutoredByRecord.has(s.id), facilitatedFromRecords: !tutoredHere.has(s.id) && tutoredByRecord.has(s.id),

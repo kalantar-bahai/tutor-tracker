@@ -235,7 +235,7 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
 });
 
 // A person's study (#72, cn #692): each book's sections, studied and tutored, with the gatherings behind each, and its records.
-const STUDY_RECORD = 'circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status';
+const STUDY_RECORD = 'circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status sectionIds';
 const STUDY_BOOK = `book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note } }
       records { ${STUDY_RECORD} }`;
 
@@ -303,13 +303,13 @@ const myStudyCircle = (c: ApiSummary, role: string, current: boolean, p: ApiPeri
 
 interface ApiStudyRecord {
   circle: { id: string; title: string } | null; role: string; completed: boolean; endedOn: string | null; endedOnPrecision: DatePrecision | null;
-  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null; status?: StudyRecord['status'];
+  source: string; unitNumber: number | null; studyItem: string | null; localityName: string | null; status?: StudyRecord['status']; sectionIds: string[];
 }
 
 const studyRecord = (r: ApiStudyRecord): StudyRecord => ({
   circleId: r.circle?.id ?? null, circleTitle: r.circle?.title ?? null, role: studyRole(r.role), completed: r.completed, endedOn: r.endedOn,
   endedOnPrecision: r.endedOnPrecision ?? null, source: SOURCES[r.source] ?? 'roster', unitNumber: r.unitNumber,
-  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null, status: r.status ?? null,
+  studyItem: r.studyItem ?? null, localityName: r.localityName ?? null, status: r.status ?? null, sectionIds: r.sectionIds,
 });
 const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE: 'keptHere', SRP_ACTIVITY: 'srpActivity', SRP_BOOK: 'srpBook' };
 
@@ -336,10 +336,13 @@ const study = (s: ApiStudy): Omit<MyStudy, 'notes'> => ({
   })) })),
 });
 
+// The record that counts a section, among those cluster-notebook says count it (sectionIds, cn #711): a completed one
+// before one counting an unfinished book's first sections (#709), then one with a circle, then the latest.
 function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
-  const covering = records.filter(x => x.completed && (x.unitNumber === null || x.unitNumber === section.unitNumber));
+  const counting = records.filter(x => x.sectionIds.includes(section.id));
   const latest = (list: ApiStudyRecord[]) => list.reduce<ApiStudyRecord | undefined>((best, x) => (!best || (x.endedOn ?? '') >= (best.endedOn ?? '') ? x : best), undefined);
-  const r = latest(covering.filter(x => x.circle)) ?? latest(covering);
+  const best = (list: ApiStudyRecord[]) => latest(list.filter(x => x.circle)) ?? latest(list);
+  const r = best(counting.filter(x => x.completed)) ?? best(counting);
   return r ? { circleTitle: r.circle?.title ?? null, role: studyRole(r.role), endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision ?? null } : null;
 }
 
