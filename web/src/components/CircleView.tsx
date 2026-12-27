@@ -1,3 +1,4 @@
+import { HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
@@ -5,6 +6,7 @@ import { unitsOf } from '@/lib/sections';
 import Card from './Card';
 import { RowRemove } from './CircleChanges';
 import EarlierGatherings from './EarlierGatherings';
+import { CircleFacts, useCompletedCount } from './MyStudy';
 import SrpMarks from './SrpMarks';
 import { useText } from './useText';
 
@@ -21,11 +23,32 @@ export function CircleGatherings({ circle }: { circle: Circle }) {
     addHref={circle.canRecord ? recordHref(circle.id) : undefined} />;
 }
 
-/** What the circle studies, and how many participants it has. */
+/**
+ * What the circle studies and how many participants it has; then its facts as its row in My study shows them (#103):
+ * place, its own dates, tutors, and "6 of 8 completed".
+ */
 export function CircleCovers({ circle }: { circle: Circle }) {
   const t = useTranslations('home');
   const text = useText();
-  return <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant' && !m.possibleMatch).length })}</p>;
+  const count = useCompletedCount()(circle.summary);
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant' && !m.possibleMatch).length })}</p>
+      <CircleFacts circle={circle.summary} />
+      {count && <span className="text-[13px] text-[#4a5568]">{count}</span>}
+    </div>
+  );
+}
+
+/**
+ * Whether they completed an ended circle's book (cn #704, #103), in the history rows' words: "completed", or a grey
+ * "not completed", so "8 of 9" shows the one who didn't. None while open, on a suspended circle, or where not known.
+ */
+export function CompletedMark({ completed, suspended }: { completed: boolean | null; suspended: boolean }) {
+  if (completed === null || suspended) return null;
+  return completed
+    ? <span className="text-[13px] text-[#276749]">{HISTORY_WORDS.completed}</span>
+    : <span className="text-[13px] text-[#718096]">{HISTORY_WORDS.notCompleted}</span>;
 }
 
 /** The sections the circle covers, as a grid by unit: which it has studied. Retired ones only where studied. */
@@ -97,6 +120,7 @@ export function CircleRoster({ circle, role }: { circle: Circle; role: CircleMem
           <span className="flex flex-col">
             <span>{m.displayName}<SrpMarks inSrp={m.inSrp} possibleMatch={m.possibleMatch} /></span>
             {m.individualId === null && <span className="text-[13px] text-[#4a5568]">{t('unheld')}</span>}
+            <CompletedMark completed={m.completed} suspended={circle.suspended} />
           </span>
         );
         // A progress page only for those whose record the caller may read (cluster-notebook gives their count).

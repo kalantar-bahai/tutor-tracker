@@ -35,6 +35,11 @@ export interface Member {
 export interface CircleMember extends Member {
   /** Sections of the circle's book (or its unit) they have studied anywhere, tutoring included. Null where the caller may not read their study record, or for someone not held. */
   studiedCount: number | null;
+  /**
+   * On an ended circle's roster, a participant's mark on its last book (cn #704, #103): true completed, false not. Null
+   * while it is open, for a tutor, and for someone kept here only.
+   */
+  completed: boolean | null;
 }
 
 export interface CircleGathering {
@@ -180,6 +185,8 @@ export interface Circle {
   canChangePeople: boolean;
   /** Tutors first, then by name. */
   roster: CircleMember[];
+  /** Its facts as its row in "Your circles for this book" shows them (cn #704, #103): dates, "N of M completed", tutors. */
+  summary: StudySummary;
   /** People on the roster the caller may not see by name. */
   rosterOthers: number;
   /** Sections studied in any of this circle's gatherings. */
@@ -311,10 +318,8 @@ export interface StudyTutor {
 export type StudyRole = 'tutor' | 'participant';
 
 /** One of the caller's circles, open or completed, in any role. */
-export interface MyStudyCircle extends CircleOverview {
-  role: StudyRole;
-  /** On its roster now: with an open circle, "Studying now". */
-  current: boolean;
+/** A circle as a list of study shows it: its overview with its dates and completion counts. */
+export interface StudySummary extends CircleOverview {
   /** A completed circle's end date; null: not completed, or not recorded. */
   completedOn: string | null;
   /** How precisely SRP holds startedOn and completedOn (cn #657, Q36); null: show the date as it is. */
@@ -322,6 +327,13 @@ export interface MyStudyCircle extends CircleOverview {
   /** A completed circle's participants marked completed on its last book, of those on it (#652): "6 of 8 completed". Null while open. */
   participantsCompleted: number | null;
   participantsOnLastBook: number | null;
+}
+
+/** One of the caller's circles in their study: the circle, their part in it, and their own dates on it. */
+export interface MyStudyCircle extends StudySummary {
+  role: StudyRole;
+  /** On its roster now: with an open circle, "Studying now". */
+  current: boolean;
   /**
    * The person's own latest period on its roster (cn #693, tutor-tracker #92): when they joined (or were made current
    * again) and, once not current, when they stopped. Null: not recorded. How: APP exact; SRP_READ first seen in, or gone
@@ -399,13 +411,17 @@ export interface MyStudy {
   unmatched: StudyRecord[];
 }
 
-export interface MyCirclePerson { displayName: string; role: StudyRole; inSrp: boolean; isYou: boolean }
+export interface MyCirclePerson {
+  displayName: string; role: StudyRole; inSrp: boolean; isYou: boolean;
+  /** As CircleMember.completed (cn #704): a participant's mark on an ended circle's last book; null otherwise. */
+  completed: boolean | null;
+}
 
 export interface MyCircleGathering {
   date: string;
   sections: SectionRef[];
   youCame: boolean;
-  attendees: Omit<MyCirclePerson, 'inSrp'>[];
+  attendees: Omit<MyCirclePerson, 'inSrp' | 'completed'>[];
   /** Those who came whom the caller can't see by name. */
   attendeesOthers: number;
 }

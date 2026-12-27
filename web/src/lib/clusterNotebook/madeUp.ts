@@ -2,7 +2,7 @@ import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
-  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, MyStudy, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, Note, NoteInput, SectionRef,
+  AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, MyStudy, StudyRecord, StudyRecordRef, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, StudySummary, Note, NoteInput, SectionRef,
   TutorData,
 } from './types';
 
@@ -400,13 +400,25 @@ const account = (personId: string | null): AccountState => (personId && ACCOUNTS
 const on = (c: StoredCircle, personId: string) => c.members.find(m => m.personId === personId);
 const meOn = (c: StoredCircle) => on(c, ME);
 
-function studyCircle(c: StoredCircle, personId = ME): MyStudyCircle {
+function summaryOf(c: StoredCircle): StudySummary {
   const participants = c.members.filter(m => m.role === 'participant');
   return {
-    ...overview(c), role: on(c, personId)!.role, current: !on(c, personId)!.left, completedOn: c.completedOn ?? null,
+    ...overview(c), completedOn: c.completedOn ?? null,
     startedOnPrecision: c.startedOnPrecision ?? null, completedOnPrecision: c.completedOnPrecision ?? null,
-    participantsCompleted: c.completed ? participants.filter(m => m.marked !== false).length : null,
+    participantsCompleted: c.completed ? participants.filter(m => completedMark(c, m) ?? m.marked !== false).length : null,
     participantsOnLastBook: c.completed ? participants.length : null,
+  };
+}
+
+/** A participant's mark on an ended circle's book (cn #704): none on a suspended one; null while open, for a tutor, for someone kept here only. */
+const completedMark = (c: StoredCircle, m: StoredMember) =>
+  c.completed && m.role === 'participant' && inSrp(m.personId) ? !c.suspended && m.marked !== false : null;
+/** On an ended circle, everyone its count is of (cn #704); else who is on it now. */
+const rosterOf = (c: StoredCircle) => (c.completed ? c.members : onRoster(c));
+
+function studyCircle(c: StoredCircle, personId = ME): MyStudyCircle {
+  return {
+    ...summaryOf(c), role: on(c, personId)!.role, current: !on(c, personId)!.left,
     joinedOn: on(c, personId)!.joinedOn ?? null, joinedHow: on(c, personId)!.joinedHow ?? null,
     leftOn: on(c, personId)!.leftOn ?? null, leftHow: on(c, personId)!.leftHow ?? null,
   };
@@ -535,7 +547,8 @@ export const madeUp: TutorData = {
       // Its tutor adds and takes people off an open circle (cluster-notebook #625); no one on an ended one yet (#701's SRP question).
       canChangePeople: isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
       // Progress only for the caller's participants, whose study record a tutor may read.
-      roster: onRoster(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m) })), rosterOthers: c.others ?? 0,
+      roster: rosterOf(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m), completed: completedMark(c, m) })), rosterOthers: c.others ?? 0,
+      summary: summaryOf(c),
       studiedSectionIds: unique(gatherings.flatMap(g => g.sectionIds)),
       gatherings: opens ? gatherings.map(g => ({
         id: g.id, date: g.date, sections: g.sectionIds.map(sectionRef), attendeeCount: g.attendeeKeys.length, note: g.note,
@@ -646,7 +659,7 @@ export const madeUp: TutorData = {
     const person = (m: StoredMember) => ({ displayName: m.name, role: m.role, isYou: m.personId === ME });
     return {
       summary: studyCircle(c),
-      roster: onRoster(c).map(m => ({ ...person(m), inSrp: inSrp(m.personId) })), rosterOthers: c.others ?? 0,
+      roster: rosterOf(c).map(m => ({ ...person(m), inSrp: inSrp(m.personId), completed: completedMark(c, m) })), rosterOthers: c.others ?? 0,
       gatherings: gatheringsOf(id).map(g => {
         const came = g.attendeeKeys.map(byKey);
         return {
