@@ -78,10 +78,10 @@ describe('a section counted by a completed book, with no gathering (#72; owner\'
 });
 
 describe("a book's circles and records in one list (#72 A2)", () => {
-  test('a suspended circle a tutor tutored (#103): no "N of M completed"', () => {
+  test('a suspended circle a tutor tutored (#103): reads "(suspended)", with no "N of M completed"', () => {
     const book: MyStudyBook = { book: { key: '1', number: 1, title: 'Reflections' }, sections: [], records: [] };
     show(<BookHistory circles={[circle('maple', { suspended: true, participantsCompleted: 0 })]} book={book} />);
-    expect(screen.getByRole('listitem').textContent).not.toMatch(/of 8 completed/);
+    expect(screen.getByRole('listitem').textContent).toMatch(/Feb 2, 2025 → May 18, 2025 \(suspended\)$/);
     cleanup();
   });
 
