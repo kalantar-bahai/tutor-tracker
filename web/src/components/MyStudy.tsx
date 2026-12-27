@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import MyStudyCheck from './MyStudyCheck';
 import type { MySectionNote, MyStudy, MyStudyBook, MyStudyCircle, MyStudySection, StudyRecord, StudySummary } from '@/lib/clusterNotebook/types';
 import { bookHistory, bookLabel, circleSections, countOf, nowOn, recordFacts, recordSections, type BookCount } from '@/lib/myStudy';
+import SectionCell from './SectionCell';
 import StudyHistoryRow from './StudyHistoryRow';
 import { unitsOf } from '@/lib/sections';
 import { MINE, studyLinks, type StudyOwner } from '@/lib/studyLinks';
@@ -226,13 +227,8 @@ export function BookSections({ book, notes, owner = MINE }: { book: MyStudyBook;
               </h3>
               <div className="grid grid-cols-8 gap-1">
                 {u.sections.map(s => (
-                  <Link key={s.id} href={links.section(s.id)}
-                    aria-label={t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)), facilitated: String(tutored.has(s.id)), noted: String(noted.has(s.id)) })}
-                    className={`cell h-9 rounded-md text-[13px] ${studied.has(s.id) ? 'cell-on' : ''}`}>
-                    {s.number}
-                    {tutored.has(s.id) && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[4px] border-t border-white bg-[#c05621]" />}
-                    {noted.has(s.id) && <span aria-hidden="true" className="absolute -top-[2px] left-[2px] text-[10px]">✎</span>}
-                  </Link>
+                  <SectionCell key={s.id} href={links.section(s.id)} number={s.number} studied={studied.has(s.id)} facilitated={tutored.has(s.id)} noted={noted.has(s.id)}
+                    label={t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)), facilitated: String(tutored.has(s.id)), noted: String(noted.has(s.id)) })} />
                 ))}
               </div>
             </div>
@@ -342,7 +338,7 @@ export function BookHistory({ circles, book, owner = MINE }: { circles: MyStudyC
             <li key={lines[i].key} className="border-b border-[#edf2f7] px-4 py-2 last:border-b-0">
               <StudyHistoryRow line={lines[i]} count={count} note={e.source === 'keptHere' ? t('study.keptHere') : undefined}
                 done={e.record.personCompleted === false ? false : undefined} circleHref={c ? links.circle(c.id, c.role, book.book.key) ?? undefined : undefined} circleTitle={c?.title}
-                cells={(c ? circleSections(book, c) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
+                cells={(c ? circleSections(book, c, e.counted) : e.recordOf ? recordSections(book, e.recordOf) : []).map(x => ({ ...x, href: links.section(x.id) }))} />
             </li>
           );
         })}

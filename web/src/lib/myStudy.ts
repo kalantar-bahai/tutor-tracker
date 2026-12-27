@@ -60,6 +60,8 @@ export function findSection(study: MyStudy, sectionId: string) {
  */
 export type BookHistoryEntry = {
   record: ActivityRecord; circle: MyStudyCircle | null; source: StudyRecord['source'] | null;
+  /** The sections its record counts (cn #712), beyond the gatherings: a circle's row shows them too (#109). */
+  counted: StudyRecord | null;
   /** A record with no circle here: the sections it covers open under its row (#87). */
   recordOf: StudyRecord | null;
 };
@@ -95,7 +97,7 @@ export function bookHistory(circles: MyStudyCircle[], book: MyStudyBook, studyIt
   const mine = circlesFor(circles, book.book.key);
   const recordOf = (id: string) => book.records.filter(r => r.circleId === id).at(-1);
   const entry = (c: MyStudyCircle | null, r: StudyRecord | undefined, i: number): BookHistoryEntry => ({
-    circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null,
+    circle: c, source: r?.source ?? null, recordOf: c ? null : r ?? null, counted: r ?? null,
     record: circleRecord(c, r, `record-${i}`, studyItem(c ? c.unitNumber : r?.unitNumber ?? null), book.book.title),
   });
   const seen = new Set(mine.map(c => c.id));
@@ -126,23 +128,30 @@ export function recordFacts(book: MyStudyBook): RecordFact[] {
 }
 
 /**
- * The sections of one circle (#87, #94): its unit's (the whole book's for a circle with none), blue where they studied
- * there and orange where they tutored there; unmarked where they have none, so every circle opens to its grid. A
- * retired section only when they had it there.
+ * The sections of one circle (#87, #94): its unit's (the whole book's for a circle with none), studied where they had
+ * them there or its record counts them (cn #712, #109), with the bar where they tutored them; unmarked where neither, so
+ * every circle opens to its grid. A retired section only when they had it there.
  */
-export function circleSections(book: MyStudyBook, circle: Pick<MyStudyCircle, 'id' | 'unitNumber'>): { id: string; unitNumber: number; number: number; studied: boolean; tutored: boolean }[] {
+export function circleSections(book: MyStudyBook, circle: Pick<MyStudyCircle, 'id' | 'unitNumber'>, record: Pick<StudyRecord, 'sectionIds' | 'role'> | null = null): RowCell[] {
+  const counted = new Set(record?.sectionIds ?? []);
   return book.sections.flatMap(s => {
     const here = s.occasions.filter(o => o.circleId === circle.id);
+    const byRecord = counted.has(s.id);
     const ours = circle.unitNumber === null || s.unitNumber === circle.unitNumber;
-    return here.length || (ours && !s.retired)
-      ? [{ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: here.some(o => o.role === 'participant'), tutored: here.some(o => o.role === 'tutor') }] : [];
+    // As the Sections card marks them (#109): studied by any gathering there, tutoring included, or by its record.
+    return here.length || byRecord || (ours && !s.retired)
+      ? [{ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: here.length > 0 || byRecord,
+        tutored: here.some(o => o.role === 'tutor') || (byRecord && record?.role === 'tutor') }] : [];
   });
 }
 
-/** The sections a record with no gatherings covers (its unit, or the whole book), by its role. */
-export function recordSections(book: MyStudyBook, record: Pick<StudyRecord, 'sectionIds' | 'role'>) {
+/** One square of a row's grid: studied (tutoring included) and tutored, as the Sections card marks them (#109). */
+export type RowCell = { id: string; unitNumber: number; number: number; studied: boolean; tutored: boolean };
+
+/** The sections a record with no circle here counts, as cluster-notebook gives them (cn #712), by its role. */
+export function recordSections(book: MyStudyBook, record: Pick<StudyRecord, 'sectionIds' | 'role'>): RowCell[] {
   const counted = new Set(record.sectionIds);
   return book.sections.filter(s => counted.has(s.id))
-    .map(s => ({ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: record.role === 'participant', tutored: record.role === 'tutor' }));
+    .map(s => ({ id: s.id, unitNumber: s.unitNumber, number: s.number, studied: true, tutored: record.role === 'tutor' }));
 }
 

@@ -169,7 +169,7 @@ describe('their own SRP record (Q35 C), with no word of SRP (Q38)', () => {
     show(<BookHistory circles={[]} book={book} />);
     const [counted, none] = screen.getAllByRole('listitem');
     fireEvent.click(within(counted).getByRole('button'));
-    expect(within(counted).getAllByRole('link').map(l => l.textContent)).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5']);
+    expect(within(counted).getAllByRole('link').map(l => l.textContent)).toEqual(['1', '2', '3', '4', '5']);
     expect(within(none).queryByRole('button')).toBeNull();
   });
 
@@ -234,12 +234,20 @@ describe('a book history circle row (#94)', () => {
     expect(screen.getByRole('button', { name: /Maple/ }).textContent).toContain('Maple, Northside');
   });
 
+  test('a whole book\'s row heads each unit, numbered as the Sections card numbers them (#109)', () => {
+    const sec = (unitNumber: number, n: number) => ({ id: `${unitNumber}-${n}`, unitNumber, unitTitle: null, number: n, retired: false, studied: false, fromRecords: false, facilitated: false, facilitatedFromRecords: false, occasions: [], record: null });
+    show(<BookHistory circles={[circle('c', { unitNumber: null })]} book={{ ...book, sections: [sec(1, 1), sec(1, 2), sec(2, 1)] }} />);
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(screen.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(['Unit 1', 'Unit 2']);
+    expect(screen.getAllByRole('group').map(g => within(g).getAllByRole('link').map(a => a.textContent))).toEqual([['1', '2'], ['1']]);
+  });
+
   test('opened with no sections for them: the circle\'s grid, all blank, above the link', () => {
     const withSections: MyStudyBook = { ...book, sections: [1, 2].map(n => ({ id: `1-${n}`, unitNumber: 1, unitTitle: null, number: n, retired: false, studied: false, fromRecords: false, facilitated: false, facilitatedFromRecords: false, occasions: [], record: null })) };
     show(<BookHistory circles={[circle('c', { role: 'tutor', unitNumber: 1 })]} book={withSections} />);
     fireEvent.click(screen.getByRole('button', { expanded: false }));
     const grid = screen.getByRole('group');
-    expect(within(grid).getAllByRole('link').map(a => a.textContent)).toEqual(['1.1', '1.2']);
+    expect(within(grid).getAllByRole('link').map(a => a.textContent)).toEqual(['1', '2']);
     expect(grid.querySelector('.cell-on')).toBeNull();
     expect(screen.getByRole('link', { name: /^Open / })).toBeTruthy();
   });
