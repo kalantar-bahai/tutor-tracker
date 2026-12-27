@@ -2,7 +2,7 @@ import { ClusterNotebookCodedError, gql, request } from './request';
 import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note, StudySummary,
-  CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, StudyRecord, StudyRecordRef, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
+  CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, StudyRecord, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
 } from './types';
 
 /** cluster-notebook answered null: no such thing, or the caller may not see it. */
@@ -236,7 +236,8 @@ const overview = (c: ApiCircleOverview): CircleOverview => ({
 
 // A person's study (#72, cn #692): each book's sections, studied and tutored, with the gatherings behind each, and its records.
 const STUDY_RECORD = 'circle { id title } role completed endedOn endedOnPrecision source unitNumber studyItem localityName status sectionIds';
-const STUDY_BOOK = `book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note } }
+const STUDY_BOOK = `book { ${BOOK} } sections { studied fromRecords facilitated facilitatedFromRecords section { ${SECTION} } occasions { date role circleId circleTitle tutors gatheringId note }
+      records { ${STUDY_RECORD} } }
       records { ${STUDY_RECORD} }`;
 
 const MY_STUDY = gql('MyStudy', `query MyStudy {
@@ -321,7 +322,7 @@ const SOURCES: Record<string, StudyRecordSource> = { ROSTER: 'roster', KEPT_HERE
 type ApiStudy = {
   circles: ({ circle: ApiSummary; role: string; current: boolean } & ApiPeriod)[]; unmatchedRecords: ApiStudyRecord[];
   books: { book: BookRef; records: ApiStudyRecord[]; sections: { studied: boolean; fromRecords: boolean; facilitated: boolean;
-    facilitatedFromRecords: boolean; section: SectionRef;
+    facilitatedFromRecords: boolean; section: SectionRef; records: ApiStudyRecord[];
     occasions: { date: string; role: string; circleId: string; circleTitle: string; tutors: string[]; gatheringId: string | null; note: string | null }[] }[] }[];
 };
 
@@ -329,22 +330,13 @@ type ApiStudy = {
 const study = (s: ApiStudy): Omit<MyStudy, 'notes'> => ({
   circles: s.circles.map(c => myStudyCircle(c.circle, c.role, c.current, c)),
   unmatched: s.unmatchedRecords.map(studyRecord),
-  books: s.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, facilitated, facilitatedFromRecords, occasions }) => ({
+  books: s.books.map(b => ({ book: b.book, records: b.records.map(studyRecord), sections: b.sections.map(({ section, studied, fromRecords, facilitated, facilitatedFromRecords, occasions, records }) => ({
     ...section, studied, facilitated, facilitatedFromRecords,
     occasions: occasions.map(({ tutors, role, ...o }) => ({ ...o, tutorNames: tutors, role: studyRole(role) })),
-    fromRecords, record: fromRecords ? recordOf(b.records, section) : null,
+    // Each record that counts it, from cluster-notebook (#715, #111), in its order: newest first, undated last.
+    fromRecords, records: records.map(studyRecord),
   })) })),
 });
-
-// The record that counts a section, among those cluster-notebook says count it (sectionIds, cn #711): a completed one
-// before one counting an unfinished book's first sections (#709), then one with a circle, then the latest.
-function recordOf(records: ApiStudyRecord[], section: SectionRef): StudyRecordRef | null {
-  const counting = records.filter(x => x.sectionIds.includes(section.id));
-  const latest = (list: ApiStudyRecord[]) => list.reduce<ApiStudyRecord | undefined>((best, x) => (!best || (x.endedOn ?? '') >= (best.endedOn ?? '') ? x : best), undefined);
-  const best = (list: ApiStudyRecord[]) => latest(list.filter(x => x.circle)) ?? latest(list);
-  const r = best(counting.filter(x => x.completed)) ?? best(counting);
-  return r ? { circleTitle: r.circle?.title ?? null, role: studyRole(r.role), endedOn: r.endedOn, endedOnPrecision: r.endedOnPrecision ?? null } : null;
-}
 
 const studyCircles = async (includeCompleted: boolean, tutorId: string | null) =>
   (await request<{ studyCircles: ApiCircleOverview[] }>(STUDY_CIRCLES, { includeCompleted, tutorId })).studyCircles.map(overview);

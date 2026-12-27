@@ -13,7 +13,9 @@ export function studyLinks(owner: StudyOwner) {
   return {
     base: base as Route,
     book: (key: string) => `${base}${owner.kind === 'mine' ? '&' : '?'}book=${enc(key)}` as Route,
-    section: (id: string) => (owner.kind === 'mine' ? `/study/sections/${enc(id)}` : `/people/${enc(owner.id)}/sections/${enc(id)}`) as Route,
+    /** A section; from a circle's row, with that circle, which its page marks "this circle" (#111). */
+    section: (id: string, circleId?: string | null) =>
+      `${owner.kind === 'mine' ? `/study/sections/${enc(id)}` : `/people/${enc(owner.id)}/sections/${enc(id)}`}${circleId ? `?circle=${enc(circleId)}` : ''}` as Route,
     /**
      * The caller's own circle: one they tutored, open or ended, opens the circle page (#101), whose Back returns to the
      * book it was opened from; one they took part in, their own view. Another person's circles aren't linked.
