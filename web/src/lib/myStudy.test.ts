@@ -81,10 +81,16 @@ test("one circle's sections, and a record's (those cluster-notebook says it coun
   b.sections[0].occasions = [{ date: 'd', circleId: 'a', circleTitle: 'A', tutorNames: [], role: 'tutor', gatheringId: null, note: null }];
   b.sections[1].occasions = [{ date: 'd', circleId: 'b', circleTitle: 'B', tutorNames: [], role: 'participant', gatheringId: null, note: null }];
   // The circle's whole unit, marked only where they had it there (#94); a circle with none of theirs opens to it blank.
-  expect(circleSections(b, { id: 'a', unitNumber: 1 }).map(s => [s.number, s.studied, s.tutored])).toEqual([[1, false, true], [2, false, false], [3, false, false]]);
+  // Tutoring there counts as studied, with the bar, as the Sections card has it (#109).
+  expect(circleSections(b, { id: 'a', unitNumber: 1 }).map(s => [s.number, s.studied, s.tutored])).toEqual([[1, true, true], [2, false, false], [3, false, false]]);
+  // Its record's sections too (cn #712, #109): a completed SRP-only circle with no gatherings is no longer blank.
+  expect(circleSections(b, { id: 'z', unitNumber: 1 }, { sectionIds: ['2-1', '2-2'], role: 'participant' }).map(s => [s.number, s.studied, s.tutored]))
+    .toEqual([[1, false, false], [2, true, false], [3, true, false]]);
+  expect(circleSections(b, { id: 'b', unitNumber: 1 }, { sectionIds: ['2-2'], role: 'tutor' }).map(s => [s.number, s.studied, s.tutored]))
+    .toEqual([[1, false, false], [2, true, false], [3, true, true]]);
   expect(circleSections(b, { id: 'z', unitNumber: 1 }).every(s => !s.studied && !s.tutored)).toBe(true);
   expect(circleSections(b, { id: 'z', unitNumber: 2 })).toEqual([]);
-  expect(recordSections(b, { sectionIds: ['2-0', '2-1', '2-2'], role: 'tutor' }).map(s => [s.number, s.tutored, s.studied])).toEqual([[1, true, false], [2, true, false], [3, true, false]]);
+  expect(recordSections(b, { sectionIds: ['2-0', '2-1', '2-2'], role: 'tutor' }).map(s => [s.number, s.tutored, s.studied])).toEqual([[1, true, true], [2, true, true], [3, true, true]]);
   // An unfinished one's first sections (cn #709), in book order, whatever its completion; none: nothing to open.
   expect(recordSections(b, { sectionIds: ['2-0', '2-1'], role: 'participant' }).map(s => [s.number, s.studied])).toEqual([[1, true], [2, true]]);
   expect(recordSections(b, { sectionIds: [], role: 'participant' })).toEqual([]);

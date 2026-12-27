@@ -272,7 +272,7 @@ describe('studied and facilitated (#87, cn #692)', () => {
     expect(screen.getAllByText(/^Studied in Circle [ab], Sun, Dec 20, 2026$/)).toHaveLength(2);
   });
 
-  test("a history row opens to that circle's sections: blue studied there, orange tutored there, the rest blank (#94)", () => {
+  test("a history row opens to that circle's sections, as the Sections card marks them: studied, the bar where tutored, the rest blank (#94, #109)", () => {
     const circles = [circle('a', { role: 'tutor', book: book('2') })];
     show(<BookHistory circles={circles} book={{ ...tutoredBook, records: [] }} />);
     expect(screen.queryByRole('group')).toBeNull();
@@ -280,8 +280,10 @@ describe('studied and facilitated (#87, cn #692)', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('true');
     const cells = within(screen.getByRole('group', { name: 'Sections in a' })).getAllByRole('link');
-    expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['1.1: facilitated', '1.2: studied', '1.3', '1.4']);
-    expect(cells.map(c => c.className.includes('cell-on'))).toEqual([false, true, false, false]);
+    // Plain numbers, as the Sections card has them; tutoring counts as studying it there.
+    expect(cells.map(c => c.textContent)).toEqual(['1', '2', '3', '4']);
+    expect(cells.map(c => c.getAttribute('aria-label'))).toEqual(['Section 1, studied, facilitated', 'Section 2, studied', 'Section 3, not yet', 'Section 4, not yet']);
+    expect(cells.map(c => c.className.includes('cell-on'))).toEqual([true, true, false, false]);
     expect(screen.getByRole('link', { name: 'Open a ›' }).getAttribute('href')).toBe('/circles/a?from=study&book=2');
   });
 });

@@ -7,6 +7,7 @@ import Card from './Card';
 import { RowRemove } from './CircleChanges';
 import EarlierGatherings from './EarlierGatherings';
 import { CircleFacts, useCompletedCount } from './MyStudy';
+import SectionCell from './SectionCell';
 import SrpMarks from './SrpMarks';
 import { useText } from './useText';
 
@@ -82,10 +83,7 @@ function SectionGrid({ circle }: { circle: Circle }) {
             </h3>
             <ul className="grid grid-cols-8 gap-1">
               {u.sections.map(s => (
-                <li key={s.id} className={`cell h-9 rounded-md text-[13px] ${studied.has(s.id) ? 'cell-on' : ''}`}>
-                  <span aria-hidden="true">{s.number}</span>
-                  <span className="sr-only">{t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)) })}</span>
-                </li>
+                <SectionCell key={s.id} number={s.number} studied={studied.has(s.id)} label={t('sectionLabel', { section: s.number, studied: String(studied.has(s.id)) })} />
               ))}
             </ul>
           </div>
