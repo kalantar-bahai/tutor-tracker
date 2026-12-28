@@ -32,6 +32,9 @@ jobs:
           set -euo pipefail
           git log --format=%B "${BASE}..${HEAD}" | ./gitleaks stdin --redact --no-banner --verbose
       - name: Personal data in changes and commit messages
+        # Real place names (owner's Q299) from the PLACE_NAMES secret, never committed; missing, this fails.
+        env:
+          PLACE_NAMES: ${{ secrets.PLACE_NAMES }}
         run: python3 bin/check_pii.py --range "$BASE" "$HEAD"
       - name: Tests of the personal data check
         run: pipx run pytest -q tests/test_check_pii.py

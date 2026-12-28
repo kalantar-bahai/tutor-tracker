@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Fail on personal data in what is about to be committed or merged: email
-addresses, phone numbers and uuids (srp-client ids among them), in added
-lines and commit messages. Matched values are never printed.
+addresses, phone numbers, uuids (srp-client ids among them) and real place
+names (owner's Q299), in added lines and commit messages. Matched values are
+never printed.
 
     check_pii.py --staged              added lines in the index (pre-commit)
     check_pii.py --message FILE        a commit message (commit-msg)
     check_pii.py --range BASE HEAD     every commit in BASE..HEAD (CI)
+    check_pii.py --tree                every tracked file as it is now
+    check_pii.py --stdin               text on standard input (an issue, a PR)
+
+Real place names come from a list that is never committed: the PLACE_NAMES
+environment variable (CI, from the repository secret of that name), else the
+file PLACE_NAMES_FILE (one name per line; # comments). With neither, the
+place check is skipped with a warning; in CI (CI=true) that fails instead.
 
 It cannot recognise names, postal addresses or SRP native ids: review the
 diff for those. Obvious placeholders pass (example.com, 555 numbers, uuids
@@ -13,6 +21,7 @@ made of at most three different digits); a line holding `pii-allow` is
 skipped. Exit 0 clean, 1 found, 2 could not check.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -33,6 +42,27 @@ PHONES = (
 
 UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
 
+PLACE_NAMES_FILE = Path.home() / ".config" / "kalantar-bahai" / "place-names.txt"
+PLACE_NAMES_ENV = "PLACE_NAMES"
+
+
+def place_names_text() -> str | None:
+    """The list of real place names, from the environment or the local file; None when neither is there."""
+    if os.environ.get(PLACE_NAMES_ENV, "").strip():
+        return os.environ[PLACE_NAMES_ENV]
+    return PLACE_NAMES_FILE.read_text(errors="replace") if PLACE_NAMES_FILE.is_file() else None
+
+
+def place_pattern(text: str | None) -> re.Pattern | None:
+    """One case-insensitive whole-word pattern for the names, longest first; None when there are none."""
+    names = sorted({line.split("#", 1)[0].strip() for line in (text or "").splitlines()} - {""}, key=len, reverse=True)
+    if not names:
+        return None
+    return re.compile(r"(?<![\w])(?:" + "|".join(r"\s+".join(map(re.escape, n.split())) for n in names) + r")(?![\w])", re.IGNORECASE)
+
+
+PLACES: re.Pattern | None = None
+
 SCISSORS = "------------------------ >8 ------------------------"
 
 
@@ -49,6 +79,8 @@ def findings(text: str) -> list[tuple[str, str]]:
               if len(set(m.group(0).lower().replace("-", ""))) > 3]
     for pattern in PHONES:
         found += [("phone number", m.group(0)) for m in pattern.finditer(text) if "555" not in m.groups()]
+    if PLACES is not None:
+        found += [("place name", m.group(0)) for m in PLACES.finditer(text)]
     return [(kind, value[0] + "***") for kind, value in found]
 
 
@@ -94,6 +126,12 @@ def _sources(argv: list[str]):
             if not line.startswith("#"):
                 kept.append(line)
         yield from _message_lines("commit message", "\n".join(kept))
+    elif argv == ["--tree"]:
+        for path in _git("ls-files", "-z").split("\0"):
+            if path and Path(path).is_file():
+                yield from _message_lines(path, Path(path).read_text(errors="replace"))
+    elif argv == ["--stdin"]:
+        yield from _message_lines("stdin", sys.stdin.read())
     elif len(argv) == 3 and argv[0] == "--range":
         base, head = argv[1], argv[2]
         span = f"{base}..{head}"
@@ -111,6 +149,17 @@ def _sources(argv: list[str]):
 
 
 def main(argv: list[str]) -> int:
+    global PLACES
+    try:
+        PLACES = place_pattern(place_names_text())
+    except OSError as e:
+        print(f"check_pii: {e}", file=sys.stderr)
+        return 2
+    if PLACES is None:
+        if os.environ.get("CI") == "true":
+            print(f"check_pii: no list of real place names: set the {PLACE_NAMES_ENV} repository secret.", file=sys.stderr)
+            return 2
+        print(f"check_pii: warning: no list of real place names ({PLACE_NAMES_FILE}); place names not checked.", file=sys.stderr)
     try:
         found = [(where, kind, masked) for where, line in _sources(argv) for kind, masked in findings(line)]
     except subprocess.CalledProcessError as e:
@@ -122,8 +171,8 @@ def main(argv: list[str]) -> int:
     for where, kind, masked in dict.fromkeys(found):
         print(f"{where}: {kind} {masked}", file=sys.stderr)
     if found:
-        print(f"Personal data found. Remove it, or use a placeholder; for a false positive, "
-              f"mark the line `{ALLOW_MARK}`.", file=sys.stderr)
+        print(f"Personal data found. Remove it, or use a placeholder (\"Locality A\", \"Nucleus B\" for a place); "
+              f"for a false positive, mark the line `{ALLOW_MARK}`.", file=sys.stderr)
     return 1 if found else 0
 
 
