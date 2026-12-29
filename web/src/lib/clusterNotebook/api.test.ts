@@ -399,15 +399,12 @@ describe("a circle's people (#42 step 2)", () => {
     ]);
   });
 
-  test('who may delete it, and what goes with it, counted as nucleus-assistant does (#124, cn #762)', async () => {
-    request.mockResolvedValue({ activity: activity({ canDelete: true, deleteImpact: { gatherings: 4, gatheringNotes: 2, tutorNotes: 3 } }) });
-    expect(await api.getCircleRosters('c')).toMatchObject({ canDelete: true, deleteCount: { gatherings: 4, notes: 5 } });
+  test('who may delete it, and what goes with it, as cluster-notebook gives it for activity-ui to count (#124, cn #762)', async () => {
+    request.mockResolvedValue({ activity: activity({ canDelete: true, deleteImpact: { gatherings: 4, gatheringNotes: 2, tutorNotes: null } }) });
+    expect(await api.getCircleRosters('c')).toMatchObject({ canDelete: true, deleteImpact: { gatherings: 4, gatheringNotes: 2, tutorNotes: null } });
     expect(request.mock.calls[0][0]).toContain('canDelete deleteImpact { gatherings gatheringNotes tutorNotes }');
-    // Notes about people that are kept (null) don't go with it.
-    request.mockResolvedValue({ activity: activity({ canDelete: true, deleteImpact: { gatherings: 1, gatheringNotes: 1, tutorNotes: null } }) });
-    expect((await api.getCircleRosters('c')).deleteCount).toEqual({ gatherings: 1, notes: 1 });
     request.mockResolvedValue({ activity: activity() });
-    expect(await api.getCircleRosters('c')).toMatchObject({ canDelete: false, deleteCount: null });
+    expect(await api.getCircleRosters('c')).toMatchObject({ canDelete: false, deleteImpact: null });
   });
 
   test('deleting: done at once when SRP did not have it (DELETED_HERE), else waiting', async () => {

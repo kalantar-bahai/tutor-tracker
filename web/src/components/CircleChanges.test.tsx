@@ -30,7 +30,7 @@ const ending = (more: Partial<Ending> = {}): Ending => ({
   changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], pendingChanges: [], ...more,
 });
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
-  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteCount: null, tutors, participants, ending: ending(), ...more,
+  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteImpact: null, tutors, participants, ending: ending(), ...more,
 });
 // The circle page's own roster (getCircle), the same people as the rosters above.
 const member = (displayName: string, individualId: string | null, role: CircleMember['role'], more: Partial<CircleMember> = {}): CircleMember =>
@@ -323,7 +323,7 @@ describe('deleting a circle on its page (#124, cn #762, owner\'s Q32)', () => {
       <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster" guide={GUIDE}><DeleteCircle /></CircleChanging>
     </NextIntlClientProvider>,
   );
-  const deletable = circle({ canDelete: true, deleteCount: { gatherings: 2, notes: 3 } });
+  const deletable = circle({ canDelete: true, deleteImpact: { gatherings: 2, gatheringNotes: 1, tutorNotes: 2 } });
   const open = () => fireEvent.click(screen.getByRole('button', { name: /Danger Zone/ }));
   const confirm = (name: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value: name } });
 

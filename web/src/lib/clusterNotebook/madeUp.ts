@@ -734,7 +734,7 @@ export const madeUp: TutorData = {
     return {
       id, title: c.title, tutors, participants, canAdd: true, canAddNew: true,
       canDelete: deletes() && !deleting,
-      deleteCount: deletes() ? { gatherings: gatherings.length, notes: gatherings.filter(g => g.note).length } : null,
+      deleteImpact: deletes() ? { gatherings: gatherings.length, gatheringNotes: gatherings.filter(g => g.note).length, tutorNotes: null } : null,
       // As cluster-notebook's circleRosters: a waiting add or removal is drawn on the roster, not listed (#122).
       changes: changes.filter(ch => !(ch.status === 'waiting' && ['ADD_PERSON', 'REMOVE_PERSON'].includes(kindOf(ch)))),
       waiting: changes.flatMap(ch => {

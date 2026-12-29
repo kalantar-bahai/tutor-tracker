@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  activityDeleteLabel, activityDeleteNotice, ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, DeleteZone, facilitatorWords,
+  activityDeleteLabel, activityDeleteNotice, ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, DeleteZone, deleteZoneCount, facilitatorWords,
   participantWords, RemoveButton, removeLabel, rosterRemoveChange, SuspendFlow, type ActivityChangeBody, type ActivityRole,
 } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
@@ -261,6 +261,6 @@ export function DeleteCircle() {
   });
   return (
     <DeleteZone name={rosters.title} notice={activityDeleteNotice('sc')} buttonLabel={activityDeleteLabel('sc')} onDelete={onDelete} busy={busy} error={error}
-      count={rosters.deleteCount ?? undefined} />
+      count={deleteZoneCount(rosters.deleteImpact)} />
   );
 }

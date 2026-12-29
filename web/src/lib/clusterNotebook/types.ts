@@ -1,4 +1,4 @@
-import type { DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
+import type { ActivityDeleteImpact, DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
 
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
@@ -144,10 +144,11 @@ export interface CircleRosters {
   waiting: WaitingChange[];
   /**
    * Whether the caller may delete it (cn #762, owner's Q32: an Administrator, or a CSO whose area holds it; only a
-   * duplicate or one created in error), and what goes with it, as activity-ui's DeleteZone counts it.
+   * duplicate or one created in error), and what goes with it (cluster-notebook's deleteImpact, for activity-ui's
+   * deleteZoneCount); null unless canDelete.
    */
   canDelete: boolean;
-  deleteCount: { gatherings: number; notes: number } | null;
+  deleteImpact: ActivityDeleteImpact | null;
   /** What the ending screens read (#60): its book in progress and its rosters, changeKinds and pending changes. */
   ending: EndingActivity;
 }

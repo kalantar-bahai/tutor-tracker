@@ -137,9 +137,7 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
       const keptHere = c.people.flatMap(p => (p.keptHere && p.name ? [p.name] : []));
       return [{ id: c.id, status, summary: c.summary, keptHere }];
     }),
-    canDelete: a.canDelete,
-    // As nucleus-assistant counts them: its gatherings, and their notes with any notes about people that go with it.
-    deleteCount: a.deleteImpact && { gatherings: a.deleteImpact.gatherings, notes: a.deleteImpact.gatheringNotes + (a.deleteImpact.tutorNotes ?? 0) },
+    canDelete: a.canDelete, deleteImpact: a.deleteImpact,
     waiting: a.pendingChanges.map(({ id, kind, status, requestedAt, endDate, people, item, next }) => ({
       id, kind, status, requestedAt, endDate, item, next,
       people: people.map(({ individualId, name, role, completed, continues }) => ({ individualId, name, role, completed, continues })),
