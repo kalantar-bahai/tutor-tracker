@@ -329,7 +329,7 @@ describe("a circle's people (#42 step 2)", () => {
   const roster = (people: Record<string, unknown>[] = []) => ({ people, others: 0, outsideRegion: 0, total: people.length });
   const activity = (over: Record<string, unknown> = {}) => ({
     id: 'c', title: 'Riverside', changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], facilitators: roster([{ individualId: 't', firstName: 'Sam' }]),
-    participants: roster(), pendingChanges: [], completed: false, canAddPeopleNotInSrp: true,
+    participants: roster(), pendingChanges: [], completed: false, canAddPeopleNotInSrp: true, canDelete: false, deleteImpact: null,
     currentStudyItem: { name: 'Book 1', startDate: '2026-10-01', facilitators: roster(), participants: roster() }, completedStudyItems: [], ...over,
   });
 
@@ -397,6 +397,25 @@ describe("a circle's people (#42 step 2)", () => {
       { id: 'e', status: 'refused', summary: 'Complete', keptHere: ['Nia'] },
       { id: 'a', status: 'refused', summary: 'Add Nia' },
     ]);
+  });
+
+  test('who may delete it, and what goes with it, counted as nucleus-assistant does (#124, cn #762)', async () => {
+    request.mockResolvedValue({ activity: activity({ canDelete: true, deleteImpact: { gatherings: 4, gatheringNotes: 2, tutorNotes: 3 } }) });
+    expect(await api.getCircleRosters('c')).toMatchObject({ canDelete: true, deleteCount: { gatherings: 4, notes: 5 } });
+    expect(request.mock.calls[0][0]).toContain('canDelete deleteImpact { gatherings gatheringNotes tutorNotes }');
+    // Notes about people that are kept (null) don't go with it.
+    request.mockResolvedValue({ activity: activity({ canDelete: true, deleteImpact: { gatherings: 1, gatheringNotes: 1, tutorNotes: null } }) });
+    expect((await api.getCircleRosters('c')).deleteCount).toEqual({ gatherings: 1, notes: 1 });
+    request.mockResolvedValue({ activity: activity() });
+    expect(await api.getCircleRosters('c')).toMatchObject({ canDelete: false, deleteCount: null });
+  });
+
+  test('deleting: done at once when SRP did not have it (DELETED_HERE), else waiting', async () => {
+    request.mockResolvedValue({ deleteActivity: { id: 'd1', status: 'DONE', code: 'DELETED_HERE' } });
+    expect(await api.deleteCircle('c')).toEqual({ id: 'd1', done: true });
+    expect(request.mock.calls[0][1]).toEqual({ activityId: 'c' });
+    request.mockResolvedValue({ deleteActivity: { id: 'd2', status: 'PENDING', code: null } });
+    expect(await api.deleteCircle('c')).toEqual({ id: 'd2', done: false });
   });
 
   test('a completed circle, or one they no longer tutor, is not found', async () => {

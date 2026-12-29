@@ -46,6 +46,8 @@ const viewer = (): Viewer => {
   return v === 'tutor' || v === 'accompanier' ? v : 'both';
 };
 const accompanies = () => viewer() !== 'tutor';
+/** Whether Sam may delete a circle (cn #762: an Administrator or a CSO): as one who accompanies, made-up. */
+const deletes = () => accompanies();
 
 /** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
 const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { 'Nucleus A': 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
@@ -564,7 +566,9 @@ export const madeUp: TutorData = {
       // A past tutor in the 30 days records a missed gathering and corrects the others (cn #701, coordinator).
       canRecord: c.completed ? opens : isMine(c), canAddNote: (c.completed ? opens : isMine(c)) && id !== 'made-up-online',
       // Its tutor adds and takes people off an open circle (cluster-notebook #625); no one on an ended one yet (#701's SRP question).
-      canChangePeople: isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
+      canChangePeople: isMine(c) && !c.completed,
+      // As cluster-notebook offers an Administrator (#762); made-up, on Sam's own open circles, where the activity is read.
+      deleteOffered: deletes() && isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
       // Progress only for the caller's participants, whose study record a tutor may read.
       roster: rosterOf(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m), completed: completedMark(c, m) })), rosterOthers: c.others ?? 0,
       summary: summaryOf(c),
@@ -724,13 +728,21 @@ export const madeUp: TutorData = {
     };
     const tutors = roster('tutor'), participants = roster('participant');
     const changes = store.changes[id] ?? [];
+    const gatherings = gatheringsOf(id);
+    const deleting = changes.some(ch => ch.status === 'waiting' && store.changeKinds[ch.id] === 'DELETE');
     const kindOf = (ch: CircleChange) => store.changeKinds[ch.id] ?? 'ADD_PERSON';
     return {
       id, title: c.title, tutors, participants, canAdd: true, canAddNew: true,
+      canDelete: deletes() && !deleting,
+      deleteCount: deletes() ? { gatherings: gatherings.length, notes: gatherings.filter(g => g.note).length } : null,
       // As cluster-notebook's circleRosters: a waiting add or removal is drawn on the roster, not listed (#122).
       changes: changes.filter(ch => !(ch.status === 'waiting' && ['ADD_PERSON', 'REMOVE_PERSON'].includes(kindOf(ch)))),
       waiting: changes.flatMap(ch => {
         const who = store.changeWho[ch.id];
+        // A delete names no one (#124): while it waits, nothing else is offered.
+        if (kindOf(ch) === 'DELETE' && ch.status === 'waiting') {
+          return [{ id: ch.id, kind: 'DELETE', status: 'PENDING', requestedAt: new Date().toISOString(), people: [], endDate: null, item: null, next: null }];
+        }
         if (!who) return [];
         return [{
           id: ch.id, kind: kindOf(ch), status: ch.status === 'waiting' ? waitingStatus(who.requestedAt) : STATUS_OF[ch.status], requestedAt: who.requestedAt,
@@ -785,6 +797,17 @@ export const madeUp: TutorData = {
     store.changeKinds[change.id] = action === 'add' ? 'ADD_PERSON' : 'REMOVE_PERSON';
     store.changeWho[change.id] = { individualId, name, role, requestedAt: new Date().toISOString() };
     return { id: change.id };
+  },
+
+  // As cluster-notebook (#762): one SRP has waits for SRP to delete it there, shown as a change on it; a second is refused.
+  deleteCircle: async id => {
+    const c = myCircles().find(circle => circle.id === id);
+    if (!c || !deletes()) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    if ((store.changes[id] ?? []).some(ch => ch.status === 'waiting' && store.changeKinds[ch.id] === 'DELETE')) throw refused('ALREADY_ASKED');
+    const change: CircleChange = { id: `made-up-change-${id}-${Date.now()}-${++changeCount}`, status: 'waiting', summary: `Delete ${c.title}` };
+    (store.changes[id] ??= []).push(change);
+    store.changeKinds[change.id] = 'DELETE';
+    return { id: change.id, done: false };
   },
 
   // As cluster-notebook: a change still PENDING is taken back; once SENDING, it is refused (#122).

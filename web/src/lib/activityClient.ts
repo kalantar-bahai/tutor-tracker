@@ -137,6 +137,14 @@ export async function sendChange(body: ActivityChangeBody): Promise<Problem | nu
   return answer.problem ?? null;
 }
 
+/** Deletes a circle (#124): done when it went at once (SRP didn't have it), else it waits for SRP; or why not. */
+export async function deleteCircle(activityId: string): Promise<{ done: boolean; problem?: undefined } | { problem: Problem }> {
+  const answer = await call<{ change: { id: string; done: boolean } }>('/api/activity/delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activityId }),
+  });
+  return answer.problem ? { problem: answer.problem } : { done: answer.data.change.done };
+}
+
 /** People in the cluster of `place` whose names have every word of `search`; `limit` at most. */
 export function findPeople(place: string, search: string, limit: number, signal?: AbortSignal): Promise<Answer<{ people: FoundPerson[] }>> {
   const query = new URLSearchParams({ place, q: search, limit: String(limit) });

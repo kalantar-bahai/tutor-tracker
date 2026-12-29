@@ -81,7 +81,7 @@ const ROSTER = 'people { individualId firstName familyName coFacilitator complet
 const STUDY_ITEM = `name startDate facilitators { ${ROSTER} } participants { ${ROSTER} }`;
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
-    id title completed changeKinds canAddPeopleNotInSrp facilitators { ${ROSTER} } participants { ${ROSTER} }
+    id title completed changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes } facilitators { ${ROSTER} } participants { ${ROSTER} }
     currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary requestedAt endDate people { individualId name role completed continues keptHere } item { name startDate } next { name startDate } }
   }
 }`);
@@ -99,6 +99,10 @@ const ADD_CIRCLE_PERSON = gql('AddCirclePerson', `mutation AddCirclePerson($acti
   addActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
 
+const DELETE_CIRCLE = gql('DeleteCircle', `mutation DeleteCircle($activityId: String!) {
+  deleteActivity(activityId: $activityId) { id status code }
+}`);
+
 const CANCEL_CHANGE = gql('CancelActivityChange', `mutation CancelActivityChange($changeId: String!) {
   cancelActivityChange(changeId: $changeId) { id }
 }`);
@@ -110,6 +114,7 @@ const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePer
 type ApiStudyItem = { name: string | null; startDate: string | null; facilitators: ActivityRoster; participants: ActivityRoster };
 interface ApiCircleRosters {
   id: string; title: string; completed: boolean; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
+  canDelete: boolean; deleteImpact: { gatherings: number; gatheringNotes: number; tutorNotes: number | null } | null;
   facilitators: ActivityRoster; participants: ActivityRoster;
   currentStudyItem: ApiStudyItem | null; completedStudyItems: ApiStudyItem[];
   pendingChanges: {
@@ -132,6 +137,9 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
       const keptHere = c.people.flatMap(p => (p.keptHere && p.name ? [p.name] : []));
       return [{ id: c.id, status, summary: c.summary, keptHere }];
     }),
+    canDelete: a.canDelete,
+    // As nucleus-assistant counts them: its gatherings, and their notes with any notes about people that go with it.
+    deleteCount: a.deleteImpact && { gatherings: a.deleteImpact.gatherings, notes: a.deleteImpact.gatheringNotes + (a.deleteImpact.tutorNotes ?? 0) },
     waiting: a.pendingChanges.map(({ id, kind, status, requestedAt, endDate, people, item, next }) => ({
       id, kind, status, requestedAt, endDate, item, next,
       people: people.map(({ individualId, name, role, completed, continues }) => ({ individualId, name, role, completed, continues })),
@@ -495,6 +503,11 @@ export const api: TutorData = {
     await request(CANCEL_CHANGE, { changeId: id });
   },
 
+  deleteCircle: async id => {
+    const { deleteActivity: c } = await request<{ deleteActivity: { id: string; status: string; code: string | null } }>(DELETE_CIRCLE, { activityId: id });
+    return { id: c.id, done: c.status === 'DONE' };
+  },
+
   endCircle: async ending => {
     if (ending.action === 'suspend') {
       return { id: (await request<{ suspendActivity: { id: string } }>(SUSPEND_CIRCLE, { activityId: ending.circleId, endDate: ending.endDate })).suspendActivity.id };
@@ -555,7 +568,7 @@ export const api: TutorData = {
       gatherings: c.gatherings.map(g => ({
         id: g.id, date: g.date, sections: sectionsOf(c, g.sectionIds), attendeeCount: g.attendeeCount, note: g.note ?? '',
       })),
-      canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'),
+      canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'), deleteOffered: c.changeKinds.includes('DELETE'),
       place: { id: c.place.id, kind: placeKind(c.place.kind), clusterName: c.place.clusterName },
       // From cluster-notebook (#701), not the gatherings: a past tutor gets what was studied and the notes without them.
       completed: c.completed, suspended: c.suspended, studiedSectionIds: c.studiedSectionIds,
