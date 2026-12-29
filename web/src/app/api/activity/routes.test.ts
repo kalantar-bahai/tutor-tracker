@@ -7,6 +7,7 @@ import { GET as people, POST as addPerson } from './people/route';
 import { GET as personTemplate } from './person-template/route';
 import { GET as createPlaces } from './create-places/route';
 import { POST as change } from './changes/route';
+import { POST as deleteRoute } from './delete/route';
 import { GET as studyItems } from './study-items/route';
 import { getCircleRosters, getCircleStarts } from '@/lib/clusterNotebook';
 import { SENDING_AFTER_MS } from '@/lib/clusterNotebook/madeUp';
@@ -132,6 +133,21 @@ describe('the activity routes', () => {
     expect((await getCircleRosters('made-up-riverside')).waiting.find(c => c.id === second.change.id)?.status).toBe('SENDING');
     expect(await read(await change(post({ place: NUCLEUS_A, action: 'cancel', changeId: second.change.id })))).toEqual([422, { problem: 'alreadySending' }]);
     vi.useRealTimers();
+  });
+
+  test('deleting a circle (#124): one SRP has waits, shown as a change, with no Danger Zone meanwhile; a second ask is refused', async () => {
+    vi.stubEnv('MADE_UP_VIEWER', 'both');
+    expect((await getCircleRosters('made-up-riverside')).canDelete).toBe(true);
+    const del = (activityId: string) => deleteRoute(post({ activityId }));
+    expect(await read(await del('made-up-riverside'))).toEqual([200, { change: { id: expect.any(String), done: false } }]);
+    const after = await getCircleRosters('made-up-riverside');
+    expect(after.canDelete).toBe(false);
+    expect(after.waiting.map(c => [c.kind, c.status])).toContainEqual(['DELETE', 'PENDING']);
+    expect(after.changes.at(-1)).toMatchObject({ status: 'waiting', summary: 'Delete Riverside Book 1' });
+    expect(await read(await del('made-up-riverside'))).toEqual([422, { problem: 'alreadyAsked' }]);
+    expect(await read(await del(''))).toEqual([400, expect.anything()]);
+    vi.stubEnv('MADE_UP_VIEWER', 'tutor');
+    expect(await read(await del('made-up-riverside'))).toEqual([403, { problem: 'forbidden' }]);
   });
 
   test("cluster-notebook's refusals of a person change: another's or a completed circle, already on, no longer on", async () => {

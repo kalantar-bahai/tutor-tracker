@@ -10,10 +10,10 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('@/app/actions', () => ({ dismissCircleCreateAction: vi.fn() }));
 
 import Card from './Card';
-import { AddPerson, CircleChangeRows, CircleChanging, EndCircle } from './CircleChanges';
+import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EndCircle } from './CircleChanges';
 import { CircleRoster } from './CircleView';
 import { withWaiting } from '@/lib/waitingRoster';
-import { ALREADY_SENDING_TEXT, type WaitingChange } from '@kalantar-bahai/activity-ui';
+import { activityDeleteLabel, activityDeleteNotice, ALREADY_SENDING_TEXT, type WaitingChange } from '@kalantar-bahai/activity-ui';
 
 type Person = ActivityRoster['people'][number];
 const person = (individualId: string | null, firstName: string, more: Partial<Person> = {}): Person => ({
@@ -30,14 +30,14 @@ const ending = (more: Partial<Ending> = {}): Ending => ({
   changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], pendingChanges: [], ...more,
 });
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
-  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], waiting: [], tutors, participants, ending: ending(), ...more,
+  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteImpact: null, tutors, participants, ending: ending(), ...more,
 });
 // The circle page's own roster (getCircle), the same people as the rosters above.
 const member = (displayName: string, individualId: string | null, role: CircleMember['role'], more: Partial<CircleMember> = {}): CircleMember =>
   ({ attendeeKey: `k-${displayName}`, individualId, displayName, role, studiedCount: null, inSrp: true, possibleMatch: false, completed: null, ...more });
 const page: Circle = {
   id: 'c', title: 'Riverside Book 1', book: null, unitNumber: null, sections: [], place: { id: 'n1', kind: 'nucleus', clusterName: 'Example Cluster' },
-  canChangePeople: true, canRecord: true, canAddNote: true, rosterOthers: 2, completed: false, suspended: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
+  canChangePeople: true, deleteOffered: false, canRecord: true, canAddNote: true, rosterOthers: 2, completed: false, suspended: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
   summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
   roster: [
     member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant', { studiedCount: 1 }),
@@ -314,5 +314,62 @@ describe('ending a circle on its page (#60)', () => {
       { id: 'r', status: 'refused', summary: 'Suspend Riverside Book 1', keptHere: [] },
     ] }));
     expect(screen.getAllByText(/^Kept here only/).map(e => e.textContent)).toEqual(['Kept here only, not sent to SRP: Nia Example, Gus Example']);
+  });
+});
+
+describe('deleting a circle on its page (#124, cn #762, owner\'s Q32)', () => {
+  const showDelete = (c = circle()) => render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster" guide={GUIDE}><DeleteCircle /></CircleChanging>
+    </NextIntlClientProvider>,
+  );
+  const deletable = circle({ canDelete: true, deleteImpact: { gatherings: 2, gatheringNotes: 1, tutorNotes: 2 } });
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /Danger Zone/ }));
+  const confirm = (name: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value: name } });
+
+  test('only where cluster-notebook says they may delete it', () => {
+    showDelete();
+    expect(screen.queryByRole('button', { name: /Danger Zone/ })).toBeNull();
+  });
+
+  test("activity-ui's Danger Zone in nucleus-assistant's words: what goes with it, and its name typed before the button works", () => {
+    showDelete(deletable);
+    open();
+    expect(screen.getByText(activityDeleteNotice('sc'))).toBeTruthy();
+    expect(screen.getByText('2 gatherings and 3 notes go with it')).toBeTruthy();
+    const button = screen.getByRole('button', { name: activityDeleteLabel('sc') }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    confirm('Riverside Book 1');
+    expect(button.disabled).toBe(false);
+  });
+
+  test('deleted at once (SRP didn\'t have it): back to My circles; else read again, to show it waiting', async () => {
+    fetchMock.mockImplementation(() => json({ change: { id: 'd1', done: true } }));
+    showDelete(deletable);
+    open(); confirm('Riverside Book 1');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: activityDeleteLabel('sc') })));
+    expect(fetchMock.mock.calls.filter(([u]) => u === '/api/activity/delete').map(([, init]) => JSON.parse(init.body))).toEqual([{ activityId: 'c' }]);
+    expect(router.replace).toHaveBeenCalledWith('/');
+    cleanup();
+    fetchMock.mockImplementation(() => json({ change: { id: 'd1', done: false } }));
+    showDelete(deletable);
+    open(); confirm('Riverside Book 1');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: activityDeleteLabel('sc') })));
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  test('while a delete waits for SRP, no "+ Add", "−" or ending is offered (cn #762 refuses them)', () => {
+    const del: WaitingChange = { id: 'd1', kind: 'DELETE', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null, people: [] };
+    show(circle({ waiting: [del], ending: ending({ changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'] }) }));
+    expect(screen.queryAllByRole('button')).toEqual([]);
+  });
+
+  test("a refusal says why, in this app's words", async () => {
+    fetchMock.mockImplementation(() => json({ problem: 'partOfMerge' }, 422));
+    showDelete(deletable);
+    open(); confirm('Riverside Book 1');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: activityDeleteLabel('sc') })));
+    expect(screen.getByRole('alert').textContent).toBe('This circle is part of a merge of records. Finish or abandon the merge first.');
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

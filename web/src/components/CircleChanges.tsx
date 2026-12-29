@@ -1,13 +1,13 @@
 'use client';
 
 import {
-  ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, facilitatorWords, participantWords, RemoveButton, removeLabel, rosterRemoveChange,
-  SuspendFlow, type ActivityChangeBody, type ActivityRole,
+  activityDeleteLabel, activityDeleteNotice, ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, DeleteZone, deleteZoneCount, facilitatorWords,
+  participantWords, RemoveButton, removeLabel, rosterRemoveChange, SuspendFlow, type ActivityChangeBody, type ActivityRole,
 } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
-import { sendChange } from '@/lib/activityClient';
+import { deleteCircle, sendChange } from '@/lib/activityClient';
 import { shownRosters } from '@/lib/waitingRoster';
 import type { CircleMember, CircleRosters } from '@/lib/clusterNotebook/types';
 import type { Problem } from '@/lib/problem';
@@ -76,7 +76,9 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
     ...shown.tutors.people.filter(p => p.canRemove && p.individualId).map(p => `FACILITATOR:${p.individualId}`),
     ...shown.participants.people.filter(p => p.canRemove && p.individualId).map(p => `PARTICIPANT:${p.individualId}`),
   ]);
-  const allowed = allowedActions(rosters.ending);
+  // While a delete waits for SRP, nothing else (cn #762 refuses it, BEING_DELETED).
+  const deleting = rosters.waiting.some(c => c.kind === 'DELETE' && (c.status === 'PENDING' || c.status === 'SENDING'));
+  const allowed = deleting ? { add: false, remove: false, complete: false, suspend: false, correct: false } : allowedActions(rosters.ending);
   const value: Changing = {
     rosters, busy, problem, allowed,
     add: role => { setProblem(null); setAdding(role); },
@@ -230,5 +232,35 @@ function CompletionGuide({ guide }: { guide: CircleGuide }) {
       </ul>
       <div className="text-[13px] text-[#4a5568]">{t('guideNote')}</div>
     </div>
+  );
+}
+
+/**
+ * At the bottom of the circle page, for whoever cluster-notebook lets delete it (#124, cn #762, owner's Q32): activity-ui's
+ * Danger Zone, in nucleus-assistant's words, with what goes with it, confirmed by typing its name. Deleted at once (SRP
+ * didn't have it), the circle has gone: back to My circles. Else it waits for SRP, shown above the rosters as other
+ * changes are, and the zone goes.
+ */
+export function DeleteCircle() {
+  const t = useTranslations();
+  const router = useRouter();
+  const changing = useCircleChanging();
+  const [busy, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  if (!changing?.rosters.canDelete) return null;
+  const { rosters } = changing;
+  const onDelete = () => startTransition(async () => {
+    setError(null);
+    const answer = await deleteCircle(rosters.id);
+    if (answer.problem) {
+      setError(t(`problem.${answer.problem}`));
+      return;
+    }
+    if (answer.done) router.replace('/');
+    else router.refresh();
+  });
+  return (
+    <DeleteZone name={rosters.title} notice={activityDeleteNotice('sc')} buttonLabel={activityDeleteLabel('sc')} onDelete={onDelete} busy={busy} error={error}
+      count={deleteZoneCount(rosters.deleteImpact)} />
   );
 }

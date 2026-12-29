@@ -1,4 +1,4 @@
-import type { DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
+import type { ActivityDeleteImpact, DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
 
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
@@ -142,6 +142,13 @@ export interface CircleRosters {
   changes: CircleChange[];
   /** cluster-notebook's waiting changes as activity-ui draws them on the roster (#122, activity-ui #58). */
   waiting: WaitingChange[];
+  /**
+   * Whether the caller may delete it (cn #762, owner's Q32: an Administrator, or a CSO whose area holds it; only a
+   * duplicate or one created in error), and what goes with it (cluster-notebook's deleteImpact, for activity-ui's
+   * deleteZoneCount); null unless canDelete.
+   */
+  canDelete: boolean;
+  deleteImpact: ActivityDeleteImpact | null;
   /** What the ending screens read (#60): its book in progress and its rosters, changeKinds and pending changes. */
   ending: EndingActivity;
 }
@@ -186,6 +193,8 @@ export interface Circle {
   canAddNote: boolean;
   /** Whether the caller may add or take people off it (cluster-notebook's changeKinds has ADD_PERSON or REMOVE_PERSON). */
   canChangePeople: boolean;
+  /** DELETE in its changeKinds (#124): the page reads the activity, whose canDelete says whether its Danger Zone shows. */
+  deleteOffered: boolean;
   /** Tutors first, then by name. */
   roster: CircleMember[];
   /** Its facts as its row in "Your circles for this book" shows them (cn #704, #103): dates, "N of M completed", tutors. */
@@ -488,6 +497,8 @@ export interface TutorData {
   changeCirclePerson(change: PersonChange): Promise<{ id: string }>;
   /** Takes back a change not yet sent to SRP (a waiting add's "−", #122); refused ALREADY_SENDING once it is being sent. */
   cancelCircleChange(id: string): Promise<void>;
+  /** Deletes a circle (cn #762): done at once when SRP doesn't have it (DELETED_HERE), else it waits for SRP. */
+  deleteCircle(id: string): Promise<{ id: string; done: boolean }>;
   /** Asks for the circle to be completed or suspended; it waits for SRP. */
   endCircle(ending: CircleEnding): Promise<{ id: string }>;
   /** The person form for someone not made yet in `cluster` (by name). */

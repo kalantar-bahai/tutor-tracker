@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
 import { facilitatorWords, participantWords } from '@kalantar-bahai/activity-ui';
-import { AddPerson, CircleChangeRows, CircleChanging, EndCircle } from '@/components/CircleChanges';
+import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EndCircle } from '@/components/CircleChanges';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
@@ -25,7 +25,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   const t = await getTranslations();
   // Who may be taken off, and the changes waiting for SRP (#59): only for whoever may change who is on it. If they
   // can't be read, the page still shows, without changing anyone.
-  const rosters = circle.canChangePeople ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
+  const rosters = circle.canChangePeople || circle.deleteOffered ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
   // Its roster as shown: each add or removal still waiting for SRP drawn on it (#122), as nucleus-assistant draws them.
   const shown = { ...circle, roster: withWaiting(circle.roster, rosters) };
   const page = (
@@ -63,6 +63,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
           <GatheringNotes circle={circle} />
         </Card>
         <Hint>{t('circle.notesWhoSees')}</Hint>
+        {/* Last on the page (#124): only a duplicate or one created in error. */}
+        <DeleteCircle />
       </Page>
     </>
   );

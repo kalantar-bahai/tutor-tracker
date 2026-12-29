@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const { action, activityId: circleId, individualId, role } = change;
     return answer(action === 'add' ? 'addCirclePerson' : 'removeCirclePerson',
       async () => ({ change: await changeCirclePerson({ action, circleId, individualId, role }) }),
-      { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending' });
+      { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending', BEING_DELETED: 'beingDeleted' });
   }
   if (change.action === 'complete' || change.action === 'suspend') return end(change);
   // A waiting add's "−" (#122): taken back before it is sent; once sending, cluster-notebook refuses it.
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
 // An ending's refusals (cluster-notebook's completeStudyItem and suspendActivity).
 const ENDING_CODES = {
-  ACTIVITY_COMPLETED: 'circleEnded', NO_CURRENT_ITEM: 'circleEnded', CHANGE_PENDING: 'changePending', BAD_DATE: 'badEndDate',
+  ACTIVITY_COMPLETED: 'circleEnded', NO_CURRENT_ITEM: 'circleEnded', CHANGE_PENDING: 'changePending', BEING_DELETED: 'beingDeleted', BAD_DATE: 'badEndDate',
   NOT_YET_AVAILABLE: 'notYetAvailable', ACTIVITY_NOT_IN_SRP: 'notInSrpYet', PERSON_NOT_IN_SRP: 'personNotInSrp', NOT_ON_ITEM: 'notOn',
 } as const;
 
