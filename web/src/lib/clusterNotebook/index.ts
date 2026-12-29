@@ -33,6 +33,7 @@ export const dismissCircleCreate = async (id: string) => (await source()).dismis
 export const getCircleRosters = async (id: string) => (await source()).getCircleRosters(id);
 export const endCircle = async (ending: CircleEnding) => (await source()).endCircle(ending);
 export const changeCirclePerson = async (change: PersonChange) => (await source()).changeCirclePerson(change);
+export const cancelCircleChange = async (id: string) => (await source()).cancelCircleChange(id);
 export const newPersonTemplate = async (cluster: string) => (await source()).newPersonTemplate(cluster);
 export const createPerson = async (person: NewPerson) => (await source()).createPerson(person);
 export const getStudyItems = async () => (await source()).getStudyItems();

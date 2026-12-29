@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, facilitatorWords, participantWords, RemoveButton, removeLabel, SuspendFlow,
-  type ActivityChangeBody, type ActivityRole,
+  ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, facilitatorWords, participantWords, RemoveButton, removeLabel, rosterRemoveChange,
+  SuspendFlow, type ActivityChangeBody, type ActivityRole,
 } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { sendChange } from '@/lib/activityClient';
+import { shownRosters } from '@/lib/waitingRoster';
 import type { CircleMember, CircleRosters } from '@/lib/clusterNotebook/types';
 import type { Problem } from '@/lib/problem';
 import { useTutorActivityUi } from './ActivitySlots';
@@ -69,9 +70,11 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
     if (!refused) router.refresh();
     return refused;
   };
+  // Who has a "−": cluster-notebook's canRemove, and on a waiting add, while it can still be taken back (PENDING, #122).
+  const shown = shownRosters(rosters);
   const removable = new Set([
-    ...rosters.tutors.people.filter(p => p.canRemove && p.individualId).map(p => `FACILITATOR:${p.individualId}`),
-    ...rosters.participants.people.filter(p => p.canRemove && p.individualId).map(p => `PARTICIPANT:${p.individualId}`),
+    ...shown.tutors.people.filter(p => p.canRemove && p.individualId).map(p => `FACILITATOR:${p.individualId}`),
+    ...shown.participants.people.filter(p => p.canRemove && p.individualId).map(p => `PARTICIPANT:${p.individualId}`),
   ]);
   const allowed = allowedActions(rosters.ending);
   const value: Changing = {
@@ -79,9 +82,18 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
     add: role => { setProblem(null); setAdding(role); },
     end: how => { setProblem(null); setEnding(how); },
     canRemove: m => allowed.remove && m.individualId !== null && removable.has(`${roleOf(m)}:${m.individualId}`),
+    // A waiting add is taken back (cancelActivityChange); anyone else is taken off. Too late to take back, the page is
+    // read again, so the add shows as on its way without its "−" (#122).
     remove: m => startTransition(async () => {
       setProblem(null);
-      setProblem(await change('remove', m.individualId!, roleOf(m)));
+      const asked = rosterRemoveChange({ id: rosters.id, pendingChanges: rosters.waiting }, m.individualId!, roleOf(m));
+      if (asked.action === 'remove') {
+        setProblem(await change('remove', m.individualId!, roleOf(m)));
+        return;
+      }
+      const refused = await sendChange({ place: placeId, action: 'cancel', changeId: asked.changeId });
+      setProblem(refused);
+      if (!refused || refused === 'alreadySending') router.refresh();
     }),
   };
 

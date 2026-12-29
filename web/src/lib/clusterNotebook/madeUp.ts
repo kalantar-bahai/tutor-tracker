@@ -268,6 +268,8 @@ function initialStore() {
       Record<string, CircleChange[]>,
     // What each change on a circle asks for (cluster-notebook's ActivityChange.kind), by its id.
     changeKinds: {} as Record<string, string>,
+    // Who an add or removal names, and when it was asked for (cluster-notebook's people and requestedAt), by its id (#122).
+    changeWho: {} as Record<string, { individualId: string; name: string; role: 'FACILITATOR' | 'PARTICIPANT'; requestedAt: string }>,
     // People Sam added with Add person: kept here only, so SRP doesn't have them (the red dot).
     madePeople: [] as { id: string; name: string; place: string }[],
     // Sam's own notes on sections, which only Sam sees.
@@ -357,6 +359,15 @@ function visibleParticipant(id: string): string {
   if (!participantOf(visibleCircles(), id)) throw new NotFoundError('made-up: not found');
   return NAMES[id];
 }
+
+/**
+ * A waiting change, as cluster-notebook says it: PENDING (it can still be taken back) for SENDING_AFTER_MS, then SENDING
+ * (#122). Made-up changes are never read back from SRP, so it shows on the roster until the server restarts.
+ */
+export const SENDING_AFTER_MS = 20_000;
+/** Numbers each made-up change, so two asked for in the same millisecond have their own ids. */
+let changeCount = 0;
+const waitingStatus = (requestedAt: string) => (Date.now() - Date.parse(requestedAt) < SENDING_AFTER_MS ? 'PENDING' : 'SENDING');
 
 /** A change's status as cluster-notebook says it. */
 const STATUS_OF: Record<CircleChange['status'], string> = { waiting: 'PENDING', refused: 'REFUSED', failed: 'FAILED', unknown: 'FAILED' };
@@ -713,14 +724,25 @@ export const madeUp: TutorData = {
     };
     const tutors = roster('tutor'), participants = roster('participant');
     const changes = store.changes[id] ?? [];
+    const kindOf = (ch: CircleChange) => store.changeKinds[ch.id] ?? 'ADD_PERSON';
     return {
-      id, title: c.title, tutors, participants, canAdd: true, canAddNew: true, changes,
+      id, title: c.title, tutors, participants, canAdd: true, canAddNew: true,
+      // As cluster-notebook's circleRosters: a waiting add or removal is drawn on the roster, not listed (#122).
+      changes: changes.filter(ch => !(ch.status === 'waiting' && ['ADD_PERSON', 'REMOVE_PERSON'].includes(kindOf(ch)))),
+      waiting: changes.flatMap(ch => {
+        const who = store.changeWho[ch.id];
+        if (!who) return [];
+        return [{
+          id: ch.id, kind: kindOf(ch), status: ch.status === 'waiting' ? waitingStatus(who.requestedAt) : STATUS_OF[ch.status], requestedAt: who.requestedAt,
+          people: [{ individualId: who.individualId, name: who.name, role: who.role, completed: null, continues: null }], endDate: null, item: null, next: null,
+        }];
+      }),
       // As cluster-notebook offers a tutor (#641) once the kinds are sent to SRP: they may complete or suspend it.
       ending: {
         id, activityType: 'sc', completed: false, canAddPeopleNotInSrp: true, participants: { others: participants.others },
         currentStudyItem: { name: `Book ${c.bookKey}`, startDate: c.startedOn, facilitators: tutors, participants },
         completedStudyItems: [], changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'],
-        pendingChanges: changes.map(ch => ({ kind: store.changeKinds[ch.id] ?? 'ADD_PERSON', status: STATUS_OF[ch.status] })),
+        pendingChanges: changes.map(ch => ({ kind: kindOf(ch), status: STATUS_OF[ch.status] })),
       },
     };
   },
@@ -736,7 +758,7 @@ export const madeUp: TutorData = {
     const kind = ending.action === 'complete' ? 'COMPLETE' : 'SUSPEND';
     const done = ending.action === 'complete' ? ending.marks.filter(m => m.completed).length : 0;
     const change: CircleChange = {
-      id: `made-up-change-${c.id}-${Date.now()}`, status: 'waiting',
+      id: `made-up-change-${c.id}-${Date.now()}-${++changeCount}`, status: 'waiting',
       summary: ending.action === 'complete' ? `Complete ${c.title} (${done} completed)` : `Suspend ${c.title}`,
       // As cluster-notebook marks them (#647): those SRP doesn't have are kept here only.
       keptHere: ending.action === 'complete'
@@ -756,11 +778,23 @@ export const madeUp: TutorData = {
     if (action === 'remove' && !on) throw refused('NOT_ON_ITEM');
     const name = nameOf(individualId);
     const change: CircleChange = {
-      id: `made-up-change-${circleId}-${Date.now()}`, status: 'waiting',
+      id: `made-up-change-${circleId}-${Date.now()}-${++changeCount}`, status: 'waiting',
       summary: action === 'add' ? `Add ${name} to ${c.title}` : `Remove ${name} from ${c.title}`,
     };
     (store.changes[circleId] ??= []).push(change);
+    store.changeKinds[change.id] = action === 'add' ? 'ADD_PERSON' : 'REMOVE_PERSON';
+    store.changeWho[change.id] = { individualId, name, role, requestedAt: new Date().toISOString() };
     return { id: change.id };
+  },
+
+  // As cluster-notebook: a change still PENDING is taken back; once SENDING, it is refused (#122).
+  cancelCircleChange: async id => {
+    const list = Object.values(store.changes).find(l => l.some(c => c.id === id));
+    if (!list) throw new NotFoundError('made-up: no such change');
+    const who = store.changeWho[id];
+    const c = list.find(ch => ch.id === id)!;
+    if (c.status !== 'waiting' || !who || waitingStatus(who.requestedAt) !== 'PENDING') throw refused('ALREADY_SENDING');
+    list.splice(list.indexOf(c), 1);
   },
 
   getStudyItems: async () => BOOKS.map((b, i) => ({ name: `Book ${b.key}`, shortName: b.key, title: b.title, sequence: i + 1 })),

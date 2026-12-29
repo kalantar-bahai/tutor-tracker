@@ -344,14 +344,24 @@ describe("a circle's people (#42 step 2)", () => {
   });
 
   test("its changes: open ones wait, refused and failed ones stay to dismiss, done and cancelled ones don't show", async () => {
-    const change = (id: string, status: string, code: string | null = null) => ({ id, status, code, summary: `Add ${id}` });
+    const change = (id: string, status: string, code: string | null = null, kind = 'ADD_PERSON') => ({
+      id, kind, status, code, summary: `Add ${id}`, requestedAt: `2026-12-29T10:00:0${id.charCodeAt(0) % 10}Z`, endDate: null, item: null, next: null,
+      people: [{ individualId: `p-${id}`, name: `P ${id}`, role: 'PARTICIPANT', completed: null, continues: null, keptHere: false }],
+    });
     request.mockResolvedValue({ activity: activity({ pendingChanges: [
       change('a', 'PENDING'), change('b', 'SENDING'), change('c', 'REFUSED'), change('d', 'FAILED'), change('e', 'FAILED', 'OUTCOME_UNKNOWN'),
-      change('f', 'DONE', 'KEPT_HERE'), change('g', 'CANCELLED'),
+      change('f', 'DONE', 'KEPT_HERE'), change('g', 'CANCELLED'), change('h', 'PENDING', null, 'SUSPEND'),
     ] }) });
-    expect((await api.getCircleRosters('c')).changes.map(c => [c.id, c.status])).toEqual([
-      ['a', 'waiting'], ['b', 'waiting'], ['c', 'refused'], ['d', 'failed'], ['e', 'unknown'],
+    const rosters = await api.getCircleRosters('c');
+    // A waiting add or removal is drawn on the roster (#122), so only an ending still waiting is listed with the rest.
+    expect(rosters.changes.map(c => [c.id, c.status])).toEqual([['c', 'refused'], ['d', 'failed'], ['e', 'unknown'], ['h', 'waiting']]);
+    // Each as activity-ui draws it, without what only the rows read.
+    expect(rosters.waiting.slice(0, 2)).toEqual([
+      { id: 'a', kind: 'ADD_PERSON', status: 'PENDING', requestedAt: '2026-12-29T10:00:07Z', endDate: null, item: null, next: null,
+        people: [{ individualId: 'p-a', name: 'P a', role: 'PARTICIPANT', completed: null, continues: null }] },
+      expect.objectContaining({ id: 'b', status: 'SENDING' }),
     ]);
+    expect(request.mock.calls[0][0]).toContain('requestedAt endDate people { individualId name role completed continues keptHere } item { name startDate } next { name startDate }');
   });
 
   test('what the ending screens read: its book in progress, changeKinds and pending changes by kind (#60)', async () => {
@@ -381,13 +391,12 @@ describe("a circle's people (#42 step 2)", () => {
     const people = [{ name: 'Ana', keptHere: false }, { name: 'Nia', keptHere: true }, { name: null, keptHere: true }];
     request.mockResolvedValue({ activity: activity({ pendingChanges: [
       { id: 'e', kind: 'COMPLETE', status: 'REFUSED', code: 'SRP_REFUSED', summary: 'Complete', people },
-      { id: 'a', kind: 'ADD_PERSON', status: 'PENDING', code: null, summary: 'Add Nia', people },
-    ] }) });
+      { id: 'a', kind: 'ADD_PERSON', status: 'REFUSED', code: null, summary: 'Add Nia', people },
+    ].map(c => ({ ...c, requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null })) }) });
     expect((await api.getCircleRosters('c')).changes).toEqual([
       { id: 'e', status: 'refused', summary: 'Complete', keptHere: ['Nia'] },
-      { id: 'a', status: 'waiting', summary: 'Add Nia' },
+      { id: 'a', status: 'refused', summary: 'Add Nia' },
     ]);
-    expect(request.mock.calls[0][0]).toMatch(/people \{ name keptHere \}/);
   });
 
   test('a completed circle, or one they no longer tutor, is not found', async () => {
