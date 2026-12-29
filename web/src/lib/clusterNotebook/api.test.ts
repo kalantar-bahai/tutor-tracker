@@ -19,7 +19,7 @@ describe('circles', () => {
     gatherings: [{ id: 'g2', date: '2026-12-08', sectionIds: ['s1-2'] }, { id: 'g1', date: '2026-12-01', sectionIds: ['s1-1', 's1-2'] }],
     completed: false, studiedSectionIds: ['s1-2', 's1-1'], gatheringNotes: [],
     summary: {
-      id: 'c', title: 'Riverside', completed: false, suspended: false, unitNumber: null, book, startedOn: '2026-09-07', place: { id: 'n1', name: 'Northside' },
+      id: 'c', title: 'Riverside', completed: false, suspended: false, unitNumber: null, book, startedOn: '2026-09-07', place: { id: 'n1', name: 'Nucleus A' },
       tutors: [], participantCount: 2, sectionsDone: 2, sectionTotal: 2, lastGatheringOn: '2026-12-08',
       completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null,
     },
@@ -52,7 +52,7 @@ describe('circles', () => {
       roster: [{ ...member('t', 't', 'facilitator'), completed: null }, { ...member('a', 'a'), completed: true }, { ...member('b', 'b'), completed: false }],
     } });
     const c = await api.getCircle('c');
-    expect(c.summary).toMatchObject({ place: 'Northside', startedOn: '2026-09-07', completedOn: '2026-11-30', completedOnPrecision: 'MONTH', participantsCompleted: 1, participantsOnLastBook: 2 });
+    expect(c.summary).toMatchObject({ place: 'Nucleus A', startedOn: '2026-09-07', completedOn: '2026-11-30', completedOnPrecision: 'MONTH', participantsCompleted: 1, participantsOnLastBook: 2 });
     expect(c.roster.map(m => m.completed)).toEqual([null, true, false]);
     expect(request.mock.calls[0][0]).toContain('summary { id title completed suspended');
     expect(request.mock.calls[0][0]).toContain('participantsCompleted participantsOnLastBook } roster {');
@@ -192,7 +192,7 @@ describe('saving a gathering', () => {
 
 describe('accompanying', () => {
   const overview = {
-    id: 'c', title: 'Riverside', completed: false, unitNumber: null, book, place: { id: 'p1', name: 'Northside' }, startedOn: '2026-09-07',
+    id: 'c', title: 'Riverside', completed: false, unitNumber: null, book, place: { id: 'p1', name: 'Nucleus A' }, startedOn: '2026-09-07',
     tutors: [{ id: 't', name: 'Tia', accountState: 'HAS_ACCOUNT' }, { id: null, name: 'Pat', accountState: 'NO_ACCOUNT' }],
     participantCount: 4, sectionsDone: 3, sectionTotal: 33, lastGatheringOn: '2026-12-08',
   };
@@ -201,7 +201,7 @@ describe('accompanying', () => {
     request.mockResolvedValue({ studyCircles: [overview] });
     const [c] = await api.getAreaCircles(true);
     expect(request.mock.calls[0][1]).toEqual({ includeCompleted: true, tutorId: null });
-    expect(c).toMatchObject({ place: 'Northside', placeId: 'p1', startedOn: '2026-09-07' });
+    expect(c).toMatchObject({ place: 'Nucleus A', placeId: 'p1', startedOn: '2026-09-07' });
     expect(c.tutors).toEqual([
       { individualId: 't', displayName: 'Tia', account: 'hasAccount' },
       { individualId: null, displayName: 'Pat', account: 'none' },
@@ -420,7 +420,7 @@ describe("a circle's people (#42 step 2)", () => {
 describe('my study with SRP\'s records (#72)', () => {
   const summary = (over: Record<string, unknown> = {}) => ({
     id: 'c', title: 'Linden', completed: true, unitNumber: null, book: { key: '1', number: 1, title: 'Reflections' }, startedOn: '2025-02-02',
-    place: { id: 'n', name: 'Northside' }, tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 4, lastGatheringOn: null,
+    place: { id: 'n', name: 'Nucleus A' }, tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 4, lastGatheringOn: null,
     completedOn: '2025-05-18', participantsCompleted: 2, participantsOnLastBook: 3, ...over,
   });
   const section = (id: string, unitNumber: number, fromRecords: boolean, records: unknown[] = []) =>

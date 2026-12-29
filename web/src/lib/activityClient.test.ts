@@ -43,7 +43,7 @@ describe('Add person (createPerson)', () => {
   test('a place that is no locality value is sent as none, for cluster-notebook to refuse', async () => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReturnValue(answer({ problem: 'forbidden' }, 403));
-    await client.createPerson('Example Cluster', { firstName: 'Rae' }, 'Northside').catch(() => {});
+    await client.createPerson('Example Cluster', { firstName: 'Rae' }, 'Nucleus A').catch(() => {});
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).place).toBeNull();
   });
 });

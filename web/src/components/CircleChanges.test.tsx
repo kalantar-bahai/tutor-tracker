@@ -36,7 +36,7 @@ const member = (displayName: string, individualId: string | null, role: CircleMe
 const page: Circle = {
   id: 'c', title: 'Riverside Book 1', book: null, unitNumber: null, sections: [], place: { id: 'n1', kind: 'nucleus', clusterName: 'Example Cluster' },
   canChangePeople: true, canRecord: true, canAddNote: true, rosterOthers: 2, completed: false, suspended: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
-  summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
+  summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
   roster: [
     member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant', { studiedCount: 1 }),
     member('Nia Example', 'nia', 'participant', { inSrp: false }), member('Gus Example', null, 'participant'),
@@ -65,7 +65,7 @@ const TEMPLATE = {
   homeNucleus: null, rolesAt: [], comment: null, canMove: true, canAddNote: false, addsAsTutor: true,
 };
 const PLACES = [
-  { id: 'n1', name: 'Northside', kind: 'NUCLEUS', locationId: 'set-n1', clusterName: 'Example Cluster' },
+  { id: 'n1', name: 'Nucleus A', kind: 'NUCLEUS', locationId: 'set-n1', clusterName: 'Example Cluster' },
   { id: 'l1', name: 'Hilltop', kind: 'LOCALITY', locationId: 'l1', clusterName: 'Example Cluster' },
   { id: 'n9', name: 'Faraway', kind: 'NUCLEUS', locationId: 'set-n9', clusterName: 'Other Cluster' },
 ];
@@ -120,12 +120,12 @@ describe("changing a circle's people on its page (#59)", () => {
     vi.useFakeTimers();
     fetchMock.mockImplementation((url: string) => (url.startsWith('/api/activity/people')
       ? json({ people: [{ id: 'jo', name: 'Jo Example', place: 'Hilltop', homeNucleus: null, inSrp: true, ageCategory: 'ADULT' },
-        { id: 'ana', name: 'Ana Example', place: 'Northside', homeNucleus: 'Northside', inSrp: true, ageCategory: null }] })
+        { id: 'ana', name: 'Ana Example', place: 'Nucleus A', homeNucleus: 'Nucleus A', inSrp: true, ageCategory: null }] })
       : json({ change: { id: 'ch9' } })));
     fireEvent.change(screen.getByRole('textbox', { name: 'Find a person' }), { target: { value: 'ex' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     // Already on it: said here, nothing sent.
-    await act(async () => fireEvent.click(screen.getByText('Northside')));
+    await act(async () => fireEvent.click(screen.getByText('Nucleus A')));
     expect(screen.getByText('Ana Example is already a participant.')).toBeTruthy();
     expect(posted()).toEqual([]);
     fireEvent.change(screen.getByRole('textbox', { name: 'Find a person' }), { target: { value: 'jo' } });
@@ -151,7 +151,7 @@ describe("changing a circle's people on its page (#59)", () => {
     show(circle({ canAddNew: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Add a participant' }));
     vi.useFakeTimers();
-    const made = { ...TEMPLATE, firstName: 'Rae', individual: { ...TEMPLATE.individual, id: 'new-1', firstName: 'Rae', familyName: 'Example', place: { name: 'Northside', type: 'SETTING' } } };
+    const made = { ...TEMPLATE, firstName: 'Rae', individual: { ...TEMPLATE.individual, id: 'new-1', firstName: 'Rae', familyName: 'Example', place: { name: 'Nucleus A', type: 'SETTING' } } };
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (url.startsWith('/api/activity/people?')) return json({ people: [] });
       if (url.startsWith('/api/activity/person-template?')) return json({ details: TEMPLATE });
@@ -166,8 +166,8 @@ describe("changing a circle's people on its page (#59)", () => {
     // A tutor's form: "Where" from their places in this cluster, and no note.
     // Found by typing (activity-ui v0.4.0): the whole list shows before typing.
     const where = screen.getByRole('listbox', { name: 'Where choices' });
-    expect(within(where).getAllByRole('option').map(o => o.textContent)).toEqual(['Hilltop', 'Northside']);
-    fireEvent.click(within(where).getByRole('option', { name: 'Northside' }));
+    expect(within(where).getAllByRole('option').map(o => o.textContent)).toEqual(['Hilltop', 'Nucleus A']);
+    fireEvent.click(within(where).getByRole('option', { name: 'Nucleus A' }));
     fireEvent.click(screen.getByLabelText(/^Female/));
     fireEvent.click(screen.getByRole('button', { name: 'Estimated age' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Estimated age' }), { target: { value: '30' } });

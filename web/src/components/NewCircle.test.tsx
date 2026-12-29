@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 import NewCircle from './NewCircle';
 
 const hill: CreatePlace = { id: 'l1', name: 'Hilltop', kind: 'locality', locationId: 'l1', clusterName: 'Example Cluster' };
-const north: CreatePlace = { id: 'n1', name: 'Northside', kind: 'nucleus', locationId: 'set-n1', clusterName: 'Example Cluster' };
+const north: CreatePlace = { id: 'n1', name: 'Nucleus A', kind: 'nucleus', locationId: 'set-n1', clusterName: 'Example Cluster' };
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 const fetchMock = vi.fn();
@@ -50,7 +50,7 @@ describe('a new study circle', () => {
 
   test("Cancel on a step leaves the whole flow, even after choosing where; step 1's Back returns to the choice", async () => {
     show(<NewCircle places={[hill, north]} areas={[]} back="/?tab=accompanying" />);
-    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Nucleus A' })));
     expect(screen.getByText('Step 1 of 4')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(router.replace).toHaveBeenCalledWith('/?tab=accompanying');
@@ -61,11 +61,11 @@ describe('a new study circle', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Start a study circle');
     // Before typing, every place in cluster-notebook's order, nuclei and localities apart.
     const choices = () => screen.getByRole('listbox', { name: 'Where choices' });
-    expect(within(choices()).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNorthsideEastgate', 'LocalitiesHilltop']);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Where' }), { target: { value: 'north' } });
-    expect(within(choices()).getAllByRole('option').map(o => o.textContent)).toEqual(['Northside']);
-    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
-    expect(screen.getByText('Northside').tagName).toBe('STRONG');
+    expect(within(choices()).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNucleus AEastgate', 'LocalitiesHilltop']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Where' }), { target: { value: 'nucleus' } });
+    expect(within(choices()).getAllByRole('option').map(o => o.textContent)).toEqual(['Nucleus A']);
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Nucleus A' })));
+    expect(screen.getByText('Nucleus A').tagName).toBe('STRONG');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(within(choices()).getAllByRole('option')).toHaveLength(3);
     expect(router.replace).not.toHaveBeenCalled();
@@ -79,12 +79,12 @@ describe('a new study circle', () => {
     const valley: CreateArea = { id: 'a1', name: 'North Valley', places: [north, hill] };
     show(<NewCircle places={[hill, north, east]} areas={[valley]} back="/?tab=accompanying" />);
     const choices = (name = 'Where choices') => screen.getByRole('listbox', { name });
-    expect(within(choices()).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNorthsideEastgate', 'LocalitiesHilltop', 'AreasNorth Valley']);
+    expect(within(choices()).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNucleus AEastgate', 'LocalitiesHilltop', 'AreasNorth Valley']);
     // Found by typing, as any place.
     fireEvent.change(screen.getByRole('combobox', { name: 'Where' }), { target: { value: 'valley' } });
     fireEvent.click(screen.getByRole('option', { name: 'North Valley' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Start a study circle');
-    expect(within(choices('Where in North Valley choices')).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNorthside', 'LocalitiesHilltop']);
+    expect(within(choices('Where in North Valley choices')).getAllByRole('group').map(g => g.textContent)).toEqual(['NucleiNucleus A', 'LocalitiesHilltop']);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(within(choices()).getAllByRole('option')).toHaveLength(4);
     fireEvent.click(screen.getByRole('option', { name: 'North Valley' }));
@@ -93,7 +93,7 @@ describe('a new study circle', () => {
     expect(screen.getByText('Hilltop').tagName).toBe('STRONG');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(choices('Where in North Valley choices')).toBeTruthy();
-    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Northside' })));
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: 'Nucleus A' })));
     for (const label of [/^Next: tutors/, /^Next: participants/, /^Next: review/]) await next(label);
     await next(/^Save/);
     expect(JSON.parse(fetchMock.mock.calls.find(c => c[0] === '/api/activity/changes')![1].body)).toMatchObject({ place: 'n1', action: 'create' });
@@ -145,13 +145,13 @@ describe('the person search on a step', () => {
     await toTutors();
     vi.useFakeTimers();
     fetchMock.mockImplementation(() => json({ people: [
-      { id: 'p1', name: 'Ben Sample', place: 'Northside', homeNucleus: 'Northside', inSrp: true, ageCategory: 'YOUTH' },
+      { id: 'p1', name: 'Ben Sample', place: 'Nucleus A', homeNucleus: 'Nucleus A', inSrp: true, ageCategory: 'YOUTH' },
       { id: 'p2', name: 'Ben Sample', place: 'Hilltop', homeNucleus: null, inSrp: false, ageCategory: null },
     ] }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Find a person' }), { target: { value: 'ben s' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/activity/people?place=n1&q=ben+s&limit=21');
-    expect(screen.getByText('Northside · Youth')).toBeTruthy();
+    expect(screen.getByText('Nucleus A · Youth')).toBeTruthy();
     // Someone SRP doesn't have yet: the red dot after the name.
     expect(screen.getAllByRole('img', { name: /SRP/ })).toHaveLength(1);
     await act(async () => fireEvent.click(screen.getByText('Hilltop')));

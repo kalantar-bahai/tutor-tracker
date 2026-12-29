@@ -9,7 +9,7 @@ const studyBook = (key: string, studied: boolean[]): MyStudyBook => ({
   sections: studied.map((s, i) => ({ id: `${key}-${i}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, records: [] })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
-  id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
+  id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [],
   participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
 
@@ -55,7 +55,7 @@ test("a book's history (#72 A2): each circle with its record, then records of ci
   const item = (u: number | null) => (u === null ? 'Book 2' : `Book 2 · Unit ${u}`);
   expect(bookHistory(circles, b, item).map(e => [e.circle?.id ?? null, e.source, e.record])).toEqual([
     ['camp', 'roster', expect.objectContaining({
-      left: false, activityId: 'camp', role: 'PARTICIPANT', heldAt: 'Northside', studyItem: 'Book 2 · Unit 1', studyItemTitle: 'Title 2',
+      left: false, activityId: 'camp', role: 'PARTICIPANT', heldAt: 'Nucleus A', studyItem: 'Book 2 · Unit 1', studyItemTitle: 'Title 2',
       startDate: '2026-06-12', endDate: '2026-06-14', completed: true, current: false, personCompleted: true,
     })],
     ['now', null, expect.objectContaining({ studyItem: 'Book 2 · Unit 3', endDate: null, completed: false, current: true, personCompleted: null, left: false })],

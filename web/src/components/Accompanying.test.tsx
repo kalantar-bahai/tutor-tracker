@@ -14,7 +14,7 @@ import TutorList from './TutorList';
 
 const book = { key: '1', number: 1, title: 'Reflections' };
 const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
-  id, title: id, completed: false, suspended: false, book, unitNumber: null, place: 'Northside', placeId: 'north', startedOn: '2026-09-07',
+  id, title: id, completed: false, suspended: false, book, unitNumber: null, place: 'Nucleus A', placeId: 'north', startedOn: '2026-09-07',
   tutors: [{ individualId: 't', displayName: 'Tia Tutor', account: 'hasAccount', inSrp: true }],
   participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: '2026-12-15', ...more,
 });
@@ -39,22 +39,22 @@ describe('circles in your areas', () => {
   test('places start closed, with their counts; tapping one opens it, again closes it', () => {
     show(<AreaCircles circles={[circle('a'), circle('b'), circle('c', { place: 'Southside', placeId: 'south' })]} today={TODAY} />);
     const heads = screen.getAllByRole('button', { expanded: false }).filter(b => b.getAttribute('aria-controls'));
-    expect(heads.map(h => h.textContent)).toEqual(['▶Northside2 circles', '▶Southside1 circle']);
+    expect(heads.map(h => h.textContent)).toEqual(['▶Nucleus A2 circles', '▶Southside1 circle']);
     expect(rows()).toEqual([]);
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(rows()).toEqual(['/circles/a?from=accompanying', '/circles/b?from=accompanying']);
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(rows()).toEqual([]);
   });
 
   test('a row: the book first, then place and start, tutors, participants and progress, the last gathering', () => {
     show(<AreaCircles circles={[circle('Riverside')]} today={TODAY} />);
-    open(/Northside/);
+    open(/Nucleus A/);
     const row = screen.getByRole('link');
     const lines = [...row.children].map(c => c.textContent);
     expect(lines).toEqual([
       'Book 1: Reflections›',
-      'Northside · Started Mon, Sep 7, 2026, started less than 6 months ago',
+      'Nucleus A · Started Mon, Sep 7, 2026, started less than 6 months ago',
       'Tia Tutor',
       '3 participants · 4 of 33 sections',
       'Last gathering Tue, Dec 15, 2026',
@@ -65,7 +65,7 @@ describe('circles in your areas', () => {
 
   test('a tutor kept on the circle here only, whom SRP does not have on it, gets a red dot', () => {
     show(<AreaCircles circles={[circle('a', { tutors: [{ individualId: 'n', displayName: 'Nia New', account: 'none', inSrp: false }] })]} today={TODAY} />);
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(within(screen.getByRole('link')).getByRole('img', { name: 'Not linked to SRP yet' })).toBeTruthy();
   });
 
@@ -75,7 +75,7 @@ describe('circles in your areas', () => {
       circle('year', { startedOn: '2025-12-23' }), circle('done', { startedOn: '2025-01-01', completed: true }),
     ]} today={TODAY} />);
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
-    open(/Northside/);
+    open(/Nucleus A/);
     const started = (id: string) => [...document.querySelectorAll(`a[href^="/circles/${id}?"] span`)]
       .find(e => e.textContent?.startsWith('Started'))!;
     expect(started('young').className).toContain('text-[#276749]');
@@ -90,7 +90,7 @@ describe('circles in your areas', () => {
   test('a suspended circle (#103): under Completed, tagged "Suspended"', () => {
     show(<AreaCircles circles={[circle('stopped', { completed: true, suspended: true })]} today={TODAY} />);
     fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(rows()).toEqual(['/circles/stopped?from=accompanying']);
     const row = document.querySelector('a[href^="/circles/stopped?"]')!;
     expect(row.textContent).toContain('Suspended');
@@ -102,10 +102,10 @@ describe('circles in your areas', () => {
       circle('none', { startedOn: null, sectionTotal: 0, tutors: [{ individualId: null, displayName: 'Pat Unheld', account: 'hasAccount', inSrp: true }] }),
       circle('dated'),
     ]} today={TODAY} />);
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(rows()).toEqual(['/circles/dated?from=accompanying', '/circles/none?from=accompanying']);
     const row = document.querySelector('a[href^="/circles/none?"]')!;
-    expect(row.children[1].textContent).toBe('Northside');
+    expect(row.children[1].textContent).toBe('Nucleus A');
     expect(row.textContent).not.toContain('sections');
     expect(within(row as HTMLElement).queryByRole('img')).toBeNull();
   });
@@ -115,7 +115,7 @@ describe('circles in your areas', () => {
     expect(screen.getByRole('button', { name: 'Active' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('status').textContent).toBe('1 circle');
     fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(rows()).toEqual(['/circles/b?from=accompanying']);
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     expect(rows()).toEqual(['/circles/a?from=accompanying', '/circles/b?from=accompanying']);
@@ -123,9 +123,9 @@ describe('circles in your areas', () => {
 
   test('place: type, pick a match, that place shows open; × clears it', () => {
     show(<AreaCircles circles={[circle('a'), circle('c', { place: 'Southside', placeId: 'south' }), circle('d', { place: 'Hilltop', placeId: 'hill' })]} today={TODAY} />);
-    fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'side' } });
+    fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'u' } });
     const matches = within(screen.getByRole('list', { name: 'Matching places' })).getAllByRole('button');
-    expect(matches.map(m => m.textContent)).toEqual(['Northside · 1 circle', 'Southside · 1 circle']);
+    expect(matches.map(m => m.textContent)).toEqual(['Nucleus A · 1 circle', 'Southside · 1 circle']);
     fireEvent.click(matches[1]);
     expect((screen.getByLabelText('Place') as HTMLInputElement).value).toBe('Southside');
     expect(screen.queryByRole('list', { name: 'Matching places' })).toBeNull();
@@ -141,7 +141,7 @@ describe('circles in your areas', () => {
     const menu = screen.getByLabelText('Book') as HTMLSelectElement;
     expect([...menu.options].map(o => o.textContent)).toEqual(['All books', 'Book 1: Reflections', 'Book 3: Children', 'Book not in the book list']);
     fireEvent.change(menu, { target: { value: '3' } });
-    open(/Northside/);
+    open(/Nucleus A/);
     expect(rows()).toEqual(['/circles/b?from=accompanying']);
     fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
     expect(screen.getByText('No circles match.')).toBeTruthy();
@@ -206,9 +206,9 @@ describe('tutors', () => {
     const links = within(document.getElementById(row.getAttribute('aria-controls')!)!).getAllByRole('link');
     expect(links.map(l => l.getAttribute('href'))).toEqual(['/circles/Birch?from=accompanying', '/circles/Maple?from=accompanying', '/circles/Willow?from=accompanying']);
     expect(links.map(l => l.textContent)).toEqual([
-      'Book 1: Reflections · Northside›Active · 4 of 33 sections',
-      'Book 1: Reflections · Northside›Suspended · 4 of 33 sections',
-      'Book 1: Reflections · Northside›Completed · 4 of 33 sections',
+      'Book 1: Reflections · Nucleus A›Active · 4 of 33 sections',
+      'Book 1: Reflections · Nucleus A›Suspended · 4 of 33 sections',
+      'Book 1: Reflections · Nucleus A›Completed · 4 of 33 sections',
     ]);
     fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).toBe('false');
