@@ -82,7 +82,7 @@ export type BookHistoryEntry = {
   /** A record with no circle here: the sections it covers open under its row (#87). */
   recordOf: StudyRecord | null;
 };
-/** Where a circle met, unless its title already says so ("Book 8, Chapelboro - …"): the row names it once (#94). */
+/** Where a circle met, unless its title already says so ("Book 8, Locality B - …"): the row names it once (#94). */
 const placeUnlessNamed = (place: string | null, title: string | null) => place && title?.includes(place) ? null : place;
 
 /**

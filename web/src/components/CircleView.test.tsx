@@ -13,7 +13,7 @@ const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
   sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, canRecord: true, canAddNote: true, rosterOthers: 2,
   roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
-  summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
+  summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
   completed: false, suspended: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],
   gatherings: [
     { id: 'g2', date: '2026-12-08', sections: [s(2)], attendeeCount: 3, note: '' },
@@ -79,7 +79,7 @@ describe('circle page', () => {
       roster: [m('Tia Tutor', 't', null, 'tutor'), { ...m('Ana', 'a', 4), completed: true }, { ...m('Ben', 'b', 2), completed: false }],
     };
     show(<><CircleCovers circle={ended} /><CircleRoster circle={ended} role="participant" /></>);
-    expect(screen.getByText('Northside · Feb 8, 2026 – Nov 30, 2026 · Tutor: Tia Tutor')).toBeTruthy();
+    expect(screen.getByText('Nucleus A · Feb 8, 2026 – Nov 30, 2026 · Tutor: Tia Tutor')).toBeTruthy();
     expect(screen.getByText('1 of 2 completed')).toBeTruthy();
     const [ana, ben] = screen.getAllByRole('link');
     expect(within(ana).getByText('completed').className).toContain('text-[#276749]');
@@ -88,7 +88,7 @@ describe('circle page', () => {
     // Suspended: "Suspended", and no count or marks, as no one completes it.
     const stopped = { ...ended, suspended: true, summary: { ...ended.summary, suspended: true, participantsCompleted: 0 } };
     show(<><CircleCovers circle={stopped} /><CircleRoster circle={stopped} role="participant" /></>);
-    expect(screen.getByText('Northside · Feb 8, 2026 – Nov 30, 2026 · Suspended · Tutor: Tia Tutor')).toBeTruthy();
+    expect(screen.getByText('Nucleus A · Feb 8, 2026 – Nov 30, 2026 · Suspended · Tutor: Tia Tutor')).toBeTruthy();
     expect(screen.queryByText(/of 2 completed|^completed$|not completed/)).toBeNull();
     cleanup();
     // Open: no count, no marks.

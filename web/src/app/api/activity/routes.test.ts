@@ -13,7 +13,7 @@ import { getCircleRosters, getCircleStarts } from '@/lib/clusterNotebook';
 // The activity routes on made-up data: cluster-notebook's answers decide, the routes pass them on (#42).
 
 const HILLTOP = 'made-up-place-hilltop';
-const NORTHSIDE = 'made-up-place-northside';
+const NUCLEUS_A = 'made-up-place-nucleus-a';
 const get = (url: string) => new Request(`http://localhost${url}`);
 const JSON_FROM_HERE = { 'Content-Type': 'application/json', Origin: 'http://localhost' };
 const post = (body: unknown, headers: Record<string, string> = JSON_FROM_HERE) =>
@@ -24,9 +24,9 @@ const create = (more: Record<string, unknown> = {}) => ({
 const read = async (res: Response) => [res.status, await res.json()];
 const CLUSTER = 'Made-up Cluster';
 const HILLTOP_LOCATION = HILLTOP;
-const NORTHSIDE_LOCATION = 'made-up-setting-northside';
+const NUCLEUS_A_LOCATION = 'made-up-setting-nucleus-a';
 const newPerson = (more: Record<string, unknown> = {}, headers: Record<string, string> = JSON_FROM_HERE) => new Request('http://localhost/api/activity/people', {
-  method: 'POST', headers, body: JSON.stringify({ cluster: CLUSTER, patch: { firstName: 'Rae', familyName: 'Example', phones: [] }, place: NORTHSIDE_LOCATION, ...more }),
+  method: 'POST', headers, body: JSON.stringify({ cluster: CLUSTER, patch: { firstName: 'Rae', familyName: 'Example', phones: [] }, place: NUCLEUS_A_LOCATION, ...more }),
 });
 
 beforeEach(() => {
@@ -55,7 +55,7 @@ describe('the activity routes', () => {
     const [status, body] = await read(await people(get(`/api/activity/people?place=${HILLTOP}&q=ben%20sample`)));
     expect(status).toBe(200);
     expect(body.people).toEqual([
-      { id: 'made-up-ben', name: 'Ben Sample', place: 'Northside', homeNucleus: 'Northside', inSrp: true, ageCategory: 'YOUTH' },
+      { id: 'made-up-ben', name: 'Ben Sample', place: 'Nucleus A', homeNucleus: 'Nucleus A', inSrp: true, ageCategory: 'YOUTH' },
       { id: 'made-up-ben-2', name: 'Ben Sample', place: 'Hilltop', homeNucleus: null, inSrp: false, ageCategory: 'ADULT' },
     ]);
     vi.stubEnv('MADE_UP_VIEWER', 'accompanier');
@@ -70,7 +70,7 @@ describe('the activity routes', () => {
   });
 
   test('a tutor starts a study circle at a create place; it waits for SRP on the card', async () => {
-    const [status, body] = await read(await change(post(create({ place: NORTHSIDE, studyItem: 'Book 7' }))));
+    const [status, body] = await read(await change(post(create({ place: NUCLEUS_A, studyItem: 'Book 7' }))));
     expect(status).toBe(200);
     const made = (await getCircleStarts()).creates.find(c => c.id === body.change.id);
     expect(made).toMatchObject({ status: 'waiting', book: 'Book 7', startDate: '2027-01-10', participantCount: 1, tutorFirstNames: ['Sam'] });
@@ -91,12 +91,12 @@ describe('the activity routes', () => {
     const refused = [
       // Correcting who completed one comes later (#62).
       { action: 'correct', place: HILLTOP, activityId: 'c', studyItem: 'Book 1', itemStartDate: '2026-01-10', individualId: 'p', completed: true },
-      { action: 'suspend', nucleus: 'Northside', activityId: 'c', endDate: '2027-01-10' },
-      { action: 'add', nucleus: 'Northside', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' },
+      { action: 'suspend', nucleus: 'Nucleus A', activityId: 'c', endDate: '2027-01-10' },
+      { action: 'add', nucleus: 'Nucleus A', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' },
       { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'x'.repeat(201), role: 'PARTICIPANT' },
       { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'TUTOR' },
       create({ activityType: 'jyg' }),
-      { ...create(), place: undefined, nucleus: 'Northside' },
+      { ...create(), place: undefined, nucleus: 'Nucleus A' },
       create({ startDate: 'soon' }),
       create({ participants: Array.from({ length: 101 }, (_, i) => `p${i}`) }),
       create({ studyItem: 'x'.repeat(201) }),
@@ -107,7 +107,7 @@ describe('the activity routes', () => {
   });
 
   test("a tutor adds someone to their own open circle and takes someone off; it waits for SRP", async () => {
-    const at = { place: NORTHSIDE, activityId: 'made-up-riverside' };
+    const at = { place: NUCLEUS_A, activityId: 'made-up-riverside' };
     const [status, body] = await read(await change(post({ ...at, action: 'add', individualId: 'made-up-jo', role: 'PARTICIPANT' })));
     expect(status).toBe(200);
     expect(await read(await change(post({ ...at, action: 'remove', individualId: 'made-up-ana', role: 'PARTICIPANT' })))).toEqual([200, expect.anything()]);
@@ -119,11 +119,11 @@ describe('the activity routes', () => {
   });
 
   test("cluster-notebook's refusals of a person change: another's or a completed circle, already on, no longer on", async () => {
-    const add = (activityId: string, individualId: string) => post({ place: NORTHSIDE, action: 'add', activityId, individualId, role: 'PARTICIPANT' });
+    const add = (activityId: string, individualId: string) => post({ place: NUCLEUS_A, action: 'add', activityId, individualId, role: 'PARTICIPANT' });
     expect(await read(await change(add('made-up-maple-court', 'made-up-jo')))).toEqual([403, { problem: 'forbidden' }]);
     expect(await read(await change(add('made-up-elm', 'made-up-jo')))).toEqual([403, { problem: 'forbidden' }]);
     expect(await read(await change(add('made-up-riverside', 'made-up-cara')))).toEqual([422, { problem: 'alreadyOn' }]);
-    expect(await read(await change(post({ place: NORTHSIDE, action: 'remove', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' }))))
+    expect(await read(await change(post({ place: NUCLEUS_A, action: 'remove', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' }))))
       .toEqual([422, { problem: 'notOn' }]);
     vi.stubEnv('MADE_UP_VIEWER', 'accompanier');
     expect(await read(await change(add('made-up-riverside', 'made-up-jo')))).toEqual([403, { problem: 'forbidden' }]);
@@ -163,15 +163,15 @@ describe('the activity routes', () => {
     const [status, body] = await read(await createPlaces());
     expect(status).toBe(200);
     expect(body.places).toContainEqual({ id: HILLTOP, name: 'Hilltop', kind: 'LOCALITY', locationId: HILLTOP_LOCATION, clusterName: CLUSTER });
-    expect(body.places).toContainEqual({ id: NORTHSIDE, name: 'Northside', kind: 'NUCLEUS', locationId: NORTHSIDE_LOCATION, clusterName: CLUSTER });
+    expect(body.places).toContainEqual({ id: NUCLEUS_A, name: 'Nucleus A', kind: 'NUCLEUS', locationId: NUCLEUS_A_LOCATION, clusterName: CLUSTER });
   });
 
   test('Add person makes someone at one of the tutor\'s places, kept here only: then found, with the red dot', async () => {
     const [status, body] = await read(await addPerson(newPerson()));
     expect(status).toBe(200);
-    expect(body.details).toMatchObject({ firstName: 'Rae', individual: { firstName: 'Rae', familyName: 'Example', inSrp: false, place: { name: 'Northside' } } });
+    expect(body.details).toMatchObject({ firstName: 'Rae', individual: { firstName: 'Rae', familyName: 'Example', inSrp: false, place: { name: 'Nucleus A' } } });
     const found = await read(await people(get(`/api/activity/people?place=${HILLTOP}&q=rae%20example`)));
-    expect(found).toEqual([200, { people: [{ id: body.details.individual.id, name: 'Rae Example', place: 'Northside', homeNucleus: 'Northside', inSrp: false, ageCategory: null }] }]);
+    expect(found).toEqual([200, { people: [{ id: body.details.individual.id, name: 'Rae Example', place: 'Nucleus A', homeNucleus: 'Nucleus A', inSrp: false, ageCategory: null }] }]);
   });
 
   test('Add person: cluster-notebook\'s refusal comes back with its words and code, for the form to show by the field', async () => {
@@ -204,7 +204,7 @@ describe('the activity routes', () => {
   });
 
   test('a tutor completes or suspends their circle: it waits for SRP, and nothing else ends it meanwhile (#60)', async () => {
-    const end = (body: Record<string, unknown>) => change(post({ place: NORTHSIDE, activityId: 'made-up-oak-hill', endDate: '2026-12-20', ...body }));
+    const end = (body: Record<string, unknown>) => change(post({ place: NUCLEUS_A, activityId: 'made-up-oak-hill', endDate: '2026-12-20', ...body }));
     expect((await end({ action: 'complete', marks: [{ individualId: 'made-up-ana', completed: true }], addedBefore: [], next: null })).status).toBe(200);
     expect((await getCircleRosters('made-up-oak-hill')).changes.at(-1)).toMatchObject({ status: 'waiting', summary: expect.stringMatching(/^Complete /) });
     expect(await read(await end({ action: 'suspend' }))).toEqual([422, { problem: 'changePending' }]);
@@ -212,7 +212,7 @@ describe('the activity routes', () => {
     const next = { studyItem: 'Book 2', startDate: '2026-12-21', continuing: [] };
     expect((await end({ action: 'complete', marks: [], addedBefore: [], next })).status).toBe(400);
     expect((await end({ action: 'suspend', endDate: '20-12-2026' })).status).toBe(400);
-    expect(await read(await change(post({ place: NORTHSIDE, action: 'suspend', activityId: 'made-up-maple-court', endDate: '2026-12-20' }))))
+    expect(await read(await change(post({ place: NUCLEUS_A, action: 'suspend', activityId: 'made-up-maple-court', endDate: '2026-12-20' }))))
       .toEqual([403, { problem: 'forbidden' }]);
   });
 });

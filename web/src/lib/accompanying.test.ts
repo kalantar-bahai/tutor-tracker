@@ -4,7 +4,7 @@ import type { BookRef, CircleOverview } from './clusterNotebook/types';
 
 const book = (n: number, key = String(n)): BookRef => ({ key, number: n, title: `Title ${key}` });
 const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview => ({
-  id, title: id, place: 'Northside', placeId: 'north', startedOn: null, lastGatheringOn: null, completed: false, suspended: false,
+  id, title: id, place: 'Nucleus A', placeId: 'north', startedOn: null, lastGatheringOn: null, completed: false, suspended: false,
   book: book(1), unitNumber: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, ...more,
 });
 
@@ -48,7 +48,7 @@ test('filters: status, an exact place (not its neighborhoods), and a book, or on
 
 test('place matches: the places circles are grouped under, by every word typed, with their counts', () => {
   const circles = [circle('a'), circle('b'), circle('c', { place: 'Southside', placeId: 'south' }), circle('d', { place: 'Hilltop', placeId: 'hill' })];
-  expect(placeMatches(circles, 'side')).toEqual([{ id: 'north', name: 'Northside', count: 2 }, { id: 'south', name: 'Southside', count: 1 }]);
+  expect(placeMatches(circles, 'u')).toEqual([{ id: 'north', name: 'Nucleus A', count: 2 }, { id: 'south', name: 'Southside', count: 1 }]);
   expect(placeMatches(circles, 'HILL')).toEqual([{ id: 'hill', name: 'Hilltop', count: 1 }]);
   expect(placeMatches(circles, '  ')).toEqual([]);
 });
@@ -69,7 +69,7 @@ test('places alphabetical; in each, the oldest start first, no start date last, 
     circle('e', { startedOn: '2025-05-01', title: 'Aspen' }),
   ]);
   expect(groups.map(g => [g.place, g.circles.map(c => c.id)])).toEqual([
-    ['Northside', ['e', 'c', 'd', 'b']],
+    ['Nucleus A', ['e', 'c', 'd', 'b']],
     ['Southside', ['a']],
   ]);
 });

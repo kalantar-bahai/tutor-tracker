@@ -48,12 +48,12 @@ const viewer = (): Viewer => {
 const accompanies = () => viewer() !== 'tutor';
 
 /** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
-const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { Northside: 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
+const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { 'Nucleus A': 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
 const placeId = (name: string) => `made-up-place-${name.toLowerCase().replace(/\W+/g, '-')}`;
 /** The one made-up cluster, by name: where Add person makes someone. */
 const CLUSTER = 'Made-up Cluster';
 /** Where someone added at a place is placed: a locality itself, a nucleus's own neighbourhood. */
-const locationOf = (name: string) => (PLACE_KINDS[name] === 'locality' ? placeId(name) : `made-up-setting-${name.toLowerCase()}`);
+const locationOf = (name: string) => (PLACE_KINDS[name] === 'locality' ? placeId(name) : `made-up-setting-${name.toLowerCase().replace(/\W+/g, '-')}`);
 const placeOf = (name: string): CreatePlace =>
   ({ id: placeId(name), name, kind: PLACE_KINDS[name] ?? 'other', locationId: locationOf(name), clusterName: CLUSTER });
 
@@ -72,7 +72,7 @@ function createPlaces(): CreatePlace[] {
 function createAreas(places: CreatePlace[]): CreateArea[] {
   const at = (names: string[]) => names.flatMap(n => places.filter(p => p.name === n));
   return [
-    { id: 'made-up-area-north-valley', name: 'North Valley', places: at(['Eastgate', 'Northside', 'Hilltop']) },
+    { id: 'made-up-area-north-valley', name: 'North Valley', places: at(['Eastgate', 'Nucleus A', 'Hilltop']) },
     { id: 'made-up-area-cluster', name: 'Made-up Cluster Area', places: at(['Southside', 'Hilltop']) },
   ].filter(a => a.places.length > 0);
 }
@@ -98,11 +98,11 @@ const NAMES: Record<string, string> = {
 
 /** Where each made-up person is placed, and their age group, as the person search shows them. */
 const PLACED: Record<string, [string, AgeCategory]> = {
-  'made-up-ana': ['Northside', 'ADULT'], 'made-up-ben': ['Northside', 'YOUTH'], 'made-up-cara': ['Southside', 'ADULT'],
+  'made-up-ana': ['Nucleus A', 'ADULT'], 'made-up-ben': ['Nucleus A', 'YOUTH'], 'made-up-cara': ['Southside', 'ADULT'],
   'made-up-dev': ['Hilltop', 'YOUTH'], 'made-up-eli': ['Eastgate', 'ADULT'], 'made-up-fay': ['Southside', 'JUNIOR_YOUTH'],
-  'made-up-lee': ['Northside', 'ADULT'], 'made-up-kim': ['Hilltop', 'ADULT'], 'made-up-ola': ['Eastgate', 'ADULT'],
+  'made-up-lee': ['Nucleus A', 'ADULT'], 'made-up-kim': ['Hilltop', 'ADULT'], 'made-up-ola': ['Eastgate', 'ADULT'],
   'made-up-hal': ['Southside', 'ADULT'], 'made-up-ivy': ['Eastgate', 'YOUTH'], 'made-up-jo': ['Hilltop', 'ADULT'],
-  'made-up-nia': ['Northside', 'YOUTH'], 'made-up-ben-2': ['Hilltop', 'ADULT'], [ME]: ['Northside', 'ADULT'],
+  'made-up-nia': ['Nucleus A', 'YOUTH'], 'made-up-ben-2': ['Hilltop', 'ADULT'], [ME]: ['Nucleus A', 'ADULT'],
 };
 
 // Obviously fake: 555 numbers and example.com, which the commit checks let through.
@@ -154,7 +154,7 @@ const person = (circleId: string, personId: string, role: Member['role'] = 'part
   ({ key: `made-up-k-${circleId}-${personId}`, personId, name: NAMES[personId], role });
 
 const CIRCLES: StoredCircle[] = [
-  { id: 'made-up-riverside', title: 'Riverside Book 1', place: 'Northside', startedOn: '2026-10-20', bookKey: '1', unitNumber: null, completed: false, members: [
+  { id: 'made-up-riverside', title: 'Riverside Book 1', place: 'Nucleus A', startedOn: '2026-10-20', bookKey: '1', unitNumber: null, completed: false, members: [
     { ...person('riverside', ME, 'tutor'), joinedOn: '2026-10-20', joinedHow: 'APP' }, ...['made-up-ana', 'made-up-ben', 'made-up-cara', 'made-up-dev', 'made-up-eli', 'made-up-nia'].map(p => person('riverside', p)),
     // Added here, and maybe the Ben Sample SRP lists: the two stay apart.
     { ...person('riverside', 'made-up-ben-2'), possibleMatch: true },
@@ -163,7 +163,7 @@ const CIRCLES: StoredCircle[] = [
   ] },
   { id: 'made-up-oak-hill', title: 'Oak Hill Book 3 Unit 1', place: 'Hilltop', startedOn: '2026-05-02', bookKey: '3', unitNumber: 1, completed: false,
     members: [{ ...person('oak-hill', ME, 'tutor'), joinedOn: '2026-12-05', joinedHow: 'SRP_READ' }, ...['made-up-ana', 'made-up-cara', 'made-up-eli'].map(p => person('oak-hill', p))] },
-  { id: 'made-up-online', title: 'Online Book 10', place: 'Northside', startedOn: null, bookKey: '10', unitNumber: null, completed: false,
+  { id: 'made-up-online', title: 'Online Book 10', place: 'Nucleus A', startedOn: null, bookKey: '10', unitNumber: null, completed: false,
     members: [person('online', ME, 'tutor'), person('online', 'made-up-dev')] },
   // Another tutor's circle: its records show in Ana's progress, without a way to its gatherings.
   { id: 'made-up-maple-court', title: 'Maple Court Book 1', place: 'Southside', startedOn: '2025-09-14', bookKey: '1', unitNumber: null, completed: false,
@@ -186,14 +186,14 @@ const CIRCLES: StoredCircle[] = [
   // Circles Sam tutored before (#72): one with SRP's end date and one marked not completed; one with no end date
   // recorded. No gatherings were recorded here, so they count from SRP's records.
   // SRP holds Linden's end only to the month (cn #657): given as the 1st, shown as "May 2025".
-  { id: 'made-up-linden', title: 'Linden Book 3 Unit 2', place: 'Northside', startedOn: '2025-02-02', bookKey: '3', unitNumber: 2, completed: true,
+  { id: 'made-up-linden', title: 'Linden Book 3 Unit 2', place: 'Nucleus A', startedOn: '2025-02-02', bookKey: '3', unitNumber: 2, completed: true,
     completedOn: '2025-05-01', completedOnPrecision: 'MONTH', members: [person('linden', ME, 'tutor'), person('linden', 'made-up-ana'), person('linden', 'made-up-ben'),
       { ...person('linden', 'made-up-cara'), marked: false }] },
   // Ended ten days ago (#101): its past tutor keeps its gatherings for 30 days after.
   { id: 'made-up-aspen', title: 'Aspen Book 1', place: 'Southside', startedOn: '2024-09-01', bookKey: '1', unitNumber: null, completed: true, completedOn: daysAgo(10),
     members: [person('aspen', ME, 'tutor'), person('aspen', 'made-up-dev'), person('aspen', 'made-up-eli')] },
   // Suspended (#103, cn #703): stopped before Book 1 was done; Sam took part, no one completed it.
-  { id: 'made-up-maple', title: 'Maple Book 1', place: 'Northside', startedOn: '2026-02-08', bookKey: '1', unitNumber: null, completed: true, suspended: true,
+  { id: 'made-up-maple', title: 'Maple Book 1', place: 'Nucleus A', startedOn: '2026-02-08', bookKey: '1', unitNumber: null, completed: true, suspended: true,
     completedOn: '2026-04-12', members: [person('maple', 'made-up-kim', 'tutor'), { ...person('maple', ME), marked: false }, { ...person('maple', 'made-up-jo'), marked: false }] },
   // Sam's Book 2, in three short camps of one unit each; the last is under way.
   { id: 'made-up-camp-1', title: 'Summer Camp Book 2 Unit 1', place: 'Southside', startedOn: '2026-06-12', bookKey: '2', unitNumber: 1, completed: true,
@@ -207,7 +207,7 @@ const CIRCLES: StoredCircle[] = [
   { id: 'made-up-grade-2', title: 'Hilltop Grade 2', place: 'Hilltop', startedOn: '2026-09-05', bookKey: '3-BR1', unitNumber: null, completed: false,
     members: [person('grade-2', 'made-up-ola', 'tutor'), { ...person('grade-2', ME), left: true, joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: '2026-11-03', leftHow: 'SRP_READ' }, person('grade-2', 'made-up-hal')] },
   // Its study item matches no book in the book list.
-  { id: 'made-up-reading', title: 'Northside Reading Group', place: 'Northside', startedOn: '2026-08-30', bookKey: 'none', unitNumber: null,
+  { id: 'made-up-reading', title: 'Nucleus A Reading Group', place: 'Nucleus A', startedOn: '2026-08-30', bookKey: 'none', unitNumber: null,
     completed: false, members: [person('reading', 'made-up-ola', 'tutor'), person('reading', 'made-up-ivy')] },
 ];
 

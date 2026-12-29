@@ -12,7 +12,7 @@ const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en"
 afterEach(cleanup);
 
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
-  id, title: id, completed: true, suspended: false, book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null, place: 'Northside', placeId: 'n',
+  id, title: id, completed: true, suspended: false, book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null, place: 'Nucleus A', placeId: 'n',
   startedOn: '2025-02-02', tutors: [], participantCount: 3, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'tutor', current: false,
   completedOn: '2025-05-18', startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: 6, participantsOnLastBook: 8, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
@@ -35,10 +35,10 @@ describe('circles I tutored before (#72)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const [linden, aspen] = screen.getAllByRole('link');
     expect(linden.getAttribute('href')).toBe('/circles/Linden%20Book%203');
-    expect(within(linden).getByText(/^Northside · Feb 2, 2025 – May 18, 2025/)).toBeTruthy();
+    expect(within(linden).getByText(/^Nucleus A · Feb 2, 2025 – May 18, 2025/)).toBeTruthy();
     expect(within(linden).getByText('6 of 8 completed')).toBeTruthy();
     // No end date in SRP: said, never made up; no counts: no count line.
-    expect(within(aspen).getByText(/^Northside · Started Feb 2, 2025 · date not recorded/)).toBeTruthy();
+    expect(within(aspen).getByText(/^Nucleus A · Started Feb 2, 2025 · date not recorded/)).toBeTruthy();
     expect(within(aspen).queryByText(/completed$/)).toBeNull();
   });
 
@@ -46,7 +46,7 @@ describe('circles I tutored before (#72)', () => {
     show(<PastCircles circles={[circle('Maple Book 1', { suspended: true, participantsCompleted: 0 })]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Circles I tutored before (1)' }));
     const maple = screen.getByRole('link');
-    expect(within(maple).getByText(/^Northside · Feb 2, 2025 – May 18, 2025 · Suspended/)).toBeTruthy();
+    expect(within(maple).getByText(/^Nucleus A · Feb 2, 2025 – May 18, 2025 · Suspended/)).toBeTruthy();
     expect(within(maple).queryByText(/completed$/)).toBeNull();
   });
 
@@ -106,9 +106,9 @@ describe("a book's circles and records in one list (#72 A2)", () => {
     ] };
     show(<BookHistory circles={[circle('linden')]} book={book} />);
     const [linden, unseen] = screen.getAllByRole('listitem');
-    expect(linden.textContent).toBe('🎓Facilitator · linden, NorthsideBook 1 · Reflections · Feb 2, 2025 → May 18, 2025 (completed)6 of 8 completed');
+    expect(linden.textContent).toBe('🎓Facilitator · linden, Nucleus ABook 1 · Reflections · Feb 2, 2025 → May 18, 2025 (completed)6 of 8 completed');
     // It opens (#87) to that circle's sections and a link to the circle.
-    fireEvent.click(within(linden).getByRole('button', { name: 'Facilitator · linden, Northside' }));
+    fireEvent.click(within(linden).getByRole('button', { name: 'Facilitator · linden, Nucleus A' }));
     expect(within(linden).getByRole('link', { name: 'Open linden ›' }).getAttribute('href')).toBe('/circles/linden?from=study&book=1');
     expect(unseen.textContent).toBe('📖Participant · Study circleBook 1 · Reflectionskept here only, not in SRP');
     expect(within(unseen).queryByRole('button')).toBeNull();
@@ -130,7 +130,7 @@ describe('dates as precisely as SRP holds them (cn #657)', () => {
   test('a month is "May 2025", a year "2025", never a day; null shows the date as it is', () => {
     show(<PastCircles circles={[circle('Linden', { completedOn: '2025-05-01', completedOnPrecision: 'MONTH', startedOnPrecision: 'YEAR' })]} />);
     fireEvent.click(screen.getByRole('button', { name: /^Circles I tutored before/ }));
-    expect(screen.getByText(/^Northside · 2025 – May 2025/)).toBeTruthy();
+    expect(screen.getByText(/^Nucleus A · 2025 – May 2025/)).toBeTruthy();
     cleanup();
     const section: MyStudySection = { id: 's', unitNumber: 1, unitTitle: null, number: 1, retired: false, studied: true, occasions: [], fromRecords: true, facilitated: true, facilitatedFromRecords: true,
       records: [rec('Linden', 'tutor', '2025-05-01', { endedOnPrecision: 'MONTH' })] };
@@ -240,12 +240,12 @@ describe('a book history circle row (#94)', () => {
   const book: MyStudyBook = { book: { key: '1', number: 1, title: 'R' }, sections: [], records: [] };
 
   test('its place once, when the title already names it', () => {
-    show(<BookHistory circles={[circle('c', { title: 'Book 1, Chapelboro - 12', place: 'Chapelboro - 12', role: 'tutor' })]} book={book} />);
+    show(<BookHistory circles={[circle('c', { title: 'Book 1, Locality B - 12', place: 'Locality B - 12', role: 'tutor' })]} book={book} />);
     const title = screen.getByRole('button', { name: /Facilitator/ }).textContent;
-    expect(title).toBe('Facilitator · Book 1, Chapelboro - 12');
+    expect(title).toBe('Facilitator · Book 1, Locality B - 12');
     cleanup();
-    show(<BookHistory circles={[circle('c', { title: 'Maple', place: 'Northside' })]} book={book} />);
-    expect(screen.getByRole('button', { name: /Maple/ }).textContent).toContain('Maple, Northside');
+    show(<BookHistory circles={[circle('c', { title: 'Maple', place: 'Nucleus A' })]} book={book} />);
+    expect(screen.getByRole('button', { name: /Maple/ }).textContent).toContain('Maple, Nucleus A');
   });
 
   test('a whole book\'s row heads each unit, numbered as the Sections card numbers them (#109)', () => {

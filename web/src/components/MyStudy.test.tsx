@@ -22,7 +22,7 @@ const studyBook = (key: string, studied: boolean[], number?: number): MyStudyBoo
   sections: studied.map((s, i) => ({ id: `${key}-${i + 1}`, unitNumber: 1, unitTitle: null, number: i + 1, retired: false, studied: s, occasions: [], facilitated: false, facilitatedFromRecords: false, fromRecords: false, records: [] })),
 });
 const circle = (id: string, more: Partial<MyStudyCircle> = {}): MyStudyCircle => ({
-  id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Northside', placeId: 'n', startedOn: null, tutors: [],
+  id, title: id, completed: false, suspended: false, book: book('2'), unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [],
   participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, role: 'participant', current: true, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null, joinedOn: null, joinedHow: null, leftOn: null, leftHow: null, ...more,
 });
 

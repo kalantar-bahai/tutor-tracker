@@ -17,6 +17,9 @@ Running the app: [README.md](README.md).
 - Commit subjects are `area: what changed`, with a body saying why.
 - No credentials or personal data (names, emails, phones, addresses, SRP identifiers) in code,
   tests, commits, issues or pull requests. Use obviously made-up values.
+- No real place names (cluster, locality, neighborhood) in any repository text: files, commits, issues,
+  pull requests and comments (owner's Q299, Q302). Use placeholders such as "Locality A" or "Nucleus B".
+  No check catches them, and no list of them is kept anywhere, so read your diff.
 - The pre-commit hooks (`.pre-commit-config.yaml`) and CI (`.github/workflows/vetting.yml`) catch
   secrets (gitleaks) and emails, phone numbers and uuids (`bin/check_pii.py`), in added lines and
   commit messages. They do not catch names or addresses, so read your diff. Never bypass the hooks.
