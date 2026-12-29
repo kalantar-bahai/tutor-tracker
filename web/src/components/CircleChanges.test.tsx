@@ -12,6 +12,8 @@ vi.mock('@/app/actions', () => ({ dismissCircleCreateAction: vi.fn() }));
 import Card from './Card';
 import { AddPerson, CircleChangeRows, CircleChanging, EndCircle } from './CircleChanges';
 import { CircleRoster } from './CircleView';
+import { withWaiting } from '@/lib/waitingRoster';
+import { ALREADY_SENDING_TEXT, type WaitingChange } from '@kalantar-bahai/activity-ui';
 
 type Person = ActivityRoster['people'][number];
 const person = (individualId: string | null, firstName: string, more: Partial<Person> = {}): Person => ({
@@ -28,7 +30,7 @@ const ending = (more: Partial<Ending> = {}): Ending => ({
   changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], pendingChanges: [], ...more,
 });
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
-  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], tutors, participants, ending: ending(), ...more,
+  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], waiting: [], tutors, participants, ending: ending(), ...more,
 });
 // The circle page's own roster (getCircle), the same people as the rosters above.
 const member = (displayName: string, individualId: string | null, role: CircleMember['role'], more: Partial<CircleMember> = {}): CircleMember =>
@@ -51,8 +53,8 @@ const show = (c = circle()) => render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
     <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster" guide={GUIDE}>
       <CircleChangeRows />
-      <Card title="Tutors" action={<AddPerson role="FACILITATOR" />}><CircleRoster circle={page} role="tutor" /></Card>
-      <Card title="Participants" action={<AddPerson role="PARTICIPANT" />}><CircleRoster circle={page} role="participant" /></Card>
+      <Card title="Tutors" action={<AddPerson role="FACILITATOR" />}><CircleRoster circle={{ ...page, roster: withWaiting(page.roster, c) }} role="tutor" /></Card>
+      <Card title="Participants" action={<AddPerson role="PARTICIPANT" />}><CircleRoster circle={{ ...page, roster: withWaiting(page.roster, c) }} role="participant" /></Card>
       <EndCircle />
     </CircleChanging>
   </NextIntlClientProvider>,
@@ -205,6 +207,41 @@ describe("changing a circle's people on its page (#59)", () => {
     );
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.getByText('Ana Example')).toBeTruthy();
+  });
+
+  // cluster-notebook's waiting change (#122): an add or removal of one person.
+  const waiting = (id: string, kind: 'ADD_PERSON' | 'REMOVE_PERSON', individualId: string, name: string, role: 'FACILITATOR' | 'PARTICIPANT', status = 'PENDING'): WaitingChange => ({
+    id, kind, status, requestedAt: `2026-12-29T1${id.length}:00:00Z`, endDate: null, item: null, next: null,
+    people: [{ individualId, name, role, completed: null, continues: null }],
+  });
+  const rows = (name: string) => within(screen.getByRole('heading', { level: 2, name }).closest('section')!).getAllByRole('listitem').map(li => li.textContent);
+
+  test('a waiting add shows on its roster at once, with no mark; its "−" takes it back before it is sent (#122)', async () => {
+    show(circle({ waiting: [waiting('w1', 'ADD_PERSON', 'jo', 'Jo Example', 'PARTICIPANT'), waiting('w22', 'ADD_PERSON', 'bo', 'Bo Example', 'FACILITATOR')] }));
+    // Last in its role, with its "−" ("−" ends a row that has one; "›" one that opens a progress page).
+    expect(rows('Participants').slice(0, 4)).toEqual(['Ana Example ›−', 'Nia Example−', 'Gus Examplenot in the cluster’s records yet', 'Jo Example−']);
+    expect(rows('Tutors')).toEqual(['Sam Example−', 'Lee Example', 'Bo Example−']);
+    expect(screen.queryByRole('status')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Remove Jo Example/ })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'cancel', changeId: 'w1' }]);
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  test('once it is being sent, no "−"; too late to take back, it says so and reads the page again', async () => {
+    show(circle({ waiting: [waiting('w1', 'ADD_PERSON', 'jo', 'Jo Example', 'PARTICIPANT', 'SENDING'), waiting('w22', 'ADD_PERSON', 'bo', 'Bo Example', 'PARTICIPANT')] }));
+    expect(screen.queryByRole('button', { name: /^Remove Jo Example/ })).toBeNull();
+    fetchMock.mockImplementation(() => json({ problem: 'alreadySending' }, 409));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Remove Bo Example/ })));
+    expect(screen.getByRole('alert').textContent).toBe(ALREADY_SENDING_TEXT);
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  test('a waiting removal takes them off the roster at once; a refused one is listed, to dismiss', () => {
+    show(circle({ waiting: [waiting('w1', 'REMOVE_PERSON', 'ana', 'Ana Example', 'PARTICIPANT'), waiting('w22', 'REMOVE_PERSON', 'lee', 'Lee Example', 'FACILITATOR', 'REFUSED')],
+      changes: [{ id: 'w22', status: 'refused', summary: 'Remove Lee Example' }] }));
+    expect(rows('Participants').some(r => r?.startsWith('Ana'))).toBe(false);
+    expect(rows('Tutors')).toEqual(['Sam Example−', 'Lee Example']);
+    expect(screen.getByText('SRP refused “Remove Lee Example”. It was undone.')).toBeTruthy();
   });
 
   test('changes waiting for SRP show above the roster; refused and failed ones in full sentences, with Dismiss', () => {

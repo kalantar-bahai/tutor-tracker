@@ -8,6 +8,7 @@ import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, Gathering
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
 import { getCircle, getCircleRosters } from '@/lib/clusterNotebook';
+import { withWaiting } from '@/lib/waitingRoster';
 import { load } from '@/lib/problem';
 import { bookHref } from '@/components/MyStudy';
 import { requireSignedIn } from '@/lib/session';
@@ -25,6 +26,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   // Who may be taken off, and the changes waiting for SRP (#59): only for whoever may change who is on it. If they
   // can't be read, the page still shows, without changing anyone.
   const rosters = circle.canChangePeople ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
+  // Its roster as shown: each add or removal still waiting for SRP drawn on it (#122), as nucleus-assistant draws them.
+  const shown = { ...circle, roster: withWaiting(circle.roster, rosters) };
   const page = (
     <>
       {/* Back to where it was opened: the Accompanying lists, a book of My study (#101), else My circles. */}
@@ -49,10 +52,10 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         <CircleChangeRows />
         {/* Two cards, as nucleus-assistant's activity page (#64), in the activity screens' words. */}
         <Card title={facilitatorWords('sc').Many} action={<AddPerson role="FACILITATOR" />}>
-          <CircleRoster circle={circle} role="tutor" />
+          <CircleRoster circle={shown} role="tutor" />
         </Card>
         <Card title={participantWords('sc').Many} action={<AddPerson role="PARTICIPANT" />}>
-          <CircleRoster circle={circle} role="participant" />
+          <CircleRoster circle={shown} role="participant" />
         </Card>
         {/* Never Complete or Suspend on a circle that has ended (#101), whatever it is offered. */}
         {!circle.completed && <EndCircle />}

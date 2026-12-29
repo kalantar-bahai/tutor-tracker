@@ -1,5 +1,5 @@
 import { parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
-import { changeCirclePerson, endCircle, getCircleStarts, startCircle } from '@/lib/clusterNotebook';
+import { cancelCircleChange, changeCirclePerson, endCircle, getCircleStarts, startCircle } from '@/lib/clusterNotebook';
 import { answer, badRequest, crossSite } from '@/lib/activityRoutes';
 
 /** The most people one new circle names: well above any real circle, to keep a request small. */
@@ -8,7 +8,7 @@ const MAX_PEOPLE = 100;
 const MAX_TEXT = 200;
 
 // One change from the activity screens, from a page on a place (by id): a new study circle (#42 step 1), or someone
-// added to a circle or taken off it (step 2), or a circle completed or suspended (#60). cluster-notebook decides whether
+// added to a circle or taken off it (step 2), a waiting add taken back (#122), or a circle completed or suspended (#60). cluster-notebook decides whether
 // the caller may.
 export async function POST(request: Request) {
   const refused = crossSite(request);
@@ -25,6 +25,14 @@ export async function POST(request: Request) {
       { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending' });
   }
   if (change.action === 'complete' || change.action === 'suspend') return end(change);
+  // A waiting add's "−" (#122): taken back before it is sent; once sending, cluster-notebook refuses it.
+  if (change.action === 'cancel') {
+    if (change.changeId.length > MAX_TEXT) return badRequest();
+    return answer('cancelCircleChange', async () => {
+      await cancelCircleChange(change.changeId);
+      return { change: { id: change.changeId } };
+    }, { ALREADY_SENDING: 'alreadySending', NOT_FOUND: 'notOn' });
+  }
   return badRequest();
 }
 

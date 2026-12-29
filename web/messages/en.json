@@ -272,6 +272,7 @@
     "alreadyOn": "They’re already on this circle.",
     "notOn": "They’re no longer on this circle. Reload to see who is on it now.",
     "changePending": "Another change to this circle is still being sent to SRP. Try again once it’s done.",
+    "alreadySending": "Already sent to SRP, so it can't be taken back now. The − comes back shortly.",
     "circleEnded": "This circle has already ended.",
     "badEndDate": "That date can’t be used: it is in the future, or before the circle began.",
     "notYetAvailable": "This can’t be sent to SRP yet. Try again later, or ask your coordinator.",

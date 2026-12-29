@@ -9,6 +9,7 @@ import { GET as createPlaces } from './create-places/route';
 import { POST as change } from './changes/route';
 import { GET as studyItems } from './study-items/route';
 import { getCircleRosters, getCircleStarts } from '@/lib/clusterNotebook';
+import { SENDING_AFTER_MS } from '@/lib/clusterNotebook/madeUp';
 
 // The activity routes on made-up data: cluster-notebook's answers decide, the routes pass them on (#42).
 
@@ -111,11 +112,26 @@ describe('the activity routes', () => {
     const [status, body] = await read(await change(post({ ...at, action: 'add', individualId: 'made-up-jo', role: 'PARTICIPANT' })));
     expect(status).toBe(200);
     expect(await read(await change(post({ ...at, action: 'remove', individualId: 'made-up-ana', role: 'PARTICIPANT' })))).toEqual([200, expect.anything()]);
-    const { changes } = await getCircleRosters('made-up-riverside');
-    expect(changes.slice(-2).map(c => [c.status, c.summary])).toEqual([
-      ['waiting', 'Add Jo Placeholder to Riverside Book 1'], ['waiting', 'Remove Ana Example from Riverside Book 1'],
+    // Both drawn on the roster (#122), not listed: the add can still be taken back.
+    const { changes, waiting } = await getCircleRosters('made-up-riverside');
+    expect(changes.map(c => c.status)).toEqual(['refused']);
+    expect(waiting.map(c => [c.kind, c.status, c.people[0].individualId, c.people[0].role])).toEqual([
+      ['ADD_PERSON', 'PENDING', 'made-up-jo', 'PARTICIPANT'], ['REMOVE_PERSON', 'PENDING', 'made-up-ana', 'PARTICIPANT'],
     ]);
-    expect(changes.at(-2)!.id).toBe(body.change.id);
+    expect(waiting[0].id).toBe(body.change.id);
+  });
+
+  test('a waiting add is taken back while PENDING; once SENDING, cluster-notebook refuses it (#122)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const at = { place: NUCLEUS_A, activityId: 'made-up-riverside' };
+    const [, first] = await read(await change(post({ ...at, action: 'add', individualId: 'made-up-jo', role: 'PARTICIPANT' })));
+    expect(await read(await change(post({ place: NUCLEUS_A, action: 'cancel', changeId: first.change.id })))).toEqual([200, expect.anything()]);
+    expect((await getCircleRosters('made-up-riverside')).waiting.some(c => c.id === first.change.id)).toBe(false);
+    const [, second] = await read(await change(post({ ...at, action: 'add', individualId: 'made-up-jo', role: 'PARTICIPANT' })));
+    vi.setSystemTime(Date.now() + SENDING_AFTER_MS);
+    expect((await getCircleRosters('made-up-riverside')).waiting.find(c => c.id === second.change.id)?.status).toBe('SENDING');
+    expect(await read(await change(post({ place: NUCLEUS_A, action: 'cancel', changeId: second.change.id })))).toEqual([422, { problem: 'alreadySending' }]);
+    vi.useRealTimers();
   });
 
   test("cluster-notebook's refusals of a person change: another's or a completed circle, already on, no longer on", async () => {

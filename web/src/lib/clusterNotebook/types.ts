@@ -1,4 +1,4 @@
-import type { DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
 
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
@@ -138,7 +138,10 @@ export interface CircleRosters {
   canAdd: boolean;
   /** Someone the cluster has no record of may be added with Add person (kept here only until SRP has them). */
   canAddNew: boolean;
+  /** Changes refused or failed until dismissed, and an ending still waiting for SRP (#122: waiting adds and removes are drawn on the roster instead). */
   changes: CircleChange[];
+  /** cluster-notebook's waiting changes as activity-ui draws them on the roster (#122, activity-ui #58). */
+  waiting: WaitingChange[];
   /** What the ending screens read (#60): its book in progress and its rosters, changeKinds and pending changes. */
   ending: EndingActivity;
 }
@@ -483,6 +486,8 @@ export interface TutorData {
   getCircleRosters(id: string): Promise<CircleRosters>;
   /** Asks to add someone to a circle or take them off; cluster-notebook sends it to SRP. Returns the change's id. */
   changeCirclePerson(change: PersonChange): Promise<{ id: string }>;
+  /** Takes back a change not yet sent to SRP (a waiting add's "−", #122); refused ALREADY_SENDING once it is being sent. */
+  cancelCircleChange(id: string): Promise<void>;
   /** Asks for the circle to be completed or suspended; it waits for SRP. */
   endCircle(ending: CircleEnding): Promise<{ id: string }>;
   /** The person form for someone not made yet in `cluster` (by name). */

@@ -1,5 +1,5 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
-import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, PersonDetails, WaitingChange } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note, StudySummary,
   CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, StudyRecord, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
@@ -82,7 +82,7 @@ const STUDY_ITEM = `name startDate facilitators { ${ROSTER} } participants { ${R
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
     id title completed changeKinds canAddPeopleNotInSrp facilitators { ${ROSTER} } participants { ${ROSTER} }
-    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary people { name keptHere } }
+    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary requestedAt endDate people { individualId name role completed continues keptHere } item { name startDate } next { name startDate } }
   }
 }`);
 
@@ -99,6 +99,10 @@ const ADD_CIRCLE_PERSON = gql('AddCirclePerson', `mutation AddCirclePerson($acti
   addActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
 
+const CANCEL_CHANGE = gql('CancelActivityChange', `mutation CancelActivityChange($changeId: String!) {
+  cancelActivityChange(changeId: $changeId) { id }
+}`);
+
 const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
   removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
@@ -109,7 +113,8 @@ interface ApiCircleRosters {
   facilitators: ActivityRoster; participants: ActivityRoster;
   currentStudyItem: ApiStudyItem | null; completedStudyItems: ApiStudyItem[];
   pendingChanges: {
-    id: string; kind: string; status: string; code: string | null; summary: string; people: { name: string | null; keptHere: boolean }[];
+    id: string; kind: string; status: string; code: string | null; summary: string; requestedAt: string; endDate: string | null;
+    people: (WaitingChange['people'][number] & { keptHere: boolean })[]; item: WaitingChange['item']; next: WaitingChange['next'];
   }[];
 }
 
@@ -121,10 +126,16 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
     changes: a.pendingChanges.flatMap(c => {
       const status = changeStatus(c.status, c.code);
       if (!status) return [];
+      // A waiting add or removal is drawn on the roster (#122); only a refused or failed one is listed, to dismiss.
+      if (status === 'waiting' && (c.kind === 'ADD_PERSON' || c.kind === 'REMOVE_PERSON')) return [];
       if (c.kind !== 'COMPLETE' && c.kind !== 'SUSPEND') return [{ id: c.id, status, summary: c.summary }];
       const keptHere = c.people.flatMap(p => (p.keptHere && p.name ? [p.name] : []));
       return [{ id: c.id, status, summary: c.summary, keptHere }];
     }),
+    waiting: a.pendingChanges.map(({ id, kind, status, requestedAt, endDate, people, item, next }) => ({
+      id, kind, status, requestedAt, endDate, item, next,
+      people: people.map(({ individualId, name, role, completed, continues }) => ({ individualId, name, role, completed, continues })),
+    })),
     ending: {
       // Only study circles are read here: the circle page's own.
       id: a.id, activityType: 'sc', completed: a.completed, canAddPeopleNotInSrp: a.canAddPeopleNotInSrp,
@@ -478,6 +489,10 @@ export const api: TutorData = {
     const variables = { activityId: circleId, individualId, role };
     if (action === 'add') return { id: (await request<{ addActivityPerson: { id: string } }>(ADD_CIRCLE_PERSON, variables)).addActivityPerson.id };
     return { id: (await request<{ removeActivityPerson: { id: string } }>(REMOVE_CIRCLE_PERSON, variables)).removeActivityPerson.id };
+  },
+
+  cancelCircleChange: async id => {
+    await request(CANCEL_CHANGE, { changeId: id });
   },
 
   endCircle: async ending => {
