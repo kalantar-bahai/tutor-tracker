@@ -1,10 +1,9 @@
-import { HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
+import { activityTopLine, HISTORY_WORDS } from '@kalantar-bahai/activity-ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
-import { RowConfirm, RowCurrent, RowRemove } from './CircleChanges';
 import EarlierGatherings from './EarlierGatherings';
 import { CircleFacts, useCompletedCount } from './MyStudy';
 import SectionCell from './SectionCell';
@@ -25,8 +24,9 @@ export function CircleGatherings({ circle }: { circle: Circle }) {
 }
 
 /**
- * What the circle studies and how many participants it has; then its facts as its row in My study shows them (#103):
- * place, its own dates, tutors, and "6 of 8 completed".
+ * Its top line (#135, owner's one roster): its start and state, as activity-ui says them ("Started …", or "… – ✓ Completed
+ * …"); what the circle studies and how many participants it has; then its place and tutors as its row in My study shows
+ * them (#103), and "6 of 8 completed".
  */
 export function CircleCovers({ circle }: { circle: Circle }) {
   const t = useTranslations('home');
@@ -34,8 +34,12 @@ export function CircleCovers({ circle }: { circle: Circle }) {
   const count = useCompletedCount()(circle.summary);
   return (
     <div className="flex flex-col gap-1">
+      <p className="text-[15px] font-semibold">{activityTopLine({
+        startDate: circle.summary.startedOn, endDate: circle.summary.completedOn, completed: circle.completed, suspended: circle.suspended,
+        startPrecision: circle.summary.startedOnPrecision, endPrecision: circle.summary.completedOnPrecision,
+      })}</p>
       <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant' && !m.possibleMatch).length })}</p>
-      <CircleFacts circle={circle.summary} />
+      <CircleFacts circle={circle.summary} dates={null} />
       {count && <span className="text-[13px] text-[#4a5568]">{count}</span>}
     </div>
   );
@@ -136,10 +140,6 @@ export function CircleRoster({ circle, role }: { circle: Circle; role: CircleMem
                 {progress && <span className="shrink-0 text-[13px] text-[#4a5568]">{progress}</span>}
               </div>
             )}
-            {/* A separate target from the row's link (#59): shown only where the caller may take them off. */}
-            <RowCurrent member={m} />
-            <RowRemove member={m} />
-            <RowConfirm member={m} />
           </li>
         );
       })}

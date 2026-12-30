@@ -1,4 +1,4 @@
-import type { ActivityDeleteImpact, DatePrecision, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
+import type { ActivityDeleteImpact, DatePrecision, DrawnStudyItem, EndingActivity, PersonDetails, PersonDetailsPatch, WaitingChange } from '@kalantar-bahai/activity-ui';
 
 // What the screens work with: cluster-notebook's answers (its #502), as api.ts maps them.
 
@@ -155,6 +155,11 @@ export interface CircleRosters {
   deleteImpact: ActivityDeleteImpact | null;
   /** What the ending screens read (#60): its book in progress and its rosters, changeKinds and pending changes. */
   ending: EndingActivity;
+  /** cluster-notebook's changeKinds: what the caller may change now (#135: the roster's checkboxes and bins). */
+  changeKinds: string[];
+  /** Its book in progress, and its books completed, each with its own rosters (#135: the rows a roster shows). */
+  currentStudyItem: DrawnStudyItem | null;
+  completedStudyItems: DrawnStudyItem[];
 }
 
 /**
@@ -166,7 +171,9 @@ export type CircleEdit =
   | { action: 'endedAdd'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT'; completed: boolean | null }
   | { action: 'endedRemove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' }
   | { action: 'endedCurrent'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT'; current: boolean }
-  | { action: 'dates'; circleId: string; startDate: string | null; endDate: string | null };
+  | { action: 'dates'; circleId: string; startDate: string | null; endDate: string | null }
+  /** A participant's Completed mark on its book (#135, cn's CORRECT): the book by name, and its start. */
+  | { action: 'correct'; circleId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean };
 
 export type PersonChange = { action: 'add' | 'remove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
 

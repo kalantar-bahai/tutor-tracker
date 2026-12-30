@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
 import { facilitatorWords, participantWords } from '@kalantar-bahai/activity-ui';
-import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EditDates, EndCircle } from '@/components/CircleChanges';
+import { AddPerson, CircleChangeRows, CircleChanging, CircleRosterRows, DeleteCircle, EditDates, EndCircle } from '@/components/CircleChanges';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
@@ -34,6 +34,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
     ? { ...circle.summary, startedOn: dated.startDate, completedOn: dated.endDate, startedOnPrecision: null, completedOnPrecision: null }
     : circle.summary;
   const shown = { ...circle, summary, roster: withWaiting(circle.roster, rosters) };
+  // The book's sections each person's count is of.
+  const total = circle.sections.filter(s => !s.retired).length;
   const page = (
     <>
       {/* Back to where it was opened: the Accompanying lists, a book of My study (#101), else My circles. */}
@@ -59,10 +61,10 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
         <CircleChangeRows />
         {/* Two cards, as nucleus-assistant's activity page (#64), in the activity screens' words. */}
         <Card title={facilitatorWords('sc').Many} action={<AddPerson role="FACILITATOR" />}>
-          <CircleRoster circle={shown} role="tutor" />
+          <CircleRosterRows role="FACILITATOR" members={shown.roster} total={total}><CircleRoster circle={shown} role="tutor" /></CircleRosterRows>
         </Card>
         <Card title={participantWords('sc').Many} action={<AddPerson role="PARTICIPANT" />}>
-          <CircleRoster circle={shown} role="participant" />
+          <CircleRosterRows role="PARTICIPANT" members={shown.roster} total={total}><CircleRoster circle={shown} role="participant" /></CircleRosterRows>
         </Card>
         {/* Never Complete or Suspend on a circle that has ended (#101), whatever it is offered. */}
         {!circle.completed && <EndCircle />}
@@ -78,7 +80,7 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   if (!rosters) return page;
   // The completion guide: each participant's sections of this book, as the roster card counts them.
   const guide = {
-    total: circle.sections.filter(s => !s.retired).length,
+    total,
     people: circle.roster.filter(m => m.role === 'participant').map(m => ({ key: m.attendeeKey, name: m.displayName, inSrp: m.inSrp, possibleMatch: m.possibleMatch, studied: m.studiedCount })),
   };
   return <CircleChanging rosters={rosters} placeId={circle.place.id} clusterName={circle.place.clusterName} guide={guide}>{page}</CircleChanging>;

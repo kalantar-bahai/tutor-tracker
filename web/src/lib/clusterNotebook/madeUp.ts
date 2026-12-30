@@ -52,7 +52,7 @@ const deletes = () => accompanies();
 /** Whether Sam may edit a circle (cn #764: an Administrator, or a CSO, CIC or CIC collaborator of its area): the same. */
 const edits = () => accompanies();
 /** The edits cluster-notebook offers on an ended circle, and on an open one (#130). */
-const ENDED_EDITS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES'];
+const ENDED_EDITS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
 const OPEN_EDITS = ['ACTIVITY_DATES'];
 
 /** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
@@ -279,7 +279,7 @@ function initialStore() {
     // Who an add or removal names, and when it was asked for (cluster-notebook's people and requestedAt), by its id (#122).
     changeWho: {} as Record<string, { individualId: string; name: string; role: 'FACILITATOR' | 'PARTICIPANT'; requestedAt: string }>,
     // What an edit of a circle asks for (#130), as cluster-notebook's ActivityChange says it, by its id.
-    changeAsked: {} as Record<string, Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate' | 'items'>>,
+    changeAsked: {} as Record<string, Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate' | 'items'> & { item?: WaitingChange['item'] }>,
     // People Sam added with Add person: kept here only, so SRP doesn't have them (the red dot).
     madePeople: [] as { id: string; name: string; place: string }[],
     // Sam's own notes on sections, which only Sam sees.
@@ -727,8 +727,9 @@ export const madeUp: TutorData = {
     const c = find(visibleCircles(), circle => circle.id === id && (isMine(circle) || edits()));
     const ended = !!c.completed;
     const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'] : []), ...(edits() ? (ended ? ENDED_EDITS : OPEN_EDITS) : [])];
-    const roster = (role: Member['role']): ActivityRoster => {
-      const people = rosterOf(c).filter(m => m.role === role).map(m => {
+    // The activity's own lists hold who is on it now; its book's keep whoever stopped coming, current false (#135).
+    const roster = (role: Member['role'], members = rosterOf(c)): ActivityRoster => {
+      const people = members.filter(m => m.role === role).map(m => {
         const [firstName, ...rest] = m.name.split(' ');
         return {
           individualId: m.personId, firstName, familyName: rest.join(' ') || null, coFacilitator: null, completed: completedMark(c, m), current: !m.left,
@@ -745,10 +746,14 @@ export const madeUp: TutorData = {
     const gatherings = gatheringsOf(id);
     const deleting = changes.some(ch => ch.status === 'waiting' && store.changeKinds[ch.id] === 'DELETE');
     const kindOf = (ch: CircleChange) => store.changeKinds[ch.id] ?? 'ADD_PERSON';
-    const book = { name: `Book ${c.bookKey}`, startDate: c.startedOn, endDate: c.completedOn ?? null, facilitators: tutors, participants };
+    const book = {
+      name: `Book ${c.bookKey}`, shortName: null, title: null, startDate: c.startedOn, endDate: c.completedOn ?? null, completed: ended,
+      completedCount: participants.people.filter(p => p.completed).length, facilitators: roster('tutor', c.members), participants: roster('participant', c.members),
+    };
     return {
       id, title: c.title, tutors, participants, canAdd: changeKinds.includes('ADD_PERSON'), canAddNew: true,
       completed: ended, startDate: c.startedOn, endDate: c.completedOn ?? null,
+      changeKinds, currentStudyItem: ended ? null : book, completedStudyItems: ended ? [book] : [],
       canDelete: deletes() && isMine(c) && !deleting,
       deleteImpact: deletes() ? { gatherings: gatherings.length, gatheringNotes: gatherings.filter(g => g.note).length, tutorNotes: null } : null,
       // As cluster-notebook's circleRosters: a waiting add, removal or edit is drawn on the page, not listed (#122, #130).
@@ -784,7 +789,7 @@ export const madeUp: TutorData = {
     const ended = !!c.completed;
     if ((store.changes[c.id] ?? []).some(ch => ch.status === 'waiting')) throw refused('CHANGE_PENDING');
     const requestedAt = new Date().toISOString();
-    let summary: string, kind: string, asked: Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate' | 'items'>;
+    let summary: string, kind: string, asked: Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate' | 'items'> & { item?: WaitingChange['item'] };
     if (edit.action === 'dates') {
       if (edit.endDate !== null && !ended) throw refused('ACTIVITY_NOT_COMPLETED');
       const start = edit.startDate ?? c.startedOn, end = edit.endDate ?? c.completedOn ?? null;
@@ -794,6 +799,21 @@ export const madeUp: TutorData = {
       kind = 'ACTIVITY_DATES';
       summary = `Change the dates of ${c.title}`;
       asked = { requestedAt, people: [], startDate: edit.startDate, endDate: edit.endDate };
+    } else if (edit.action === 'correct') {
+      // A participant's Completed mark on its book (#135, cn's CORRECT).
+      if (!ended) throw refused('ACTIVITY_NOT_COMPLETED');
+      if (edit.studyItem !== `Book ${c.bookKey}` || edit.itemStartDate !== c.startedOn) throw refused('NO_SUCH_ITEM');
+      if (!inSrp(edit.individualId)) throw refused('PERSON_NOT_IN_SRP');
+      const on = c.members.find(m => m.personId === edit.individualId && m.role === 'participant');
+      if (!on) throw refused('NOT_ON_ITEM');
+      if (completedMark(c, on) === edit.completed) throw refused('NO_CHANGE');
+      const name = nameOf(edit.individualId);
+      kind = 'CORRECT';
+      summary = `Mark ${name} ${edit.completed ? 'completed' : 'not completed'} on ${c.title}`;
+      asked = {
+        requestedAt, people: [{ individualId: edit.individualId, name, role: 'PARTICIPANT', completed: edit.completed, continues: null }], startDate: null, endDate: null,
+        item: { name: edit.studyItem, startDate: edit.itemStartDate },
+      };
     } else {
       if (!ended) throw refused('ACTIVITY_NOT_COMPLETED');
       if (!inSrp(edit.individualId)) throw refused('PERSON_NOT_IN_SRP');
