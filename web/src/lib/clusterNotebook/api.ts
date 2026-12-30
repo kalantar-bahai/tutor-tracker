@@ -78,7 +78,7 @@ const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!,
 }`);
 
 // A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
-const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total';
+const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent canDelete } others outsideRegion total';
 const STUDY_ITEM = `name shortName title startDate endDate completed completedCount facilitators { ${ROSTER} } participants { ${ROSTER} }`;
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
@@ -136,6 +136,10 @@ const CANCEL_CHANGE = gql('CancelActivityChange', `mutation CancelActivityChange
 
 const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
   removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
+}`);
+
+const DELETE_CIRCLE_PERSON = gql('DeleteCirclePerson', `mutation DeleteCirclePerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+  deletePersonFromActivity(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
 
 type ApiStudyItem = DrawnStudyItem;
@@ -330,7 +334,7 @@ const SET_MY_SECTION_NOTE = gql('SetMySectionNote', `mutation SetMySectionNote($
   setMySectionNote(sectionId: $sectionId, text: $text) { sectionId text updatedAt }
 }`);
 
-const SRP_CHECK = 'status requestedAt checkedAt retryAfter held queued unreadableRecords { count records { section listName reason studyItem } }';
+const SRP_CHECK = 'status requestedAt checkedAt retryAfter held queued waitingFor unreadableRecords { count records { section listName reason studyItem } }';
 const CHECK_MY_STUDY_IN_SRP = gql('CheckMyStudyInSrp', `mutation CheckMyStudyInSrp($id: ID) {
   checkMyStudyInSrp(individualId: $id) { ${SRP_CHECK} }
 }`);
@@ -531,6 +535,9 @@ export const api: TutorData = {
   changeCirclePerson: async ({ action, circleId, individualId, role }) => {
     const variables = { activityId: circleId, individualId, role };
     if (action === 'add') return { id: (await request<{ addActivityPerson: { id: string } }>(ADD_CIRCLE_PERSON, variables)).addActivityPerson.id };
+    if (action === 'deletePerson') {
+      return { id: (await request<{ deletePersonFromActivity: { id: string } }>(DELETE_CIRCLE_PERSON, variables)).deletePersonFromActivity.id };
+    }
     return { id: (await request<{ removeActivityPerson: { id: string } }>(REMOVE_CIRCLE_PERSON, variables)).removeActivityPerson.id };
   },
 

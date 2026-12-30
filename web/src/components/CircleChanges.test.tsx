@@ -18,7 +18,7 @@ import { activityDeleteLabel, activityDeleteNotice, ALREADY_SENDING_TEXT, binCon
 type Person = ActivityRoster['people'][number];
 const person = (individualId: string | null, firstName: string, more: Partial<Person> = {}): Person => ({
   individualId, firstName, familyName: 'Example', coFacilitator: null, completed: null, current: true, archivedAt: null, inSrp: true,
-  possibleMatch: false, canRemove: individualId !== null, canMarkCurrent: false, ...more,
+  possibleMatch: false, canRemove: individualId !== null, canMarkCurrent: false, canDelete: false, ...more,
 });
 const roster = (people: Person[], others = 0): ActivityRoster => ({ people, others, outsideRegion: 0, total: people.length + others });
 const tutors = roster([person('sam', 'Sam'), person('lee', 'Lee', { canRemove: false })]);
@@ -247,7 +247,7 @@ describe("changing a circle's people on its page (#59)", () => {
   });
 
   // cluster-notebook's waiting change (#122): an add or removal of one person.
-  const waiting = (id: string, kind: 'ADD_PERSON' | 'REMOVE_PERSON', individualId: string, name: string, role: 'FACILITATOR' | 'PARTICIPANT', status = 'PENDING'): WaitingChange => ({
+  const waiting = (id: string, kind: 'ADD_PERSON' | 'REMOVE_PERSON' | 'DELETE_PERSON', individualId: string, name: string, role: 'FACILITATOR' | 'PARTICIPANT', status = 'PENDING'): WaitingChange => ({
     id, kind, status, requestedAt: `2026-12-29T1${id.length}:00:00Z`, endDate: null, item: null, next: null,
     people: [{ individualId, name, role, completed: null, continues: null }],
   });
@@ -277,6 +277,42 @@ describe("changing a circle's people on its page (#59)", () => {
     expect(screen.getByText('Ana Example').closest('[data-unticked]')).toBeTruthy();
     expect(box('Lee Example current').checked).toBe(true);
     expect(screen.getByText('SRP refused “Remove Lee Example”. It was undone.')).toBeTruthy();
+  });
+
+  // The open bin (#140, Q69): where changeKinds has DELETE_PERSON, on whoever cluster-notebook's canDelete allows.
+  const deletable = (more: Partial<CircleRosters> = {}) => {
+    const may = (r: ActivityRoster) => roster(r.people.map(p => ({ ...p, canDelete: p.individualId !== null && p.individualId !== 'lee' })), r.others);
+    const e0 = ending();
+    const book = e0.currentStudyItem as DrawnStudyItem;
+    const e = ending({ changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'DELETE_PERSON'], currentStudyItem: { ...book, facilitators: may(book.facilitators as ActivityRoster), participants: may(book.participants as ActivityRoster) } });
+    return circle({ ending: e, tutors: may(tutors), participants: may(participants), ...more });
+  };
+
+  test("an open circle's bin (#140): only with DELETE_PERSON and canDelete; it asks once, then deletes them; Cancel sends nothing", async () => {
+    show(deletable());
+    expect(screen.getAllByRole('button', { name: /^Delete / }).map(b => b.getAttribute('aria-label'))).toEqual([
+      'Delete Sam Example', 'Delete Ana Example', 'Delete Nia Example', 'Delete Cara Example',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Ana Example' }));
+    const ask = screen.getByRole('group', { name: binConfirmText('Ana Example', 'sc') });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(posted()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Ana Example' }));
+    await act(async () => fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Delete' })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'deletePerson', activityId: 'c', individualId: 'ana', role: 'PARTICIPANT' }]);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("an open circle's bin: none without DELETE_PERSON, even where canDelete is set", () => {
+    show(deletable({ changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'] }));
+    expect(screen.queryAllByRole('button', { name: /^Delete / })).toEqual([]);
+  });
+
+  test("an open circle's bin on a waiting add takes it back at once, unasked; a waiting delete takes them off the roster", async () => {
+    show(deletable({ waiting: [waiting('w1', 'ADD_PERSON', 'jo', 'Jo Example', 'PARTICIPANT'), waiting('w22', 'DELETE_PERSON', 'nia', 'Nia Example', 'PARTICIPANT')] }));
+    expect(screen.queryByText('Nia Example')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete Jo Example' })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'cancel', changeId: 'w1' }]);
   });
 
   test('changes waiting for SRP show above the roster; refused and failed ones in full sentences, with Dismiss', () => {

@@ -14,7 +14,7 @@ import MyStudyCheck from './MyStudyCheck';
 // My study's own SRP check (Q35 B): one quiet line, and the page read again once when a check it waited for is done.
 
 const check = (more: Partial<MySrpCheck> = {}): MySrpCheck => ({
-  status: 'PENDING', requestedAt: '2026-12-26T12:00:00Z', checkedAt: null, retryAfter: null, held: null, queued: true, unreadableRecords: null, ...more,
+  status: 'PENDING', requestedAt: '2026-12-26T12:00:00Z', checkedAt: null, retryAfter: null, held: null, queued: true, waitingFor: null, unreadableRecords: null, ...more,
 });
 let answers: MySrpCheck[];
 const calls: string[] = [];
@@ -47,6 +47,17 @@ describe('MyStudyCheck', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     await settle(60_000);
     expect(calls).toHaveLength(3);
+  });
+
+  test("held by SRP's daily limit: activity-ui's words, and it isn't read again (#139)", async () => {
+    answers = [check({ waitingFor: 'SRP_DAILY_LIMIT' })];
+    show();
+    await settle();
+    expect(document.body.textContent).toContain("Today's limit is reached. Continues tomorrow.");
+    expect(screen.queryByText('Looking for additional records…')).toBeNull();
+    await settle(60_000);
+    expect(calls).toEqual(['POST /api/my-study/srp-check']);
+    expect(srpCheckState(check({ waitingFor: 'SRP_DAILY_LIMIT' })).waitingFor).toBe('SRP_DAILY_LIMIT');
   });
 
   test('already done (checked within the day): says when, and reads nothing again', async () => {

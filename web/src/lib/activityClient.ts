@@ -116,7 +116,9 @@ export function srpCheckState(c: MySrpCheck | null): NonNullable<SrpCheckAnswer[
   const none = !c?.status || c.held === 'NOT_IN_SRP';
   return {
     status: none ? 'NOT_FOUND' : c!.status!, requestedAt: c?.requestedAt ?? '', startedAt: c?.status === 'RUNNING' ? c.requestedAt : null,
-    checkedAt: c?.checkedAt ?? null, retryAfter: c?.retryAfter ?? null, error: none ? 'NOT_IN_SRP' : null, entries: [], books: [],
+    checkedAt: c?.checkedAt ?? null, retryAfter: c?.retryAfter ?? null,
+    // Held by SRP's daily limit (#139): activity-ui says so and reads it no more today (srpCheckHeld).
+    waitingFor: c?.waitingFor ?? null, error: none ? 'NOT_IN_SRP' : null, entries: [], books: [],
     // "1 record couldn't be read" (activity-ui #42; owner: tolerate and flag, never hide), and why where cluster-notebook
     // gives it: each named by SRP's label for it, else its list (coordinator, 2026-12-26).
     unreadableRecords: c?.unreadableRecords ? {
