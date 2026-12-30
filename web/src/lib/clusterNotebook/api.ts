@@ -82,7 +82,7 @@ const ROSTER = 'people { individualId firstName familyName coFacilitator complet
 const STUDY_ITEM = `name shortName title startDate endDate completed completedCount facilitators { ${ROSTER} } participants { ${ROSTER} }`;
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
-    id title completed startDate endDate changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes } facilitators { ${ROSTER} } participants { ${ROSTER} }
+    id title completed startDate endDate startDatePrecision endDatePrecision changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes } facilitators { ${ROSTER} } participants { ${ROSTER} }
     currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges {
       id kind status code summary requestedAt startDate endDate people { individualId name role completed continues keptHere current coFacilitator leaves }
       item { name startDate } next { name startDate } items { name startDate completed }
@@ -140,7 +140,8 @@ const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePer
 
 type ApiStudyItem = DrawnStudyItem;
 interface ApiCircleRosters {
-  id: string; title: string; completed: boolean; startDate: string | null; endDate: string | null; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
+  id: string; title: string; completed: boolean; startDate: string | null; endDate: string | null;
+  startDatePrecision: DatePrecision | null; endDatePrecision: DatePrecision | null; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
   canDelete: boolean; deleteImpact: { gatherings: number; gatheringNotes: number; tutorNotes: number | null } | null;
   facilitators: ActivityRoster; participants: ActivityRoster;
   currentStudyItem: ApiStudyItem | null; completedStudyItems: ApiStudyItem[];
@@ -159,6 +160,7 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
   return {
     id: a.id, title: a.title, tutors: a.facilitators, participants: a.participants, canAdd: a.changeKinds.includes('ADD_PERSON'),
     completed: a.completed, startDate: a.startDate, endDate: a.endDate,
+    startDatePrecision: a.startDatePrecision ?? null, endDatePrecision: a.endDatePrecision ?? null,
     canAddNew: a.canAddPeopleNotInSrp,
     changes: a.pendingChanges.flatMap(c => {
       const status = changeStatus(c.status, c.code);

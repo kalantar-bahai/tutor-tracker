@@ -138,6 +138,8 @@ export interface CircleRosters {
   id: string; title: string; tutors: ActivityRoster; participants: ActivityRoster;
   /** Ended (completed or suspended), and its own dates, for its dates screen (#130). */
   completed: boolean; startDate: string | null; endDate: string | null;
+  /** How precise SRP holds each (cn #785): null, to the day. */
+  startDatePrecision: DatePrecision | null; endDatePrecision: DatePrecision | null;
   /** ADD_PERSON: "+ Add" shows; the "−" follows each person's canRemove. */
   canAdd: boolean;
   /** Someone the cluster has no record of may be added with Add person (kept here only until SRP has them). */
