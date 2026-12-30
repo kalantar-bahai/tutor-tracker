@@ -279,7 +279,7 @@ function initialStore() {
     // Who an add or removal names, and when it was asked for (cluster-notebook's people and requestedAt), by its id (#122).
     changeWho: {} as Record<string, { individualId: string; name: string; role: 'FACILITATOR' | 'PARTICIPANT'; requestedAt: string }>,
     // What an edit of a circle asks for (#130), as cluster-notebook's ActivityChange says it, by its id.
-    changeAsked: {} as Record<string, Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate'>>,
+    changeAsked: {} as Record<string, Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate' | 'items'>>,
     // People Sam added with Add person: kept here only, so SRP doesn't have them (the red dot).
     madePeople: [] as { id: string; name: string; place: string }[],
     // Sam's own notes on sections, which only Sam sees.
@@ -784,7 +784,7 @@ export const madeUp: TutorData = {
     const ended = !!c.completed;
     if ((store.changes[c.id] ?? []).some(ch => ch.status === 'waiting')) throw refused('CHANGE_PENDING');
     const requestedAt = new Date().toISOString();
-    let summary: string, kind: string, asked: Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate'>;
+    let summary: string, kind: string, asked: Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate' | 'items'>;
     if (edit.action === 'dates') {
       if (edit.endDate !== null && !ended) throw refused('ACTIVITY_NOT_COMPLETED');
       const start = edit.startDate ?? c.startedOn, end = edit.endDate ?? c.completedOn ?? null;
@@ -805,7 +805,9 @@ export const madeUp: TutorData = {
         if (on) throw refused('ALREADY_ON_ACTIVITY');
         kind = 'ENDED_ADD';
         summary = `Add ${name} to ${c.title}`;
-        asked = { requestedAt, people: [{ ...person, completed: role === 'participant' ? edit.completed ?? true : null }], startDate: null, endDate: null };
+        // As cluster-notebook says it: a participant's mark on the book they go on (#132).
+        const items = role === 'participant' ? [{ name: `Book ${c.bookKey}`, startDate: c.startedOn, completed: edit.completed ?? true }] : [];
+        asked = { requestedAt, people: [person], startDate: null, endDate: null, items };
       } else {
         if (!on) throw refused('NOT_ON_ACTIVITY');
         if (edit.action === 'endedRemove') {
@@ -883,9 +885,10 @@ export const madeUp: TutorData = {
   cancelCircleChange: async id => {
     const list = Object.values(store.changes).find(l => l.some(c => c.id === id));
     if (!list) throw new NotFoundError('made-up: no such change');
-    const who = store.changeWho[id];
+    // An add to an open circle, or to an ended one (#132).
+    const when = store.changeWho[id]?.requestedAt ?? (store.changeKinds[id] === 'ENDED_ADD' ? store.changeAsked[id]?.requestedAt : undefined);
     const c = list.find(ch => ch.id === id)!;
-    if (c.status !== 'waiting' || !who || waitingStatus(who.requestedAt) !== 'PENDING') throw refused('ALREADY_SENDING');
+    if (c.status !== 'waiting' || !when || waitingStatus(when) !== 'PENDING') throw refused('ALREADY_SENDING');
     list.splice(list.indexOf(c), 1);
   },
 

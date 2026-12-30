@@ -2,7 +2,7 @@
 
 import {
   ActivityDatesFlow, activityDeleteLabel, activityDeleteNotice, ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, DeleteZone, deleteZoneCount,
-  CurrentTick, editActions, ENDED_REMOVE_CONFIRM, EndedAddFlow, endedRemovable, facilitatorWords, participantWords, RemoveButton, RemoveConfirm, removeLabel,
+  CurrentTick, editActions, ENDED_REMOVE_CONFIRM, EndedAddFlow, endedRemovable, endedRemoveChange, facilitatorWords, participantWords, RemoveButton, RemoveConfirm, removeLabel,
   rosterRemoveChange, SuspendFlow, type ActivityChangeBody, type ActivityRole, type RosterPerson,
 } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
@@ -43,6 +43,8 @@ type Changing = {
   /** Whether cluster-notebook lets the caller take this person off, in this role. */
   canRemove: (m: CircleMember) => boolean;
   remove: (m: CircleMember) => void;
+  /** Whether their "−" takes back a waiting add (activity-ui's rosterRemoveChange or endedRemoveChange): at once, unasked. */
+  cancels: (m: CircleMember) => boolean;
   /** Whose "−" on an ended circle is asking "Remove …?" in its row (#130), by attendeeKey. */
   asking: string | null;
   ask: (m: CircleMember | null) => void;
@@ -113,6 +115,12 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
   const edits = deleting ? NONE : editActions(rosters.ending);
   const ended = rosters.completed;
   const rosterOf = (m: CircleMember) => (m.role === 'tutor' ? shown.tutors : shown.participants);
+  // What a "−" asks for: a waiting add still PENDING is taken back (#122; on an ended circle too, #132); anyone else is
+  // taken off, by removeFromEndedActivity on an ended circle.
+  const removeChange = (m: CircleMember) => {
+    const activity = { id: rosters.id, pendingChanges: rosters.waiting };
+    return ended ? endedRemoveChange(activity, m.individualId!, roleOf(m)) : rosterRemoveChange(activity, m.individualId!, roleOf(m));
+  };
   const person = (m: CircleMember) => (m.individualId === null ? null : rosterOf(m).people.find(p => p.individualId === m.individualId) ?? null);
   const value: Changing = {
     rosters, busy, problem, allowed, edits, asking, person,
@@ -123,6 +131,7 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
       if (ended) return edits.endedRemove && m.individualId !== null && endedRemovable(person(m) ?? { individualId: null });
       return allowed.remove && m.individualId !== null && removable.has(`${roleOf(m)}:${m.individualId}`);
     },
+    cancels: m => m.individualId !== null && removeChange(m).action === 'cancel',
     ask: m => { setProblem(null); setAsking(m?.attendeeKey ?? null); },
     markCurrent: (m, current) => edit({ place: placeId, action: 'endedCurrent', activityId: rosters.id, individualId: m.individualId!, role: roleOf(m), current }),
     editDates: () => { setProblem(null); setDating(true); },
@@ -131,13 +140,13 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
     remove: m => startTransition(async () => {
       setProblem(null);
       setAsking(null);
-      if (ended) {
-        const refused = await sendChange({ place: placeId, action: 'endedRemove', activityId: rosters.id, individualId: m.individualId!, role: roleOf(m) });
+      const asked = removeChange(m);
+      if (asked.action === 'endedRemove') {
+        const refused = await sendChange({ place: placeId, ...asked });
         setProblem(refused);
         if (!refused) router.refresh();
         return;
       }
-      const asked = rosterRemoveChange({ id: rosters.id, pendingChanges: rosters.waiting }, m.individualId!, roleOf(m));
       if (asked.action === 'remove') {
         setProblem(await change('remove', m.individualId!, roleOf(m)));
         return;
@@ -241,7 +250,7 @@ export function AddPerson({ role }: { role: ActivityRole }) {
 
 /**
  * The "−" beside a roster row, for whoever cluster-notebook lets the caller take off: one tap, then the page is read
- * again. On an ended circle (#130) it asks first, in the row (RowConfirm).
+ * again. On an ended circle (#130) it asks first, in the row (RowConfirm), unless it takes back a waiting add (#132).
  */
 export function RowRemove({ member }: { member: CircleMember }) {
   const changing = useCircleChanging();
@@ -250,7 +259,7 @@ export function RowRemove({ member }: { member: CircleMember }) {
   return (
     <span className="shrink-0 pr-2">
       <RemoveButton label={removeLabel(member.displayName, member.role === 'tutor' ? 'facilitator' : 'participant', 'sc')}
-        disabled={changing.busy} onClick={() => (ended ? changing.ask(member) : changing.remove(member))} />
+        disabled={changing.busy} onClick={() => (ended && !changing.cancels(member) ? changing.ask(member) : changing.remove(member))} />
     </span>
   );
 }
