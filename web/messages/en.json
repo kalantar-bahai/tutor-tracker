@@ -286,6 +286,8 @@
       "PERSON_NOT_IN_SRP": "Add them to SRP first.",
       "ALREADY_ON_ACTIVITY": "They're already on it.",
       "NOT_ON_ACTIVITY": "They're not on it any more. Reload to see.",
+      "NOT_ON_ITEM": "They're not on it any more. Reload to see.",
+      "NO_SUCH_ITEM": "That grade, text or book isn't on this activity.",
       "NO_CHANGE": "Nothing changed.",
       "CHANGE_PENDING": "Another change is waiting for SRP. Try again once it's done.",
       "ACTIVITY_NOT_COMPLETED": "This activity is still open.",

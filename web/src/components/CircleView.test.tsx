@@ -71,7 +71,7 @@ describe('circle page', () => {
     expect(screen.getByText(/3 participants/)).toBeTruthy();
   });
 
-  test('an ended circle\'s facts (#103, cn #704): place, its own dates, tutors and "N of M completed"; who completed', () => {
+  test('an ended circle\'s top line (#135) and facts (#103, cn #704): its own dates and state, place, tutors and "N of M completed"; who completed', () => {
     const ended: Circle = {
       ...circle, completed: true, canRecord: false,
       summary: { ...circle.summary, completed: true, startedOn: '2026-02-08', completedOn: '2026-11-30', participantsCompleted: 1, participantsOnLastBook: 2,
@@ -79,7 +79,8 @@ describe('circle page', () => {
       roster: [m('Tia Tutor', 't', null, 'tutor'), { ...m('Ana', 'a', 4), completed: true }, { ...m('Ben', 'b', 2), completed: false }],
     };
     show(<><CircleCovers circle={ended} /><CircleRoster circle={ended} role="participant" /></>);
-    expect(screen.getByText('Nucleus A · Feb 8, 2026 – Nov 30, 2026 · Tutor: Tia Tutor')).toBeTruthy();
+    expect(screen.getByText('Feb 8, 2026 – ✓ Completed Nov 30, 2026')).toBeTruthy();
+    expect(screen.getByText('Nucleus A · Tutor: Tia Tutor')).toBeTruthy();
     expect(screen.getByText('1 of 2 completed')).toBeTruthy();
     const [ana, ben] = screen.getAllByRole('link');
     expect(within(ana).getByText('completed').className).toContain('text-[#276749]');
@@ -88,7 +89,8 @@ describe('circle page', () => {
     // Suspended: "Suspended", and no count or marks, as no one completes it.
     const stopped = { ...ended, suspended: true, summary: { ...ended.summary, suspended: true, participantsCompleted: 0 } };
     show(<><CircleCovers circle={stopped} /><CircleRoster circle={stopped} role="participant" /></>);
-    expect(screen.getByText('Nucleus A · Feb 8, 2026 – Nov 30, 2026 · Suspended · Tutor: Tia Tutor')).toBeTruthy();
+    expect(screen.getByText('Feb 8, 2026 – Suspended Nov 30, 2026')).toBeTruthy();
+    expect(screen.getByText('Nucleus A · Tutor: Tia Tutor')).toBeTruthy();
     expect(screen.queryByText(/of 2 completed|^completed$|not completed/)).toBeNull();
     cleanup();
     // Open: no count, no marks.

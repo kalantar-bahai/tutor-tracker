@@ -1,4 +1,4 @@
-import { shownActivity, type ActivityRole, type DrawnActivity, type Roster } from '@kalantar-bahai/activity-ui';
+import { shownActivity, type ActivityRole, type DrawnActivity, type Roster, type RowsActivity } from '@kalantar-bahai/activity-ui';
 import type { CircleMember, CircleRosters } from './clusterNotebook/types';
 
 // A circle's waiting adds and removals drawn on its roster (#122), by activity-ui's drawing (#58), as nucleus-assistant
@@ -7,7 +7,7 @@ import type { CircleMember, CircleRosters } from './clusterNotebook/types';
 // lists one still waiting.
 
 /** The waiting kinds drawn on the circle page rather than listed (#122, #130). */
-export const DRAWN_KINDS = ['ADD_PERSON', 'REMOVE_PERSON', 'ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES'];
+export const DRAWN_KINDS = ['ADD_PERSON', 'REMOVE_PERSON', 'ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
 
 type Drawable = Pick<CircleRosters, 'tutors' | 'participants' | 'waiting' | 'completed' | 'startDate' | 'endDate'>;
 
@@ -21,6 +21,22 @@ export function shownRosters(r: Drawable): { tutors: Roster; participants: Roste
   };
   const shown = shownActivity(drawn);
   return { tutors: shown.facilitators, participants: shown.participants, startDate: shown.startDate ?? null, endDate: shown.endDate };
+}
+
+/**
+ * The circle as its roster rows read it (#135, activity-ui's rosterRows): its lists and books with each waiting change of
+ * DRAWN_KINDS drawn on them, and all its waiting changes, for what may still be taken back or is ending it. While a
+ * delete waits for SRP, nothing is offered (cn #762 refuses it, BEING_DELETED).
+ */
+export function rowsActivity(r: CircleRosters): RowsActivity {
+  const waiting = r.waiting.filter(c => c.status === 'PENDING' || c.status === 'SENDING');
+  const deleting = waiting.some(c => c.kind === 'DELETE');
+  const shown = shownActivity<RowsActivity>({
+    id: r.id, activityType: 'sc', changeKinds: deleting ? [] : r.changeKinds,
+    completed: r.completed, startDate: r.startDate, endDate: r.endDate, facilitators: r.tutors, participants: r.participants,
+    currentStudyItem: r.currentStudyItem, completedStudyItems: r.completedStudyItems, pendingChanges: r.waiting.filter(c => DRAWN_KINDS.includes(c.kind)),
+  });
+  return { ...shown, pendingChanges: r.waiting };
 }
 
 const ids = (r: Roster) => new Set(r.people.flatMap(p => (p.individualId ? [p.individualId] : [])));

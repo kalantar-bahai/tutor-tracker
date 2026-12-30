@@ -91,8 +91,7 @@ describe('the activity routes', () => {
 
   test('only a new study circle, adding or taking off someone, or ending a circle, from a place; anything else is refused unsent', async () => {
     const refused = [
-      // Correcting who completed one comes later (#62).
-      { action: 'correct', place: HILLTOP, activityId: 'c', studyItem: 'Book 1', itemStartDate: '2026-01-10', individualId: 'p', completed: true },
+      { action: 'correct', place: HILLTOP, activityId: 'c', studyItem: 'x'.repeat(201), itemStartDate: '2026-01-10', individualId: 'p', completed: true },
       { action: 'suspend', nucleus: 'Nucleus A', activityId: 'c', endDate: '2027-01-10' },
       { action: 'add', nucleus: 'Nucleus A', activityId: 'made-up-riverside', individualId: 'made-up-jo', role: 'PARTICIPANT' },
       { action: 'add', place: HILLTOP, activityId: 'made-up-riverside', individualId: 'x'.repeat(201), role: 'PARTICIPANT' },
@@ -280,6 +279,17 @@ describe('the activity routes', () => {
       expect((await edit('made-up-linden', { action: 'endedCurrent', ...who('made-up-sam', 'FACILITATOR'), current: false })).status).toBe(200);
       expect((await getCircleRosters('made-up-linden')).waiting.at(-1)).toMatchObject({ kind: 'ENDED_CURRENT', people: [{ current: false }] });
       expect(await read(await edit('made-up-maple', { action: 'endedRemove', ...who('made-up-kim', 'FACILITATOR') }))).toEqual([422, { problem: 'edit.PERSON_NOT_IN_SRP' }]);
+    });
+
+    test("a participant's Completed mark on the book (#135, cn's CORRECT): waits, drawn; refused in activity-ui's words", async () => {
+      const mark = (individualId: string, completed: boolean, studyItem = 'Book 1') =>
+        edit('made-up-aspen', { action: 'correct', studyItem, itemStartDate: '2024-09-01', individualId, completed });
+      expect(await read(await mark('made-up-dev', false, 'Book 3'))).toEqual([422, { problem: 'edit.NO_SUCH_ITEM' }]);
+      expect(await read(await mark('made-up-dev', true))).toEqual([422, { problem: 'edit.NO_CHANGE' }]);
+      expect((await mark('made-up-dev', false)).status).toBe(200);
+      const r = await getCircleRosters('made-up-aspen');
+      expect(r.waiting.at(-1)).toMatchObject({ kind: 'CORRECT', item: { name: 'Book 1', startDate: '2024-09-01' }, people: [{ individualId: 'made-up-dev', completed: false }] });
+      expect(r.changes).toEqual([]);
     });
 
     test('dates: none in the future, no end on an open circle; an open one moves its start', async () => {

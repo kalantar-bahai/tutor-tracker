@@ -10,7 +10,8 @@ const MAX_TEXT = 200;
 
 // One change from the activity screens, from a page on a place (by id): a new study circle (#42 step 1), or someone
 // added to a circle or taken off it (step 2), a waiting add taken back (#122), a circle completed or suspended (#60), or
-// a circle edited (#130): an ended one's people and a tutor's Current mark, and its dates. cluster-notebook decides
+// a circle edited (#130): an ended one's people, a tutor's Current mark and a participant's Completed mark (#135), and its
+// dates. cluster-notebook decides
 // whether the caller may.
 export async function POST(request: Request) {
   const refused = crossSite(request);
@@ -27,7 +28,8 @@ export async function POST(request: Request) {
       { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending', BEING_DELETED: 'beingDeleted' });
   }
   if (change.action === 'complete' || change.action === 'suspend') return end(change);
-  if (change.action === 'endedAdd' || change.action === 'endedRemove' || change.action === 'endedCurrent' || change.action === 'dates') return edit(change);
+  if (change.action === 'endedAdd' || change.action === 'endedRemove' || change.action === 'endedCurrent' || change.action === 'dates'
+    || change.action === 'correct') return edit(change);
   // A waiting add's "−" (#122): taken back before it is sent; once sending, cluster-notebook refuses it.
   if (change.action === 'cancel') {
     if (change.changeId.length > MAX_TEXT) return badRequest();
@@ -66,7 +68,7 @@ const EDIT_CODES: Record<string, Problem> = {
   BEING_DELETED: 'beingDeleted', ACTIVITY_NOT_IN_SRP: 'notInSrpYet',
 };
 
-type Edit = Extract<ActivityChangeBody, { action: 'endedAdd' | 'endedRemove' | 'endedCurrent' | 'dates' }> & { place: string };
+type Edit = Extract<ActivityChangeBody, { action: 'endedAdd' | 'endedRemove' | 'endedCurrent' | 'dates' | 'correct' }> & { place: string };
 
 /** An edit of a circle, as activity-ui's screens send it; a study circle's tutor is never Co-, and it has one book. */
 function edit(change: Edit) {
@@ -75,6 +77,11 @@ function edit(change: Edit) {
   let asked: CircleEdit;
   if (change.action === 'dates') {
     asked = { action: 'dates', circleId, startDate: change.startDate, endDate: change.endDate };
+  } else if (change.action === 'correct') {
+    // A participant's Completed checkbox on an ended circle (#135, cn's CORRECT): its one book, by name and start.
+    const { studyItem, itemStartDate, individualId, completed } = change;
+    if ([studyItem, individualId].some(v => v.length > MAX_TEXT)) return badRequest();
+    asked = { action: 'correct', circleId, studyItem, itemStartDate, individualId, completed };
   } else {
     if (change.individualId.length > MAX_TEXT) return badRequest();
     const { individualId, role } = change;

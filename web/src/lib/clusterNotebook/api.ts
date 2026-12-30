@@ -1,6 +1,6 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
 import { DRAWN_KINDS } from '../waitingRoster';
-import type { DatePrecision, PersonDetails, WaitingChange } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, DrawnStudyItem, PersonDetails, WaitingChange } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note, StudySummary,
   CircleRosters, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, StudyRecord, StudyRecordSource, Progress, SectionRef, StudyPlaceRef, StudyRole, TutorData,
@@ -79,7 +79,7 @@ const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!,
 
 // A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
 const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total';
-const STUDY_ITEM = `name startDate facilitators { ${ROSTER} } participants { ${ROSTER} }`;
+const STUDY_ITEM = `name shortName title startDate endDate completed completedCount facilitators { ${ROSTER} } participants { ${ROSTER} }`;
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
     id title completed startDate endDate changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes } facilitators { ${ROSTER} } participants { ${ROSTER} }
@@ -117,6 +117,11 @@ const ENDED_CURRENT = gql('SetEndedCircleCurrent', `mutation SetEndedCircleCurre
   setEndedActivityCurrent(activityId: $activityId, individualId: $individualId, role: $role, current: $current) { id }
 }`);
 
+// A participant's Completed mark on an ended circle's book (#135, cn's CORRECT, owner's Q68): its checkbox.
+const CORRECT = gql('CorrectCircleMark', `mutation CorrectCircleMark($activityId: String!, $studyItem: String!, $individualId: String!, $completed: Boolean!, $itemStartDate: Date) {
+  correctCompletedItem(activityId: $activityId, studyItem: $studyItem, individualId: $individualId, completed: $completed, itemStartDate: $itemStartDate) { id }
+}`);
+
 const CIRCLE_DATES = gql('SetCircleDates', `mutation SetCircleDates($activityId: String!, $startDate: Date, $endDate: Date) {
   setActivityDates(activityId: $activityId, startDate: $startDate, endDate: $endDate) { id }
 }`);
@@ -133,7 +138,7 @@ const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePer
   removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
 
-type ApiStudyItem = { name: string | null; startDate: string | null; facilitators: ActivityRoster; participants: ActivityRoster };
+type ApiStudyItem = DrawnStudyItem;
 interface ApiCircleRosters {
   id: string; title: string; completed: boolean; startDate: string | null; endDate: string | null; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
   canDelete: boolean; deleteImpact: { gatherings: number; gatheringNotes: number; tutorNotes: number | null } | null;
@@ -147,7 +152,7 @@ interface ApiCircleRosters {
 }
 
 /** The edits of a circle (#130) whose controls the page shows from its activity: then it reads that. */
-const EDIT_KINDS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES'];
+const EDIT_KINDS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
 
 /** Its rosters, whether the caller may add, and its changes still to show. */
 export function circleRosters(a: ApiCircleRosters): CircleRosters {
@@ -166,6 +171,7 @@ export function circleRosters(a: ApiCircleRosters): CircleRosters {
       return [{ id: c.id, status, summary: c.summary, keptHere }];
     }),
     canDelete: a.canDelete, deleteImpact: a.deleteImpact,
+    changeKinds: a.changeKinds, currentStudyItem: a.currentStudyItem, completedStudyItems: a.completedStudyItems,
     waiting: a.pendingChanges.map(({ id, kind, status, requestedAt, startDate, endDate, people, item, next, items }) => ({
       id, kind, status, requestedAt, startDate, endDate, item, next, items,
       people: people.map(({ individualId, name, role, completed, continues, current, coFacilitator, leaves }) =>
@@ -557,6 +563,10 @@ export const api: TutorData = {
       case 'endedCurrent': {
         const { individualId, role, current } = edit;
         return { id: (await request<{ setEndedActivityCurrent: { id: string } }>(ENDED_CURRENT, { activityId, individualId, role, current })).setEndedActivityCurrent.id };
+      }
+      case 'correct': {
+        const { studyItem, itemStartDate, individualId, completed } = edit;
+        return { id: (await request<{ correctCompletedItem: { id: string } }>(CORRECT, { activityId, studyItem, itemStartDate, individualId, completed })).correctCompletedItem.id };
       }
       case 'dates': {
         const { startDate, endDate } = edit;
