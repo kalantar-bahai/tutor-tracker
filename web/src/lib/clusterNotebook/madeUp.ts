@@ -1,5 +1,6 @@
-import type { DatePrecision, PersonDetails } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, PersonDetails, WaitingChange } from '@kalantar-bahai/activity-ui';
 import { NotFoundError } from './api';
+import { DRAWN_KINDS } from '../waitingRoster';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleChange, CircleCreate, CircleOverview, CreateArea, CreatePlace, FoundPerson, MySrpCheck, RosterDateHow, MyStudy, StudyRecord, StudyPlaceRef, Contact, Gathering, GatheringInput, Member, MyStudyCircle, StudySummary, Note, NoteInput, SectionRef,
@@ -48,6 +49,11 @@ const viewer = (): Viewer => {
 const accompanies = () => viewer() !== 'tutor';
 /** Whether Sam may delete a circle (cn #762: an Administrator or a CSO): as one who accompanies, made-up. */
 const deletes = () => accompanies();
+/** Whether Sam may edit a circle (cn #764: an Administrator, or a CSO, CIC or CIC collaborator of its area): the same. */
+const edits = () => accompanies();
+/** The edits cluster-notebook offers on an ended circle, and on an open one (#130). */
+const ENDED_EDITS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES'];
+const OPEN_EDITS = ['ACTIVITY_DATES'];
 
 /** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
 const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { 'Nucleus A': 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
@@ -272,6 +278,8 @@ function initialStore() {
     changeKinds: {} as Record<string, string>,
     // Who an add or removal names, and when it was asked for (cluster-notebook's people and requestedAt), by its id (#122).
     changeWho: {} as Record<string, { individualId: string; name: string; role: 'FACILITATOR' | 'PARTICIPANT'; requestedAt: string }>,
+    // What an edit of a circle asks for (#130), as cluster-notebook's ActivityChange says it, by its id.
+    changeAsked: {} as Record<string, Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate'>>,
     // People Sam added with Add person: kept here only, so SRP doesn't have them (the red dot).
     madePeople: [] as { id: string; name: string; place: string }[],
     // Sam's own notes on sections, which only Sam sees.
@@ -284,7 +292,7 @@ function initialStore() {
 }
 
 // On globalThis: the dev server loads this module more than once (pages, actions, hot reload).
-const store = ((globalThis as { madeUpStoreV10?: ReturnType<typeof initialStore> }).madeUpStoreV10 ??= initialStore());
+const store = ((globalThis as { madeUpStoreV11?: ReturnType<typeof initialStore> }).madeUpStoreV11 ??= initialStore());
 
 /** How long Sam's made-up SRP check takes, so "Looking for additional records…" shows and the rows then arrive. */
 const CHECK_MS = 5_000;
@@ -568,7 +576,9 @@ export const madeUp: TutorData = {
       // Its tutor adds and takes people off an open circle (cluster-notebook #625); no one on an ended one yet (#701's SRP question).
       canChangePeople: isMine(c) && !c.completed,
       // As cluster-notebook offers an Administrator (#762); made-up, on Sam's own open circles, where the activity is read.
-      deleteOffered: deletes() && isMine(c) && !c.completed, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
+      deleteOffered: deletes() && isMine(c) && !c.completed,
+      // As cluster-notebook offers a CSO (#764, Q63): an ended circle's people and dates, an open one's start date.
+      editOffered: edits(), place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
       // Progress only for the caller's participants, whose study record a tutor may read.
       roster: rosterOf(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m), completed: completedMark(c, m) })), rosterOthers: c.others ?? 0,
       summary: summaryOf(c),
@@ -711,16 +721,20 @@ export const madeUp: TutorData = {
     list!.splice(list!.findIndex(change => change.id === id), 1);
   },
 
-  // As cluster-notebook's activity(id) for a tutor: their own open circle only. A change waits for SRP, so the roster
-  // stays as it was, with the change shown above it.
+  // As cluster-notebook's activity(id): a tutor's own open circle, and (#130) any circle Sam accompanies, to edit. A change
+  // waits for SRP, so the roster stays as it was, with the change drawn on it or shown above it.
   getCircleRosters: async id => {
-    const c = find(myCircles(), circle => circle.id === id);
+    const c = find(visibleCircles(), circle => circle.id === id && (isMine(circle) || edits()));
+    const ended = !!c.completed;
+    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'] : []), ...(edits() ? (ended ? ENDED_EDITS : OPEN_EDITS) : [])];
     const roster = (role: Member['role']): ActivityRoster => {
-      const people = onRoster(c).filter(m => m.role === role).map(m => {
+      const people = rosterOf(c).filter(m => m.role === role).map(m => {
         const [firstName, ...rest] = m.name.split(' ');
         return {
-          individualId: m.personId, firstName, familyName: rest.join(' ') || null, coFacilitator: null, completed: null, current: true,
-          archivedAt: null, inSrp: inSrp(m.personId), possibleMatch: m.possibleMatch ?? false, canRemove: m.personId !== null,
+          individualId: m.personId, firstName, familyName: rest.join(' ') || null, coFacilitator: null, completed: completedMark(c, m), current: !m.left,
+          archivedAt: null, inSrp: inSrp(m.personId), possibleMatch: m.possibleMatch ?? false, canRemove: isMine(c) && m.personId !== null,
+          // An ended circle's tutors only (cn #764): its participants have no Current mark.
+          canMarkCurrent: ended && edits() && role === 'tutor' && m.personId !== null && inSrp(m.personId),
         };
       });
       const others = role === 'participant' ? c.others ?? 0 : 0;
@@ -731,32 +745,87 @@ export const madeUp: TutorData = {
     const gatherings = gatheringsOf(id);
     const deleting = changes.some(ch => ch.status === 'waiting' && store.changeKinds[ch.id] === 'DELETE');
     const kindOf = (ch: CircleChange) => store.changeKinds[ch.id] ?? 'ADD_PERSON';
+    const book = { name: `Book ${c.bookKey}`, startDate: c.startedOn, endDate: c.completedOn ?? null, facilitators: tutors, participants };
     return {
-      id, title: c.title, tutors, participants, canAdd: true, canAddNew: true,
-      canDelete: deletes() && !deleting,
+      id, title: c.title, tutors, participants, canAdd: changeKinds.includes('ADD_PERSON'), canAddNew: true,
+      completed: ended, startDate: c.startedOn, endDate: c.completedOn ?? null,
+      canDelete: deletes() && isMine(c) && !deleting,
       deleteImpact: deletes() ? { gatherings: gatherings.length, gatheringNotes: gatherings.filter(g => g.note).length, tutorNotes: null } : null,
-      // As cluster-notebook's circleRosters: a waiting add or removal is drawn on the roster, not listed (#122).
-      changes: changes.filter(ch => !(ch.status === 'waiting' && ['ADD_PERSON', 'REMOVE_PERSON'].includes(kindOf(ch)))),
-      waiting: changes.flatMap(ch => {
-        const who = store.changeWho[ch.id];
+      // As cluster-notebook's circleRosters: a waiting add, removal or edit is drawn on the page, not listed (#122, #130).
+      changes: changes.filter(ch => !(ch.status === 'waiting' && DRAWN_KINDS.includes(kindOf(ch)))),
+      waiting: changes.flatMap((ch): WaitingChange[] => {
+        const status = ch.status === 'waiting' ? null : STATUS_OF[ch.status];
         // A delete names no one (#124): while it waits, nothing else is offered.
         if (kindOf(ch) === 'DELETE' && ch.status === 'waiting') {
           return [{ id: ch.id, kind: 'DELETE', status: 'PENDING', requestedAt: new Date().toISOString(), people: [], endDate: null, item: null, next: null }];
         }
+        const asked = store.changeAsked[ch.id];
+        if (asked) return [{ id: ch.id, kind: kindOf(ch), status: status ?? waitingStatus(asked.requestedAt), item: null, next: null, items: [], ...asked }];
+        const who = store.changeWho[ch.id];
         if (!who) return [];
         return [{
-          id: ch.id, kind: kindOf(ch), status: ch.status === 'waiting' ? waitingStatus(who.requestedAt) : STATUS_OF[ch.status], requestedAt: who.requestedAt,
+          id: ch.id, kind: kindOf(ch), status: status ?? waitingStatus(who.requestedAt), requestedAt: who.requestedAt,
           people: [{ individualId: who.individualId, name: who.name, role: who.role, completed: null, continues: null }], endDate: null, item: null, next: null,
         }];
       }),
       // As cluster-notebook offers a tutor (#641) once the kinds are sent to SRP: they may complete or suspend it.
       ending: {
-        id, activityType: 'sc', completed: false, canAddPeopleNotInSrp: true, participants: { others: participants.others },
-        currentStudyItem: { name: `Book ${c.bookKey}`, startDate: c.startedOn, facilitators: tutors, participants },
-        completedStudyItems: [], changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'],
+        id, activityType: 'sc', completed: ended, canAddPeopleNotInSrp: true, participants: { others: participants.others },
+        currentStudyItem: ended ? null : book, completedStudyItems: ended ? [book] : [], changeKinds,
         pendingChanges: changes.map(ch => ({ kind: kindOf(ch), status: STATUS_OF[ch.status] })),
       },
     };
+  },
+
+  // An edit of a circle Sam accompanies (#130) waits for SRP, refused as cluster-notebook refuses it.
+  editCircle: async edit => {
+    const c = visibleCircles().find(circle => circle.id === edit.circleId);
+    if (!c || !edits()) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    const ended = !!c.completed;
+    if ((store.changes[c.id] ?? []).some(ch => ch.status === 'waiting')) throw refused('CHANGE_PENDING');
+    const requestedAt = new Date().toISOString();
+    let summary: string, kind: string, asked: Pick<WaitingChange, 'requestedAt' | 'people' | 'startDate' | 'endDate'>;
+    if (edit.action === 'dates') {
+      if (edit.endDate !== null && !ended) throw refused('ACTIVITY_NOT_COMPLETED');
+      const start = edit.startDate ?? c.startedOn, end = edit.endDate ?? c.completedOn ?? null;
+      const today = new Date().toISOString().slice(0, 10);
+      if ((start && start > today) || (end && end > today) || (start && end && end < start)) throw refused('BAD_DATE');
+      if (start === c.startedOn && end === (c.completedOn ?? null)) throw refused('NO_CHANGE');
+      kind = 'ACTIVITY_DATES';
+      summary = `Change the dates of ${c.title}`;
+      asked = { requestedAt, people: [], startDate: edit.startDate, endDate: edit.endDate };
+    } else {
+      if (!ended) throw refused('ACTIVITY_NOT_COMPLETED');
+      if (!inSrp(edit.individualId)) throw refused('PERSON_NOT_IN_SRP');
+      const role = edit.role === 'FACILITATOR' ? 'tutor' : 'participant';
+      const on = rosterOf(c).find(m => m.personId === edit.individualId && m.role === role);
+      const name = nameOf(edit.individualId);
+      const person = { individualId: edit.individualId, name, role: edit.role, completed: null, continues: null };
+      if (edit.action === 'endedAdd') {
+        if (on) throw refused('ALREADY_ON_ACTIVITY');
+        kind = 'ENDED_ADD';
+        summary = `Add ${name} to ${c.title}`;
+        asked = { requestedAt, people: [{ ...person, completed: role === 'participant' ? edit.completed ?? true : null }], startDate: null, endDate: null };
+      } else {
+        if (!on) throw refused('NOT_ON_ACTIVITY');
+        if (edit.action === 'endedRemove') {
+          kind = 'ENDED_REMOVE';
+          summary = `Remove ${name} from ${c.title}`;
+          asked = { requestedAt, people: [{ ...person, leaves: true }], startDate: null, endDate: null };
+        } else {
+          if (role === 'participant') throw refused('NO_CURRENT_MARK');
+          if (edit.current === !on.left) throw refused('NO_CHANGE');
+          kind = 'ENDED_CURRENT';
+          summary = `${edit.current ? 'Mark' : 'Unmark'} ${name} current on ${c.title}`;
+          asked = { requestedAt, people: [{ ...person, current: edit.current }], startDate: null, endDate: null };
+        }
+      }
+    }
+    const change: CircleChange = { id: `made-up-change-${c.id}-${Date.now()}-${++changeCount}`, status: 'waiting', summary };
+    (store.changes[c.id] ??= []).push(change);
+    store.changeKinds[change.id] = kind;
+    store.changeAsked[change.id] = asked;
+    return { id: change.id };
   },
 
   // Completing or suspending one of Sam's open circles waits for SRP, as a change on it; while it waits, nothing else.

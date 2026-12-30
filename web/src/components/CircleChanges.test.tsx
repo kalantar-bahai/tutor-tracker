@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('@/app/actions', () => ({ dismissCircleCreateAction: vi.fn() }));
 
 import Card from './Card';
-import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EndCircle } from './CircleChanges';
+import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EditDates, EndCircle } from './CircleChanges';
 import { CircleRoster } from './CircleView';
 import { withWaiting } from '@/lib/waitingRoster';
 import { activityDeleteLabel, activityDeleteNotice, ALREADY_SENDING_TEXT, type WaitingChange } from '@kalantar-bahai/activity-ui';
@@ -18,7 +18,7 @@ import { activityDeleteLabel, activityDeleteNotice, ALREADY_SENDING_TEXT, type W
 type Person = ActivityRoster['people'][number];
 const person = (individualId: string | null, firstName: string, more: Partial<Person> = {}): Person => ({
   individualId, firstName, familyName: 'Example', coFacilitator: null, completed: null, current: true, archivedAt: null, inSrp: true,
-  possibleMatch: false, canRemove: individualId !== null, ...more,
+  possibleMatch: false, canRemove: individualId !== null, canMarkCurrent: false, ...more,
 });
 const roster = (people: Person[], others = 0): ActivityRoster => ({ people, others, outsideRegion: 0, total: people.length + others });
 const tutors = roster([person('sam', 'Sam'), person('lee', 'Lee', { canRemove: false })]);
@@ -30,14 +30,14 @@ const ending = (more: Partial<Ending> = {}): Ending => ({
   changeKinds: ['ADD_PERSON', 'REMOVE_PERSON'], pendingChanges: [], ...more,
 });
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => ({
-  id: 'c', title: 'Riverside Book 1', canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteImpact: null, tutors, participants, ending: ending(), ...more,
+  id: 'c', title: 'Riverside Book 1', completed: false, startDate: '2026-10-01', endDate: null, canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteImpact: null, tutors, participants, ending: ending(), ...more,
 });
 // The circle page's own roster (getCircle), the same people as the rosters above.
 const member = (displayName: string, individualId: string | null, role: CircleMember['role'], more: Partial<CircleMember> = {}): CircleMember =>
   ({ attendeeKey: `k-${displayName}`, individualId, displayName, role, studiedCount: null, inSrp: true, possibleMatch: false, completed: null, ...more });
 const page: Circle = {
   id: 'c', title: 'Riverside Book 1', book: null, unitNumber: null, sections: [], place: { id: 'n1', kind: 'nucleus', clusterName: 'Example Cluster' },
-  canChangePeople: true, deleteOffered: false, canRecord: true, canAddNote: true, rosterOthers: 2, completed: false, suspended: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
+  canChangePeople: true, deleteOffered: false, editOffered: false, canRecord: true, canAddNote: true, rosterOthers: 2, completed: false, suspended: false, gatheringNotes: [], studiedSectionIds: [], gatherings: [],
   summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
   roster: [
     member('Sam Example', 'sam', 'tutor'), member('Lee Example', 'lee', 'tutor'), member('Ana Example', 'ana', 'participant', { studiedCount: 1 }),
@@ -52,6 +52,7 @@ const GUIDE = { total: 10, people: [
 const show = (c = circle()) => render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
     <CircleChanging rosters={c} placeId="n1" clusterName="Example Cluster" guide={GUIDE}>
+      <EditDates />
       <CircleChangeRows />
       <Card title="Tutors" action={<AddPerson role="FACILITATOR" />}><CircleRoster circle={{ ...page, roster: withWaiting(page.roster, c) }} role="tutor" /></Card>
       <Card title="Participants" action={<AddPerson role="PARTICIPANT" />}><CircleRoster circle={{ ...page, roster: withWaiting(page.roster, c) }} role="participant" /></Card>
@@ -371,5 +372,100 @@ describe('deleting a circle on its page (#124, cn #762, owner\'s Q32)', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: activityDeleteLabel('sc') })));
     expect(screen.getByRole('alert').textContent).toBe('This circle is part of a merge of records. Finish or abandon the merge first.');
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('editing an ended circle (#130): only what changeKinds offers, in activity-ui\'s screens and words', () => {
+  const EDITS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES'];
+  const endedTutors = roster([person('sam', 'Sam', { canRemove: false, canMarkCurrent: true }), person('lee', 'Lee', { canRemove: false, canMarkCurrent: true, current: false })]);
+  const endedParticipants = roster([person('ana', 'Ana', { canRemove: false, completed: true }), person('nia', 'Nia', { inSrp: false, canRemove: false }), person(null, 'Gus')], 2);
+  const book = { name: 'Book 1', startDate: '2026-01-01', facilitators: endedTutors, participants: endedParticipants };
+  const ended = (changeKinds = EDITS, more: Partial<CircleRosters> = {}) => circle({
+    completed: true, startDate: '2026-01-01', endDate: '2026-06-01', canAdd: false, tutors: endedTutors, participants: endedParticipants,
+    ending: ending({ completed: true, currentStudyItem: null, completedStudyItems: [book], changeKinds }), ...more,
+  });
+
+  test('nothing to edit unless offered', () => {
+    show(ended([]));
+    expect(screen.queryAllByRole('button', { name: /^Add a |^Remove |Change dates/ })).toEqual([]);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+  });
+
+  test('"−" for whoever is in SRP with a record here; it asks once in the row, then sends; Cancel sends nothing', async () => {
+    show(ended());
+    expect(screen.getAllByRole('button', { name: /^Remove / }).map(b => b.getAttribute('aria-label'))).toEqual([
+      'Remove Sam Example (no longer tutoring)', 'Remove Lee Example (no longer tutoring)', 'Remove Ana Example (no longer attending)',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ana Example (no longer attending)' }));
+    const ask = screen.getByRole('group', { name: 'Remove from this finished activity? Their completion goes too.' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('group')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ana Example (no longer attending)' }));
+    await act(async () => fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Remove' })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'endedRemove', activityId: 'c', individualId: 'ana', role: 'PARTICIPANT' }]);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test("a tutor's Current tick sends the mark; unticked, SRP no longer credits them; a refusal in activity-ui's words", async () => {
+    show(ended());
+    const lee = screen.getByRole('checkbox', { name: 'Lee Example current' }) as HTMLInputElement;
+    expect(lee.checked).toBe(false);
+    expect(within(lee.closest('li')!).getByText('SRP no longer credits them for the book.')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Ana/ })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('checkbox', { name: 'Sam Example current' })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'endedCurrent', activityId: 'c', individualId: 'sam', role: 'FACILITATOR', current: false }]);
+    fetchMock.mockImplementation(() => json({ problem: 'edit.SC_TUTOR_CURRENT_HELD' }, 422));
+    await act(async () => fireEvent.click(lee));
+    expect(screen.getByRole('alert').textContent).toBe("A tutor's Current mark can't be changed here now. Ask an Administrator to change it in SRP.");
+  });
+
+  test('a waiting Current mark is drawn as asked', () => {
+    const waiting = [{ id: 'w', kind: 'ENDED_CURRENT', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null,
+      people: [{ individualId: 'lee', name: 'Lee', role: 'FACILITATOR' as const, completed: null, continues: null, current: true }] }];
+    show(ended(EDITS, { waiting }));
+    expect((screen.getByRole('checkbox', { name: 'Lee Example current' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  test('"+ Add" opens the finished-activity add: a participant goes on with the Completed mark', async () => {
+    fetchMock.mockImplementation((url: string) => (url.startsWith('/api/activity/people')
+      ? json({ people: [{ id: 'bo', name: 'Bo Example', place: 'Nucleus A', homeNucleus: null, inSrp: true, ageCategory: null }] })
+      : json({ change: { id: 'ch9' } })));
+    show(ended());
+    fireEvent.click(screen.getByRole('button', { name: 'Add a participant' }));
+    expect(screen.getByRole('heading', { name: 'Add a participant' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add person/ })).toBeNull();
+  });
+
+  test('"Change dates" opens the dates screen; Save sends what changed', async () => {
+    show(ended());
+    fireEvent.click(screen.getByRole('button', { name: 'Change dates' }));
+    expect(screen.getByRole('heading', { name: 'Dates' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('End'), { target: { value: '2026-06-02' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    expect(posted()).toEqual([{ place: 'n1', action: 'dates', activityId: 'c', startDate: null, endDate: '2026-06-02' }]);
+    expect(onPage()).toBeTruthy();
+  });
+
+  test('an open circle offers its start date only, with ACTIVITY_DATES; no Current tick or ended add', () => {
+    show(circle({ ending: ending({ changeKinds: ['ACTIVITY_DATES'] }), canAdd: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change dates' }));
+    expect(screen.getByLabelText('Start')).toBeTruthy();
+    expect(screen.queryByLabelText('End')).toBeNull();
+  });
+
+  test('while a delete waits, nothing to edit', () => {
+    const waiting = [{ id: 'd', kind: 'DELETE', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null, people: [] }];
+    show(ended(EDITS, { waiting }));
+    expect(screen.queryAllByRole('button', { name: /^Add a |^Remove |Change dates/ })).toEqual([]);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+  });
+});
+
+describe('the refusals of an edit (#130)', () => {
+  test("each is activity-ui's words", async () => {
+    const { ACTIVITY_EDIT_REFUSALS } = await import('@kalantar-bahai/activity-ui');
+    const { EDIT_REFUSALS } = await import('@/lib/problem');
+    for (const code of EDIT_REFUSALS) expect(messages.problem.edit[code]).toBe(ACTIVITY_EDIT_REFUSALS[code]);
+    expect(Object.keys(messages.problem.edit).sort()).toEqual([...EDIT_REFUSALS].sort());
   });
 });

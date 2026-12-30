@@ -120,6 +120,8 @@ export interface ActivityRoster {
   people: {
     individualId: string | null; firstName: string | null; familyName: string | null; coFacilitator: boolean | null; completed: boolean | null;
     current: boolean | null; archivedAt: string | null; inSrp: boolean; possibleMatch: boolean; canRemove: boolean;
+    /** Whether the caller may set their Current mark on an ended circle (cn #764, ENDED_CURRENT): its tutors only. */
+    canMarkCurrent: boolean;
   }[];
   others: number; outsideRegion: number; total: number;
 }
@@ -134,6 +136,8 @@ export interface CircleChange {
 /** Who is on a circle, for its tutor to add and take off (cluster-notebook's activity(id), #625). */
 export interface CircleRosters {
   id: string; title: string; tutors: ActivityRoster; participants: ActivityRoster;
+  /** Ended (completed or suspended), and its own dates, for its dates screen (#130). */
+  completed: boolean; startDate: string | null; endDate: string | null;
   /** ADD_PERSON: "+ Add" shows; the "−" follows each person's canRemove. */
   canAdd: boolean;
   /** Someone the cluster has no record of may be added with Add person (kept here only until SRP has them). */
@@ -152,6 +156,17 @@ export interface CircleRosters {
   /** What the ending screens read (#60): its book in progress and its rosters, changeKinds and pending changes. */
   ending: EndingActivity;
 }
+
+/**
+ * An edit of a circle (#130, cn #764, owner's Q63): on an ended one, someone added (a participant with the book's
+ * Completed mark, a tutor on its book) or taken off, or a tutor's Current mark; its dates, open or ended (null:
+ * unchanged). Each waits for SRP.
+ */
+export type CircleEdit =
+  | { action: 'endedAdd'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT'; completed: boolean | null }
+  | { action: 'endedRemove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' }
+  | { action: 'endedCurrent'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT'; current: boolean }
+  | { action: 'dates'; circleId: string; startDate: string | null; endDate: string | null };
 
 export type PersonChange = { action: 'add' | 'remove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
 
@@ -195,6 +210,11 @@ export interface Circle {
   canChangePeople: boolean;
   /** DELETE in its changeKinds (#124): the page reads the activity, whose canDelete says whether its Danger Zone shows. */
   deleteOffered: boolean;
+  /**
+   * An edit in its changeKinds (#130: ENDED_ADD, ENDED_REMOVE, ENDED_CURRENT, ACTIVITY_DATES): the page reads the
+   * activity, and activity-ui's editActions says which controls show.
+   */
+  editOffered: boolean;
   /** Tutors first, then by name. */
   roster: CircleMember[];
   /** Its facts as its row in "Your circles for this book" shows them (cn #704, #103): dates, "N of M completed", tutors. */
@@ -501,6 +521,8 @@ export interface TutorData {
   deleteCircle(id: string): Promise<{ id: string; done: boolean }>;
   /** Asks for the circle to be completed or suspended; it waits for SRP. */
   endCircle(ending: CircleEnding): Promise<{ id: string }>;
+  /** Asks for an edit of a circle (#130); it waits for SRP. */
+  editCircle(edit: CircleEdit): Promise<{ id: string }>;
   /** The person form for someone not made yet in `cluster` (by name). */
   newPersonTemplate(cluster: string): Promise<PersonDetails>;
   /** Makes the person, all or nothing, kept here only: nothing goes to SRP until an administrator sends them. */
