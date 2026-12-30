@@ -289,8 +289,7 @@ describe("changing a circle's people on its page (#59)", () => {
 });
 
 describe('ending a circle on its page (#60)', () => {
-  // Who is on its book now (Complete's list of who completed it, activity-ui's).
-  const ends = ending({ changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'], currentStudyItem: item('Book 1', '2026-10-01', tutors, participants) });
+  const ends = ending({ changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'] });
 
   test('"Complete <book>" and Suspend only where cluster-notebook offers them, and not while an ending waits for SRP', () => {
     show();
@@ -323,7 +322,8 @@ describe('ending a circle on its page (#60)', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Save: Book 1 completed/ })));
     expect(posted()).toEqual([expect.objectContaining({
       place: 'n1', action: 'complete', activityId: 'c', next: null,
-      marks: [{ individualId: 'ana', completed: true }, { individualId: 'nia', completed: false }], addedBefore: [],
+      // Cara stopped coming: listed unticked, so not completed unless ticked (activity-ui's completionChoices).
+      marks: [{ individualId: 'ana', completed: true }, { individualId: 'nia', completed: false }, { individualId: 'cara', completed: false }], addedBefore: [],
     })]);
     expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(onPage()).toBeTruthy();
