@@ -264,9 +264,14 @@ describe('the activity routes', () => {
         .toEqual([422, { problem: 'edit.ALREADY_ON_ACTIVITY' }]);
       expect((await edit('made-up-willow', { action: 'endedAdd', ...who('made-up-ana'), coFacilitator: false, items: null, completed: false })).status).toBe(200);
       const r = await getCircleRosters('made-up-willow');
-      expect(r.waiting.at(-1)).toMatchObject({ kind: 'ENDED_ADD', status: 'PENDING', people: [{ individualId: 'made-up-ana', completed: false }] });
+      expect(r.waiting.at(-1)).toMatchObject({
+        kind: 'ENDED_ADD', status: 'PENDING', people: [{ individualId: 'made-up-ana' }], items: [{ name: 'Book 1', startDate: '2025-05-01', completed: false }],
+      });
       expect(r.changes).toEqual([]);
       expect(await read(await edit('made-up-willow', { action: 'endedRemove', ...who('made-up-hal') }))).toEqual([422, { problem: 'edit.CHANGE_PENDING' }]);
+      // Taken back while PENDING (#132, cn #775): then another change may be asked for.
+      expect((await change(post({ place: NUCLEUS_A, action: 'cancel', changeId: r.waiting.at(-1)!.id }))).status).toBe(200);
+      expect((await getCircleRosters('made-up-willow')).waiting).toEqual([]);
     });
 
     test("a tutor's Current mark, never a participant's; one not in SRP isn't taken off", async () => {

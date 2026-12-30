@@ -419,6 +419,19 @@ describe('editing an ended circle (#130): only what changeKinds offers, in activ
     expect(screen.getByRole('alert').textContent).toBe("A tutor's Current mark can't be changed here now. Ask an Administrator to change it in SRP.");
   });
 
+  test("a waiting add is drawn with the mark sent; its \"−\" takes it back at once, unasked (#132)", async () => {
+    const waiting = [{ id: 'w', kind: 'ENDED_ADD', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null,
+      items: [{ name: 'Book 1', startDate: '2026-01-01', completed: false }],
+      people: [{ individualId: 'bo', name: 'Bo Example', role: 'PARTICIPANT' as const, completed: null, continues: null }] }];
+    show(ended(EDITS, { waiting }));
+    const row = screen.getByText('Bo Example').closest('li')!;
+    expect(within(row).getByText('not completed')).toBeTruthy();
+    await act(async () => fireEvent.click(within(row).getByRole('button', { name: /^Remove Bo Example/ })));
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(posted()).toEqual([{ place: 'n1', action: 'cancel', changeId: 'w' }]);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
   test('a waiting Current mark is drawn as asked', () => {
     const waiting = [{ id: 'w', kind: 'ENDED_CURRENT', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null,
       people: [{ individualId: 'lee', name: 'Lee', role: 'FACILITATOR' as const, completed: null, continues: null, current: true }] }];
