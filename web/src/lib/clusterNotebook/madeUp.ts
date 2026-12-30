@@ -753,6 +753,7 @@ export const madeUp: TutorData = {
     return {
       id, title: c.title, tutors, participants, canAdd: changeKinds.includes('ADD_PERSON'), canAddNew: true,
       completed: ended, startDate: c.startedOn, endDate: c.completedOn ?? null,
+      startDatePrecision: c.startedOnPrecision ?? null, endDatePrecision: c.completedOnPrecision ?? null,
       changeKinds, currentStudyItem: ended ? null : book, completedStudyItems: ended ? [book] : [],
       canDelete: deletes() && isMine(c) && !deleting,
       deleteImpact: deletes() ? { gatherings: gatherings.length, gatheringNotes: gatherings.filter(g => g.note).length, tutorNotes: null } : null,

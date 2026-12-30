@@ -37,7 +37,7 @@ const ending = (more: Partial<Ending> = {}): Ending => ({
 const circle = (more: Partial<CircleRosters> = {}): CircleRosters => {
   const e = more.ending ?? ending();
   return {
-    id: 'c', title: 'Riverside Book 1', completed: false, startDate: '2026-10-01', endDate: null, canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteImpact: null, tutors, participants,
+    id: 'c', title: 'Riverside Book 1', completed: false, startDate: '2026-10-01', endDate: null, startDatePrecision: null, endDatePrecision: null, canAdd: true, canAddNew: false, changes: [], waiting: [], canDelete: false, deleteImpact: null, tutors, participants,
     ending: e, changeKinds: [...e.changeKinds], currentStudyItem: e.currentStudyItem as DrawnStudyItem | null, completedStudyItems: e.completedStudyItems as DrawnStudyItem[], ...more,
   };
 };

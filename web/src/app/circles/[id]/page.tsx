@@ -28,10 +28,15 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   const reads = circle.canChangePeople || circle.deleteOffered || circle.editOffered;
   const rosters = reads ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
   // Its roster and dates as shown: each change still waiting for SRP drawn on them (#122, #130), as nucleus-assistant
-  // draws them. Waiting dates are whole days.
-  const dated = rosters?.waiting.some(c => c.kind === 'ACTIVITY_DATES') ? shownRosters(rosters) : null;
-  const summary = dated
-    ? { ...circle.summary, startedOn: dated.startDate, completedOn: dated.endDate, startedOnPrecision: null, completedOnPrecision: null }
+  // draws them. Where the activity is read, its own dates, as precise as SRP holds them (cn #785); a waiting one is a
+  // whole day.
+  const dated = rosters ? shownRosters(rosters) : null;
+  const summary = rosters && dated
+    ? {
+      ...circle.summary, startedOn: dated.startDate, completedOn: dated.endDate,
+      startedOnPrecision: dated.startDate === rosters.startDate ? rosters.startDatePrecision : null,
+      completedOnPrecision: dated.endDate === rosters.endDate ? rosters.endDatePrecision : null,
+    }
     : circle.summary;
   const shown = { ...circle, summary, roster: withWaiting(circle.roster, rosters) };
   // The book's sections each person's count is of.

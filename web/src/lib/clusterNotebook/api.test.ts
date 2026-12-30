@@ -376,11 +376,12 @@ describe("a circle's people (#42 step 2)", () => {
       item: null, next: null, items: [], people: [{ individualId: 't', name: 'Sam', role: 'FACILITATOR', completed: null, continues: null, keptHere: false, current: false, coFacilitator: null, leaves: false }],
     });
     request.mockResolvedValue({ activity: activity({
-      completed: true, startDate: '2026-01-01', endDate: '2026-06-01', facilitators: roster([{ individualId: 't', firstName: 'Sam', canMarkCurrent: true }]),
+      completed: true, startDate: '2026-01-01', endDate: '2026-06-01', endDatePrecision: 'MONTH', facilitators: roster([{ individualId: 't', firstName: 'Sam', canMarkCurrent: true }]),
       pendingChanges: [edit('a', 'ENDED_ADD'), edit('b', 'ENDED_REMOVE'), edit('c', 'ENDED_CURRENT'), edit('d', 'ACTIVITY_DATES'), edit('e', 'ENDED_CURRENT', 'REFUSED')],
     }) });
     const r = await api.getCircleRosters('c');
-    expect(r).toMatchObject({ completed: true, startDate: '2026-01-01', endDate: '2026-06-01' });
+    // How precise SRP holds each (cn #785): not given is to the day.
+    expect(r).toMatchObject({ completed: true, startDate: '2026-01-01', endDate: '2026-06-01', startDatePrecision: null, endDatePrecision: 'MONTH' });
     expect(r.tutors.people[0].canMarkCurrent).toBe(true);
     expect(r.changes.map(c => c.id)).toEqual(['e']);
     expect(r.waiting.find(c => c.id === 'c')).toMatchObject({ kind: 'ENDED_CURRENT', people: [{ individualId: 't', current: false, leaves: false }] });
