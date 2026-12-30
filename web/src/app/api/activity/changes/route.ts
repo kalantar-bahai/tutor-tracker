@@ -9,7 +9,7 @@ const MAX_PEOPLE = 100;
 const MAX_TEXT = 200;
 
 // One change from the activity screens, from a page on a place (by id): a new study circle (#42 step 1), or someone
-// added to a circle or taken off it (step 2), a waiting add taken back (#122), a circle completed or suspended (#60), or
+// added to a circle or taken off it (step 2), or deleted from an open one, added by mistake (#140), a waiting add taken back (#122), a circle completed or suspended (#60), or
 // a circle edited (#130): an ended one's people, a tutor's Current mark and a participant's Completed mark (#135), and its
 // dates. cluster-notebook decides
 // whether the caller may.
@@ -20,12 +20,14 @@ export async function POST(request: Request) {
   if (!parsed.ok || !('place' in parsed.value)) return badRequest();
   const change = parsed.value;
   if (change.action === 'create') return create(change);
-  if (change.action === 'add' || change.action === 'remove') {
+  if (change.action === 'add' || change.action === 'remove' || change.action === 'deletePerson') {
     if ([change.place, change.activityId, change.individualId].some(v => v.length > MAX_TEXT)) return badRequest();
     const { action, activityId: circleId, individualId, role } = change;
-    return answer(action === 'add' ? 'addCirclePerson' : 'removeCirclePerson',
+    return answer(action === 'add' ? 'addCirclePerson' : action === 'remove' ? 'removeCirclePerson' : 'deleteCirclePerson',
       async () => ({ change: await changeCirclePerson({ action, circleId, individualId, role }) }),
-      { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending', BEING_DELETED: 'beingDeleted' });
+      { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', NOT_ON_ACTIVITY: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', NO_CURRENT_ITEM: 'circleCompleted',
+        CHANGE_PENDING: 'changePending', BEING_DELETED: 'beingDeleted', NOT_YET_AVAILABLE: 'notYetAvailable', ACTIVITY_NOT_IN_SRP: 'notInSrpYet',
+        ALREADY_ASKED: 'alreadyAsked', ALREADY_SENDING: 'alreadySending' });
   }
   if (change.action === 'complete' || change.action === 'suspend') return end(change);
   if (change.action === 'endedAdd' || change.action === 'endedRemove' || change.action === 'endedCurrent' || change.action === 'dates'

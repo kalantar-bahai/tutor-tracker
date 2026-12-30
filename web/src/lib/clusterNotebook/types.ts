@@ -122,6 +122,8 @@ export interface ActivityRoster {
     current: boolean | null; archivedAt: string | null; inSrp: boolean; possibleMatch: boolean; canRemove: boolean;
     /** Whether the caller may set their Current mark on an ended circle (cn #764, ENDED_CURRENT): its tutors only. */
     canMarkCurrent: boolean;
+    /** Whether the caller may delete them, added by mistake (cn #782, DELETE_PERSON): an open circle's roster only. */
+    canDelete: boolean;
   }[];
   others: number; outsideRegion: number; total: number;
 }
@@ -177,7 +179,8 @@ export type CircleEdit =
   /** A participant's Completed mark on its book (#135, cn's CORRECT): the book by name, and its start. */
   | { action: 'correct'; circleId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean };
 
-export type PersonChange = { action: 'add' | 'remove'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
+/** deletePerson (Q69): off an open circle and its book altogether, added by mistake; remove only unticks them. */
+export type PersonChange = { action: 'add' | 'remove' | 'deletePerson'; circleId: string; individualId: string; role: 'FACILITATOR' | 'PARTICIPANT' };
 
 /**
  * Ending a circle (#60): its book completed, with who completed it (the tutor's call, Q31), or suspended. Either ends
@@ -428,11 +431,13 @@ export interface StudyRecord {
 /**
  * The check of the caller's own SRP record (Q35 B, cluster-notebook's MyStudySrpCheck). status null: never checked.
  * PENDING or RUNNING: "Looking for additional records…"; once DONE, myStudy has what it found. held NOT_IN_SRP: SRP has
- * no record of them, so none is asked for. retryAfter: when a FAILED one may be asked for again.
+ * no record of them, so none is asked for. retryAfter: when a FAILED one may be asked for again. waitingFor (cn #797):
+ * SRP_DAILY_LIMIT while the day's SRP searches hold a PENDING one back; it goes on the next (UTC) day. Null otherwise.
  */
 export interface MySrpCheck {
   status: 'PENDING' | 'RUNNING' | 'DONE' | 'NOT_FOUND' | 'FAILED' | null;
   requestedAt: string | null; checkedAt: string | null; retryAfter: string | null; held: 'NOT_IN_SRP' | null; queued: boolean;
+  waitingFor: string | null;
   /**
    * Records of the check that couldn't be read (cn #684), left out of the rest: how many, for whoever sees the check;
    * which and why (SRP's key names and codes, never values) for Administrators and CSOs only, else null.

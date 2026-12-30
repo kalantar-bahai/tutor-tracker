@@ -7,7 +7,7 @@ import type { CircleMember, CircleRosters } from './clusterNotebook/types';
 // lists one still waiting.
 
 /** The waiting kinds drawn on the circle page rather than listed (#122, #130). */
-export const DRAWN_KINDS = ['ADD_PERSON', 'REMOVE_PERSON', 'ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
+export const DRAWN_KINDS = ['ADD_PERSON', 'REMOVE_PERSON', 'DELETE_PERSON', 'ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
 
 type Drawable = Pick<CircleRosters, 'tutors' | 'participants' | 'waiting' | 'completed' | 'startDate' | 'endDate'>;
 

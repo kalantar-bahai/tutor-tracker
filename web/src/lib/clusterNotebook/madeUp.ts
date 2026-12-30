@@ -299,15 +299,19 @@ const CHECK_MS = 5_000;
 const srpCheckDone = (personId: string) => personId in store.srpCheckAskedAt && Date.now() - store.srpCheckAskedAt[personId] >= CHECK_MS;
 function srpCheck(personId: string, queued: boolean): MySrpCheck {
   const asked = store.srpCheckAskedAt[personId];
-  if (asked === undefined) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued, unreadableRecords: null };
+  if (asked === undefined) return { status: null, requestedAt: null, checkedAt: null, retryAfter: null, held: null, queued, waitingFor: null, unreadableRecords: null };
   const done = srpCheckDone(personId);
   // Ben's check fails (#85): cluster-notebook asks SRP again a day later, by itself.
   if (done && personId === 'made-up-ben') {
-    return { status: 'FAILED', requestedAt: new Date(asked).toISOString(), checkedAt: null, retryAfter: new Date(asked + CHECK_MS + 86_400_000).toISOString(), held: null, queued, unreadableRecords: null };
+    return { status: 'FAILED', requestedAt: new Date(asked).toISOString(), checkedAt: null, retryAfter: new Date(asked + CHECK_MS + 86_400_000).toISOString(), held: null, queued, waitingFor: null, unreadableRecords: null };
+  }
+  // Ivy's check is held by SRP's daily limit (#139): it waits for tomorrow, and isn't read again.
+  if (personId === 'made-up-ivy') {
+    return { status: 'PENDING', requestedAt: new Date(asked).toISOString(), checkedAt: null, retryAfter: null, held: null, queued, waitingFor: 'SRP_DAILY_LIMIT', unreadableRecords: null };
   }
   return {
     status: done ? 'DONE' : 'PENDING', requestedAt: new Date(asked).toISOString(),
-    checkedAt: done ? new Date(asked + CHECK_MS).toISOString() : null, retryAfter: null, held: null, queued,
+    checkedAt: done ? new Date(asked + CHECK_MS).toISOString() : null, retryAfter: null, held: null, queued, waitingFor: null,
     // Sam's record has one SRP couldn't read; which and why only an Administrator or a CSO sees, and Sam is neither.
     unreadableRecords: done && personId === ME ? { count: 1, records: null } : null,
   };
@@ -726,7 +730,7 @@ export const madeUp: TutorData = {
   getCircleRosters: async id => {
     const c = find(visibleCircles(), circle => circle.id === id && (isMine(circle) || edits()));
     const ended = !!c.completed;
-    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND'] : []), ...(edits() ? (ended ? ENDED_EDITS : OPEN_EDITS) : [])];
+    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', ...(ended ? [] : ['DELETE_PERSON'])] : []), ...(edits() ? (ended ? ENDED_EDITS : OPEN_EDITS) : [])];
     // The activity's own lists hold who is on it now; its book's keep whoever stopped coming, current false (#135).
     const roster = (role: Member['role'], members = rosterOf(c)): ActivityRoster => {
       const people = members.filter(m => m.role === role).map(m => {
@@ -736,6 +740,8 @@ export const madeUp: TutorData = {
           archivedAt: null, inSrp: inSrp(m.personId), possibleMatch: m.possibleMatch ?? false, canRemove: isMine(c) && m.personId !== null,
           // An ended circle's tutors only (cn #764): its participants have no Current mark.
           canMarkCurrent: ended && edits() && role === 'tutor' && m.personId !== null && inSrp(m.personId),
+          // Whoever may add people, on an open circle (Q69): its own tutors included.
+          canDelete: !ended && isMine(c) && m.personId !== null,
         };
       });
       const others = role === 'participant' ? c.others ?? 0 : 0;
@@ -880,13 +886,15 @@ export const madeUp: TutorData = {
     const on = onRoster(c).some(m => m.personId === individualId && m.role === (role === 'FACILITATOR' ? 'tutor' : 'participant'));
     if (action === 'add' && on) throw refused('ALREADY_ON_ITEM');
     if (action === 'remove' && !on) throw refused('NOT_ON_ITEM');
+    if (action === 'deletePerson' && c.completed) throw refused('ACTIVITY_COMPLETED');
+    if (action === 'deletePerson' && !rosterOf(c).some(m => m.personId === individualId)) throw refused('NOT_ON_ACTIVITY');
     const name = nameOf(individualId);
     const change: CircleChange = {
       id: `made-up-change-${circleId}-${Date.now()}-${++changeCount}`, status: 'waiting',
-      summary: action === 'add' ? `Add ${name} to ${c.title}` : `Remove ${name} from ${c.title}`,
+      summary: action === 'add' ? `Add ${name} to ${c.title}` : action === 'remove' ? `Remove ${name} from ${c.title}` : `Delete ${name} from ${c.title}`,
     };
     (store.changes[circleId] ??= []).push(change);
-    store.changeKinds[change.id] = action === 'add' ? 'ADD_PERSON' : 'REMOVE_PERSON';
+    store.changeKinds[change.id] = action === 'add' ? 'ADD_PERSON' : action === 'remove' ? 'REMOVE_PERSON' : 'DELETE_PERSON';
     store.changeWho[change.id] = { individualId, name, role, requestedAt: new Date().toISOString() };
     return { id: change.id };
   },
