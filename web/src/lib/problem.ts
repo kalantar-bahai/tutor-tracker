@@ -6,7 +6,18 @@ export type Problem =
   | 'stale' | 'notOnRoster' | 'badDate' | 'circleCompleted' | 'nothingRecorded' | 'sectionsChanged'
   | 'noteEmpty' | 'noteTooLong' | 'noteAlreadySaved' | 'noPage'
   | 'badStartDate' | 'unknownBook' | 'personDetailsMissing' | 'alreadyOn' | 'notOn' | 'changePending' | 'alreadySending'
-  | 'circleEnded' | 'badEndDate' | 'notYetAvailable' | 'notInSrpYet' | 'personNotInSrp' | 'partOfMerge' | 'alreadyAsked' | 'beingDeleted';
+  | 'circleEnded' | 'badEndDate' | 'notYetAvailable' | 'notInSrpYet' | 'personNotInSrp' | 'partOfMerge' | 'alreadyAsked' | 'beingDeleted'
+  | `edit.${EditRefusal}`;
+
+/**
+ * cluster-notebook's refusals of a circle's edits (#130, cn #764), each in activity-ui's ACTIVITY_EDIT_REFUSALS words
+ * under `problem.edit` in the messages (a test keeps them the same), as nucleus-assistant says them.
+ */
+export const EDIT_REFUSALS = [
+  'PERSON_NOT_IN_SRP', 'ALREADY_ON_ACTIVITY', 'NOT_ON_ACTIVITY', 'NO_CHANGE', 'CHANGE_PENDING', 'ACTIVITY_NOT_COMPLETED', 'NO_CURRENT_MARK',
+  'START_AFTER_ITEM', 'END_BEFORE_ITEM', 'BAD_DATE', 'NOT_YET_AVAILABLE', 'SC_TUTOR_CURRENT_HELD',
+] as const;
+export type EditRefusal = (typeof EDIT_REFUSALS)[number];
 
 // cluster-notebook's refusal codes; nothing was written for any of them.
 const CODES: Record<string, Problem> = {

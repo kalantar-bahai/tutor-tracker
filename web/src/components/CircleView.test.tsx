@@ -11,7 +11,7 @@ const m = (name: string, individualId: string | null, studiedCount: number | nul
   ({ attendeeKey: `k-${name}`, individualId, displayName: name, role, studiedCount, inSrp: true, possibleMatch: false, completed: null });
 const circle: Circle = {
   id: 'c', title: 'Riverside', book: { key: '1', number: 1, title: 'Reflections' }, unitNumber: null,
-  sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, deleteOffered: false, canRecord: true, canAddNote: true, rosterOthers: 2,
+  sections: [s(1), s(2, true), s(3, true), s(4)], place: { id: 'p', kind: 'nucleus', clusterName: null }, canChangePeople: false, deleteOffered: false, editOffered: false, canRecord: true, canAddNote: true, rosterOthers: 2,
   roster: [m('Tia Tutor', 't', null, 'tutor'), m('Ana', 'a', 1, 'participant'), m('Gus', null, null)],
   summary: { id: 'c', title: 'c', completed: false, suspended: false, book: null, unitNumber: null, place: 'Nucleus A', placeId: 'n', startedOn: null, tutors: [], participantCount: 0, sectionsDone: 0, sectionTotal: 0, lastGatheringOn: null, completedOn: null, startedOnPrecision: null, completedOnPrecision: null, participantsCompleted: null, participantsOnLastBook: null },
   completed: false, suspended: false, gatheringNotes: [{ gatheringId: 'g1', date: '2026-12-01', note: 'First line\nSecond line' }], studiedSectionIds: ['s1', 's2'],

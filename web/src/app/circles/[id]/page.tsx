@@ -3,12 +3,12 @@ import { getTranslations } from 'next-intl/server';
 import AppHeader from '@/components/AppHeader';
 import Card from '@/components/Card';
 import { facilitatorWords, participantWords } from '@kalantar-bahai/activity-ui';
-import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EndCircle } from '@/components/CircleChanges';
+import { AddPerson, CircleChangeRows, CircleChanging, DeleteCircle, EditDates, EndCircle } from '@/components/CircleChanges';
 import { CircleCovers, CircleGatherings, CircleRoster, CircleSections, GatheringNotes, recordHref } from '@/components/CircleView';
 import Page, { Hint } from '@/components/Page';
 import ProblemPage from '@/components/ProblemPage';
 import { getCircle, getCircleRosters } from '@/lib/clusterNotebook';
-import { withWaiting } from '@/lib/waitingRoster';
+import { shownRosters, withWaiting } from '@/lib/waitingRoster';
 import { load } from '@/lib/problem';
 import { bookHref } from '@/components/MyStudy';
 import { requireSignedIn } from '@/lib/session';
@@ -23,11 +23,17 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
   const { data: circle, problem } = await load('getCircle', () => getCircle(decodeURIComponent(id)));
   if (problem) return <ProblemPage problem={problem} />;
   const t = await getTranslations();
-  // Who may be taken off, and the changes waiting for SRP (#59): only for whoever may change who is on it. If they
-  // can't be read, the page still shows, without changing anyone.
-  const rosters = circle.canChangePeople || circle.deleteOffered ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
-  // Its roster as shown: each add or removal still waiting for SRP drawn on it (#122), as nucleus-assistant draws them.
-  const shown = { ...circle, roster: withWaiting(circle.roster, rosters) };
+  // Who may be taken off, and the changes waiting for SRP (#59): only for whoever may change who is on it, delete it or
+  // edit it (#130). If they can't be read, the page still shows, without changing anyone.
+  const reads = circle.canChangePeople || circle.deleteOffered || circle.editOffered;
+  const rosters = reads ? (await load('getCircleRosters', () => getCircleRosters(circle.id))).data : undefined;
+  // Its roster and dates as shown: each change still waiting for SRP drawn on them (#122, #130), as nucleus-assistant
+  // draws them. Waiting dates are whole days.
+  const dated = rosters?.waiting.some(c => c.kind === 'ACTIVITY_DATES') ? shownRosters(rosters) : null;
+  const summary = dated
+    ? { ...circle.summary, startedOn: dated.startDate, completedOn: dated.endDate, startedOnPrecision: null, completedOnPrecision: null }
+    : circle.summary;
+  const shown = { ...circle, summary, roster: withWaiting(circle.roster, rosters) };
   const page = (
     <>
       {/* Back to where it was opened: the Accompanying lists, a book of My study (#101), else My circles. */}
@@ -39,7 +45,8 @@ export default async function CirclePage({ params, searchParams }: PageProps<'/c
           </p>
         )}
         <div className="flex flex-col gap-3">
-          <CircleCovers circle={circle} />
+          <CircleCovers circle={shown} />
+          <EditDates />
           {circle.canRecord ? (
             <Link href={recordHref(circle.id)}
               className="btn-primary flex h-12 items-center justify-center rounded-lg text-base font-semibold">

@@ -1,6 +1,7 @@
 import { parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
-import { cancelCircleChange, changeCirclePerson, endCircle, getCircleStarts, startCircle } from '@/lib/clusterNotebook';
+import { cancelCircleChange, changeCirclePerson, editCircle, endCircle, getCircleStarts, startCircle, type CircleEdit } from '@/lib/clusterNotebook';
 import { answer, badRequest, crossSite } from '@/lib/activityRoutes';
+import { EDIT_REFUSALS, type Problem } from '@/lib/problem';
 
 /** The most people one new circle names: well above any real circle, to keep a request small. */
 const MAX_PEOPLE = 100;
@@ -8,8 +9,9 @@ const MAX_PEOPLE = 100;
 const MAX_TEXT = 200;
 
 // One change from the activity screens, from a page on a place (by id): a new study circle (#42 step 1), or someone
-// added to a circle or taken off it (step 2), a waiting add taken back (#122), or a circle completed or suspended (#60). cluster-notebook decides whether
-// the caller may.
+// added to a circle or taken off it (step 2), a waiting add taken back (#122), a circle completed or suspended (#60), or
+// a circle edited (#130): an ended one's people and a tutor's Current mark, and its dates. cluster-notebook decides
+// whether the caller may.
 export async function POST(request: Request) {
   const refused = crossSite(request);
   if (refused) return refused;
@@ -25,6 +27,7 @@ export async function POST(request: Request) {
       { ALREADY_ON_ITEM: 'alreadyOn', NOT_ON_ITEM: 'notOn', ACTIVITY_COMPLETED: 'circleCompleted', CHANGE_PENDING: 'changePending', BEING_DELETED: 'beingDeleted' });
   }
   if (change.action === 'complete' || change.action === 'suspend') return end(change);
+  if (change.action === 'endedAdd' || change.action === 'endedRemove' || change.action === 'endedCurrent' || change.action === 'dates') return edit(change);
   // A waiting add's "−" (#122): taken back before it is sent; once sending, cluster-notebook refuses it.
   if (change.action === 'cancel') {
     if (change.changeId.length > MAX_TEXT) return badRequest();
@@ -55,6 +58,36 @@ function end(change: Extract<ActivityChangeBody, { action: 'complete' | 'suspend
   return answer('completeCircle', async () => ({
     change: await endCircle({ action: 'complete', circleId: change.activityId, endDate: change.endDate, marks: change.marks, addedBefore: change.addedBefore }),
   }), ENDING_CODES);
+}
+
+// An edit's refusals (#130, cn #764): each in activity-ui's words; the rest as the circle's other changes say them.
+const EDIT_CODES: Record<string, Problem> = {
+  ...Object.fromEntries(EDIT_REFUSALS.map(code => [code, `edit.${code}` as const])),
+  BEING_DELETED: 'beingDeleted', ACTIVITY_NOT_IN_SRP: 'notInSrpYet',
+};
+
+type Edit = Extract<ActivityChangeBody, { action: 'endedAdd' | 'endedRemove' | 'endedCurrent' | 'dates' }> & { place: string };
+
+/** An edit of a circle, as activity-ui's screens send it; a study circle's tutor is never Co-, and it has one book. */
+function edit(change: Edit) {
+  if ([change.place, change.activityId].some(v => v.length > MAX_TEXT)) return badRequest();
+  const circleId = change.activityId;
+  let asked: CircleEdit;
+  if (change.action === 'dates') {
+    asked = { action: 'dates', circleId, startDate: change.startDate, endDate: change.endDate };
+  } else {
+    if (change.individualId.length > MAX_TEXT) return badRequest();
+    const { individualId, role } = change;
+    if (change.action === 'endedAdd') {
+      if (change.coFacilitator || change.items !== null) return badRequest();
+      asked = { action: 'endedAdd', circleId, individualId, role, completed: change.completed };
+    } else if (change.action === 'endedRemove') {
+      asked = { action: 'endedRemove', circleId, individualId, role };
+    } else {
+      asked = { action: 'endedCurrent', circleId, individualId, role, current: change.current };
+    }
+  }
+  return answer('editCircle', async () => ({ change: await editCircle(asked) }), EDIT_CODES);
 }
 
 /** A new study circle at one of the caller's create places, by id: its kind says how cluster-notebook takes it. */

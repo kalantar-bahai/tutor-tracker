@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { Circle, CircleMember } from '@/lib/clusterNotebook/types';
 import { unitsOf } from '@/lib/sections';
 import Card from './Card';
-import { RowRemove } from './CircleChanges';
+import { RowConfirm, RowCurrent, RowRemove } from './CircleChanges';
 import EarlierGatherings from './EarlierGatherings';
 import { CircleFacts, useCompletedCount } from './MyStudy';
 import SectionCell from './SectionCell';
@@ -123,7 +123,7 @@ export function CircleRoster({ circle, role }: { circle: Circle; role: CircleMem
         );
         // A progress page only for those whose record the caller may read (cluster-notebook gives their count).
         return (
-          <li key={m.attendeeKey} className="flex items-center border-b border-[#edf2f7] last:border-b-0">
+          <li key={m.attendeeKey} className="flex flex-wrap items-center border-b border-[#edf2f7] last:border-b-0">
             {m.individualId !== null && m.studiedCount !== null ? (
               <Link href={`/people/${encodeURIComponent(m.individualId)}`}
                 className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-4 py-3 text-[15px]">
@@ -137,7 +137,9 @@ export function CircleRoster({ circle, role }: { circle: Circle; role: CircleMem
               </div>
             )}
             {/* A separate target from the row's link (#59): shown only where the caller may take them off. */}
+            <RowCurrent member={m} />
             <RowRemove member={m} />
+            <RowConfirm member={m} />
           </li>
         );
       })}

@@ -247,4 +247,48 @@ describe('the activity routes', () => {
     expect(await read(await change(post({ place: NUCLEUS_A, action: 'suspend', activityId: 'made-up-maple-court', endDate: '2026-12-20' }))))
       .toEqual([403, { problem: 'forbidden' }]);
   });
+
+  describe("editing a circle (#130): only what cluster-notebook offers; each waits for SRP; refused in activity-ui's words", () => {
+    const edit = (activityId: string, body: Record<string, unknown>) => change(post({ place: NUCLEUS_A, activityId, ...body }));
+    const who = (individualId: string, role = 'PARTICIPANT') => ({ individualId, role });
+    beforeEach(() => { vi.stubEnv('MADE_UP_VIEWER', 'both'); });
+
+    test("a past tutor isn't offered it, so it is refused", async () => {
+      vi.stubEnv('MADE_UP_VIEWER', 'tutor');
+      expect(await read(await edit('made-up-linden', { action: 'endedRemove', ...who('made-up-ben') }))).toEqual([403, { problem: 'forbidden' }]);
+      expect(await read(await edit('made-up-linden', { action: 'dates', startDate: '2025-02-03', endDate: null }))).toEqual([403, { problem: 'forbidden' }]);
+    });
+
+    test('someone added to an ended circle with the Completed mark waits, drawn; then another change waits for it', async () => {
+      expect(await read(await edit('made-up-willow', { action: 'endedAdd', ...who('made-up-hal'), coFacilitator: false, items: null, completed: true })))
+        .toEqual([422, { problem: 'edit.ALREADY_ON_ACTIVITY' }]);
+      expect((await edit('made-up-willow', { action: 'endedAdd', ...who('made-up-ana'), coFacilitator: false, items: null, completed: false })).status).toBe(200);
+      const r = await getCircleRosters('made-up-willow');
+      expect(r.waiting.at(-1)).toMatchObject({ kind: 'ENDED_ADD', status: 'PENDING', people: [{ individualId: 'made-up-ana', completed: false }] });
+      expect(r.changes).toEqual([]);
+      expect(await read(await edit('made-up-willow', { action: 'endedRemove', ...who('made-up-hal') }))).toEqual([422, { problem: 'edit.CHANGE_PENDING' }]);
+    });
+
+    test("a tutor's Current mark, never a participant's; one not in SRP isn't taken off", async () => {
+      expect(await read(await edit('made-up-linden', { action: 'endedCurrent', ...who('made-up-ana'), current: false }))).toEqual([422, { problem: 'edit.NO_CURRENT_MARK' }]);
+      expect(await read(await edit('made-up-linden', { action: 'endedCurrent', ...who('made-up-sam', 'FACILITATOR'), current: true }))).toEqual([422, { problem: 'edit.NO_CHANGE' }]);
+      expect((await edit('made-up-linden', { action: 'endedCurrent', ...who('made-up-sam', 'FACILITATOR'), current: false })).status).toBe(200);
+      expect((await getCircleRosters('made-up-linden')).waiting.at(-1)).toMatchObject({ kind: 'ENDED_CURRENT', people: [{ current: false }] });
+      expect(await read(await edit('made-up-maple', { action: 'endedRemove', ...who('made-up-kim', 'FACILITATOR') }))).toEqual([422, { problem: 'edit.PERSON_NOT_IN_SRP' }]);
+    });
+
+    test('dates: none in the future, no end on an open circle; an open one moves its start', async () => {
+      expect(await read(await edit('made-up-camp-1', { action: 'dates', startDate: '2099-01-01', endDate: null }))).toEqual([422, { problem: 'edit.BAD_DATE' }]);
+      expect(await read(await edit('made-up-camp-1', { action: 'dates', startDate: null, endDate: '2000-01-01' }))).toEqual([422, { problem: 'edit.BAD_DATE' }]);
+      expect(await read(await edit('made-up-cedar', { action: 'dates', startDate: null, endDate: '2026-04-01' }))).toEqual([422, { problem: 'edit.ACTIVITY_NOT_COMPLETED' }]);
+      expect((await edit('made-up-cedar', { action: 'dates', startDate: '2026-03-16', endDate: null })).status).toBe(200);
+      expect((await getCircleRosters('made-up-cedar')).waiting.at(-1)).toMatchObject({ kind: 'ACTIVITY_DATES', startDate: '2026-03-16', endDate: null });
+    });
+
+    test("a circle's tutor is never Co-, and its one book is never named: refused unsent", async () => {
+      expect((await edit('made-up-aspen', { action: 'endedAdd', ...who('made-up-ana', 'FACILITATOR'), coFacilitator: true, items: null })).status).toBe(400);
+      const items = [{ studyItem: 'Book 1', itemStart: null, completed: true }];
+      expect((await edit('made-up-aspen', { action: 'endedAdd', ...who('made-up-ana'), coFacilitator: false, items })).status).toBe(400);
+    });
+  });
 });

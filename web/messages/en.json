@@ -184,6 +184,7 @@
     "deleteNo": "Keep it"
   },
   "circle": {
+    "editDates": "Change dates",
     "record": "Record a gathering",
     "saved": "Gathering saved.",
     "deleted": "Gathering deleted.",
@@ -280,7 +281,21 @@
     "badEndDate": "That date can’t be used: it is in the future, or before the circle began.",
     "notYetAvailable": "This can’t be sent to SRP yet. Try again later, or ask your coordinator.",
     "notInSrpYet": "This circle isn’t in SRP yet, so it can’t be ended. Try again once it is.",
-    "personNotInSrp": "Someone you marked isn’t in SRP yet. Leave them unmarked, or ask your coordinator."
+    "personNotInSrp": "Someone you marked isn’t in SRP yet. Leave them unmarked, or ask your coordinator.",
+    "edit": {
+      "PERSON_NOT_IN_SRP": "Add them to SRP first.",
+      "ALREADY_ON_ACTIVITY": "They're already on it.",
+      "NOT_ON_ACTIVITY": "They're not on it any more. Reload to see.",
+      "NO_CHANGE": "Nothing changed.",
+      "CHANGE_PENDING": "Another change is waiting for SRP. Try again once it's done.",
+      "ACTIVITY_NOT_COMPLETED": "This activity is still open.",
+      "NO_CURRENT_MARK": "A finished circle's participants have no Current mark.",
+      "START_AFTER_ITEM": "The start can't be after its first grade, text or book starts.",
+      "END_BEFORE_ITEM": "The end can't be before its last one ends.",
+      "BAD_DATE": "Dates can't be in the future, and the end can't be before the start.",
+      "NOT_YET_AVAILABLE": "Not available yet.",
+      "SC_TUTOR_CURRENT_HELD": "A tutor's Current mark can't be changed here now. Ask an Administrator to change it in SRP."
+    }
   },
   "text": {
     "book": "Book {book}",

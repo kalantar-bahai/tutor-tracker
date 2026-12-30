@@ -1,4 +1,5 @@
 import { ClusterNotebookCodedError, gql, request } from './request';
+import { DRAWN_KINDS } from '../waitingRoster';
 import type { DatePrecision, PersonDetails, WaitingChange } from '@kalantar-bahai/activity-ui';
 import type {
   AccountState, ActivityRoster, AgeCategory, BookRef, Circle, CircleCreate, CircleOverview, GatheringInput, Member, Me, MyCircle, MySectionNote, MyStudy, MyStudyCircle, Note, StudySummary,
@@ -77,12 +78,15 @@ const SEARCH_PEOPLE = gql('SearchPeople', `query SearchPeople($placeId: String!,
 }`);
 
 // A tutor's own open circle, as its rosters (cluster-notebook #625): null once completed, or once they are no longer its tutor.
-const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total';
+const ROSTER = 'people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total';
 const STUDY_ITEM = `name startDate facilitators { ${ROSTER} } participants { ${ROSTER} }`;
 const CIRCLE_ROSTERS = gql('CircleRosters', `query CircleRosters($id: String!) {
   activity(id: $id) {
-    id title completed changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes } facilitators { ${ROSTER} } participants { ${ROSTER} }
-    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges { id kind status code summary requestedAt endDate people { individualId name role completed continues keptHere } item { name startDate } next { name startDate } }
+    id title completed startDate endDate changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes } facilitators { ${ROSTER} } participants { ${ROSTER} }
+    currentStudyItem { ${STUDY_ITEM} } completedStudyItems { ${STUDY_ITEM} } pendingChanges {
+      id kind status code summary requestedAt startDate endDate people { individualId name role completed continues keptHere current coFacilitator leaves }
+      item { name startDate } next { name startDate } items { name startDate completed }
+    }
   }
 }`);
 
@@ -99,6 +103,24 @@ const ADD_CIRCLE_PERSON = gql('AddCirclePerson', `mutation AddCirclePerson($acti
   addActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { id }
 }`);
 
+// Editing a circle (#130, cn #764): on an ended one its people and a tutor's Current mark, and its dates, open or ended.
+// A study circle's tutor is never Co-, and its one book is named by none of its items.
+const ENDED_ADD = gql('AddToEndedCircle', `mutation AddToEndedCircle($activityId: String!, $individualId: String!, $role: ActivityRole!, $completed: Boolean) {
+  addToEndedActivity(activityId: $activityId, individualId: $individualId, role: $role, completed: $completed) { id }
+}`);
+
+const ENDED_REMOVE = gql('RemoveFromEndedCircle', `mutation RemoveFromEndedCircle($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+  removeFromEndedActivity(activityId: $activityId, individualId: $individualId, role: $role) { id }
+}`);
+
+const ENDED_CURRENT = gql('SetEndedCircleCurrent', `mutation SetEndedCircleCurrent($activityId: String!, $individualId: String!, $role: ActivityRole!, $current: Boolean!) {
+  setEndedActivityCurrent(activityId: $activityId, individualId: $individualId, role: $role, current: $current) { id }
+}`);
+
+const CIRCLE_DATES = gql('SetCircleDates', `mutation SetCircleDates($activityId: String!, $startDate: Date, $endDate: Date) {
+  setActivityDates(activityId: $activityId, startDate: $startDate, endDate: $endDate) { id }
+}`);
+
 const DELETE_CIRCLE = gql('DeleteCircle', `mutation DeleteCircle($activityId: String!) {
   deleteActivity(activityId: $activityId) { id status code }
 }`);
@@ -113,34 +135,41 @@ const REMOVE_CIRCLE_PERSON = gql('RemoveCirclePerson', `mutation RemoveCirclePer
 
 type ApiStudyItem = { name: string | null; startDate: string | null; facilitators: ActivityRoster; participants: ActivityRoster };
 interface ApiCircleRosters {
-  id: string; title: string; completed: boolean; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
+  id: string; title: string; completed: boolean; startDate: string | null; endDate: string | null; changeKinds: string[]; canAddPeopleNotInSrp: boolean;
   canDelete: boolean; deleteImpact: { gatherings: number; gatheringNotes: number; tutorNotes: number | null } | null;
   facilitators: ActivityRoster; participants: ActivityRoster;
   currentStudyItem: ApiStudyItem | null; completedStudyItems: ApiStudyItem[];
   pendingChanges: {
-    id: string; kind: string; status: string; code: string | null; summary: string; requestedAt: string; endDate: string | null;
+    id: string; kind: string; status: string; code: string | null; summary: string; requestedAt: string; startDate: string | null; endDate: string | null;
     people: (WaitingChange['people'][number] & { keptHere: boolean })[]; item: WaitingChange['item']; next: WaitingChange['next'];
+    items: NonNullable<WaitingChange['items']>;
   }[];
 }
+
+/** The edits of a circle (#130) whose controls the page shows from its activity: then it reads that. */
+const EDIT_KINDS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES'];
 
 /** Its rosters, whether the caller may add, and its changes still to show. */
 export function circleRosters(a: ApiCircleRosters): CircleRosters {
   return {
     id: a.id, title: a.title, tutors: a.facilitators, participants: a.participants, canAdd: a.changeKinds.includes('ADD_PERSON'),
+    completed: a.completed, startDate: a.startDate, endDate: a.endDate,
     canAddNew: a.canAddPeopleNotInSrp,
     changes: a.pendingChanges.flatMap(c => {
       const status = changeStatus(c.status, c.code);
       if (!status) return [];
-      // A waiting add or removal is drawn on the roster (#122); only a refused or failed one is listed, to dismiss.
-      if (status === 'waiting' && (c.kind === 'ADD_PERSON' || c.kind === 'REMOVE_PERSON')) return [];
+      // A waiting add, removal, Current mark or dates are drawn on the page (#122, #130); only a refused or failed one is
+      // listed, to dismiss.
+      if (status === 'waiting' && DRAWN_KINDS.includes(c.kind)) return [];
       if (c.kind !== 'COMPLETE' && c.kind !== 'SUSPEND') return [{ id: c.id, status, summary: c.summary }];
       const keptHere = c.people.flatMap(p => (p.keptHere && p.name ? [p.name] : []));
       return [{ id: c.id, status, summary: c.summary, keptHere }];
     }),
     canDelete: a.canDelete, deleteImpact: a.deleteImpact,
-    waiting: a.pendingChanges.map(({ id, kind, status, requestedAt, endDate, people, item, next }) => ({
-      id, kind, status, requestedAt, endDate, item, next,
-      people: people.map(({ individualId, name, role, completed, continues }) => ({ individualId, name, role, completed, continues })),
+    waiting: a.pendingChanges.map(({ id, kind, status, requestedAt, startDate, endDate, people, item, next, items }) => ({
+      id, kind, status, requestedAt, startDate, endDate, item, next, items,
+      people: people.map(({ individualId, name, role, completed, continues, current, coFacilitator, leaves }) =>
+        ({ individualId, name, role, completed, continues, current, coFacilitator, leaves })),
     })),
     ending: {
       // Only study circles are read here: the circle page's own.
@@ -514,6 +543,28 @@ export const api: TutorData = {
     return { id: (await request<{ completeStudyItem: { id: string } }>(COMPLETE_CIRCLE, { activityId, endDate, marks, addedBefore })).completeStudyItem.id };
   },
 
+  editCircle: async edit => {
+    const { circleId: activityId } = edit;
+    switch (edit.action) {
+      case 'endedAdd': {
+        const { individualId, role, completed } = edit;
+        return { id: (await request<{ addToEndedActivity: { id: string } }>(ENDED_ADD, { activityId, individualId, role, completed })).addToEndedActivity.id };
+      }
+      case 'endedRemove': {
+        const { individualId, role } = edit;
+        return { id: (await request<{ removeFromEndedActivity: { id: string } }>(ENDED_REMOVE, { activityId, individualId, role })).removeFromEndedActivity.id };
+      }
+      case 'endedCurrent': {
+        const { individualId, role, current } = edit;
+        return { id: (await request<{ setEndedActivityCurrent: { id: string } }>(ENDED_CURRENT, { activityId, individualId, role, current })).setEndedActivityCurrent.id };
+      }
+      case 'dates': {
+        const { startDate, endDate } = edit;
+        return { id: (await request<{ setActivityDates: { id: string } }>(CIRCLE_DATES, { activityId, startDate, endDate })).setActivityDates.id };
+      }
+    }
+  },
+
   newPersonTemplate: async cluster => (await request<{ newPersonTemplate: PersonDetails }>(NEW_PERSON_TEMPLATE, { cluster })).newPersonTemplate,
 
   createPerson: async ({ cluster, patch, moveTo }) =>
@@ -567,6 +618,7 @@ export const api: TutorData = {
         id: g.id, date: g.date, sections: sectionsOf(c, g.sectionIds), attendeeCount: g.attendeeCount, note: g.note ?? '',
       })),
       canRecord: c.canRecord, canAddNote: c.canAddNote, canChangePeople: c.changeKinds.some(k => k === 'ADD_PERSON' || k === 'REMOVE_PERSON'), deleteOffered: c.changeKinds.includes('DELETE'),
+      editOffered: c.changeKinds.some(k => EDIT_KINDS.includes(k)),
       place: { id: c.place.id, kind: placeKind(c.place.kind), clusterName: c.place.clusterName },
       // From cluster-notebook (#701), not the gatherings: a past tutor gets what was studied and the notes without them.
       completed: c.completed, suspended: c.suspended, studiedSectionIds: c.studiedSectionIds,

@@ -92,7 +92,12 @@ describe('circles', () => {
     expect(await api.getCircle('c')).toMatchObject({ place: { id: 'n1', kind: 'nucleus' }, canChangePeople: true });
     // Only adding or taking off people counts: completing it is another change.
     request.mockResolvedValue({ studyCircle: { ...circle, canRecord: true, canAddNote: true, rosterOthers: 0, changeKinds: ['COMPLETE', 'SUSPEND'] } });
-    expect(await api.getCircle('c')).toMatchObject({ canChangePeople: false });
+    expect(await api.getCircle('c')).toMatchObject({ canChangePeople: false, editOffered: false });
+    // An edit (#130): the page reads the activity for its controls.
+    for (const kind of ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES']) {
+      request.mockResolvedValue({ studyCircle: { ...circle, canRecord: true, canAddNote: true, rosterOthers: 0, changeKinds: [kind] } });
+      expect(await api.getCircle('c')).toMatchObject({ canChangePeople: false, editOffered: true });
+    }
     request.mockResolvedValue({ studyCircle: { ...circle, canRecord: true, canAddNote: true, rosterOthers: 0, changeKinds: ['REMOVE_PERSON'] } });
     expect(await api.getCircle('c')).toMatchObject({ canChangePeople: true });
   });
@@ -361,7 +366,41 @@ describe("a circle's people (#42 step 2)", () => {
         people: [{ individualId: 'p-a', name: 'P a', role: 'PARTICIPANT', completed: null, continues: null }] },
       expect.objectContaining({ id: 'b', status: 'SENDING' }),
     ]);
-    expect(request.mock.calls[0][0]).toContain('requestedAt endDate people { individualId name role completed continues keptHere } item { name startDate } next { name startDate }');
+    expect(request.mock.calls[0][0]).toContain('requestedAt startDate endDate people { individualId name role completed continues keptHere current coFacilitator leaves }');
+    expect(request.mock.calls[0][0]).toContain('items { name startDate completed }');
+  });
+
+  test("an ended circle's edits (#130): its dates and Current marks read; waiting edits drawn, not listed; refused ones listed", async () => {
+    const edit = (id: string, kind: string, status = 'PENDING') => ({
+      id, kind, status, code: null, summary: kind, requestedAt: '2026-12-29T10:00:00Z', startDate: kind === 'ACTIVITY_DATES' ? '2026-01-02' : null, endDate: null,
+      item: null, next: null, items: [], people: [{ individualId: 't', name: 'Sam', role: 'FACILITATOR', completed: null, continues: null, keptHere: false, current: false, coFacilitator: null, leaves: false }],
+    });
+    request.mockResolvedValue({ activity: activity({
+      completed: true, startDate: '2026-01-01', endDate: '2026-06-01', facilitators: roster([{ individualId: 't', firstName: 'Sam', canMarkCurrent: true }]),
+      pendingChanges: [edit('a', 'ENDED_ADD'), edit('b', 'ENDED_REMOVE'), edit('c', 'ENDED_CURRENT'), edit('d', 'ACTIVITY_DATES'), edit('e', 'ENDED_CURRENT', 'REFUSED')],
+    }) });
+    const r = await api.getCircleRosters('c');
+    expect(r).toMatchObject({ completed: true, startDate: '2026-01-01', endDate: '2026-06-01' });
+    expect(r.tutors.people[0].canMarkCurrent).toBe(true);
+    expect(r.changes.map(c => c.id)).toEqual(['e']);
+    expect(r.waiting.find(c => c.id === 'c')).toMatchObject({ kind: 'ENDED_CURRENT', people: [{ individualId: 't', current: false, leaves: false }] });
+    expect(r.waiting.find(c => c.id === 'd')).toMatchObject({ startDate: '2026-01-02', items: [] });
+  });
+
+  test('each edit is its own mutation, a tutor never Co- and no items named (#130)', async () => {
+    request.mockResolvedValue({ addToEndedActivity: { id: '1' }, removeFromEndedActivity: { id: '2' }, setEndedActivityCurrent: { id: '3' }, setActivityDates: { id: '4' } });
+    const who = { circleId: 'c', individualId: 'p', role: 'PARTICIPANT' as const };
+    expect(await api.editCircle({ action: 'endedAdd', ...who, completed: false })).toEqual({ id: '1' });
+    expect(await api.editCircle({ action: 'endedRemove', ...who })).toEqual({ id: '2' });
+    expect(await api.editCircle({ action: 'endedCurrent', ...who, role: 'FACILITATOR', current: false })).toEqual({ id: '3' });
+    expect(await api.editCircle({ action: 'dates', circleId: 'c', startDate: '2026-01-02', endDate: null })).toEqual({ id: '4' });
+    expect(request.mock.calls.map(call => [/mutation (\w+)/.exec(call[0])![1], call[1]])).toEqual([
+      ['AddToEndedCircle', { activityId: 'c', individualId: 'p', role: 'PARTICIPANT', completed: false }],
+      ['RemoveFromEndedCircle', { activityId: 'c', individualId: 'p', role: 'PARTICIPANT' }],
+      ['SetEndedCircleCurrent', { activityId: 'c', individualId: 'p', role: 'FACILITATOR', current: false }],
+      ['SetCircleDates', { activityId: 'c', startDate: '2026-01-02', endDate: null }],
+    ]);
+    expect(request.mock.calls[0][0]).not.toMatch(/coFacilitator|items/);
   });
 
   test('what the ending screens read: its book in progress, changeKinds and pending changes by kind (#60)', async () => {

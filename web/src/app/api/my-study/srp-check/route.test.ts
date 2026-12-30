@@ -13,7 +13,7 @@ const URL = 'http://localhost/api/my-study/srp-check';
 const post = (headers: Record<string, string> = { 'Content-Type': 'application/json', Origin: 'http://localhost' }) =>
   new Request(URL, { method: 'POST', body: '{}', headers });
 const read = async (res: Response) => [res.status, await res.json()];
-const store = () => (globalThis as { madeUpStoreV10?: { srpCheckAskedAt: Record<string, number> } }).madeUpStoreV10!;
+const store = () => (globalThis as { madeUpStoreV11?: { srpCheckAskedAt: Record<string, number> } }).madeUpStoreV11!;
 
 beforeEach(() => {
   vi.stubEnv('MADE_UP_DATA', '1');

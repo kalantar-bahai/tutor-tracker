@@ -1,8 +1,9 @@
 'use client';
 
 import {
-  activityDeleteLabel, activityDeleteNotice, ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, DeleteZone, deleteZoneCount, facilitatorWords,
-  participantWords, RemoveButton, removeLabel, rosterRemoveChange, SuspendFlow, type ActivityChangeBody, type ActivityRole,
+  ActivityDatesFlow, activityDeleteLabel, activityDeleteNotice, ActivityUiProvider, AddPersonScreen, allowedActions, CompleteFlow, DeleteZone, deleteZoneCount,
+  CurrentTick, editActions, ENDED_REMOVE_CONFIRM, EndedAddFlow, endedRemovable, facilitatorWords, participantWords, RemoveButton, RemoveConfirm, removeLabel,
+  rosterRemoveChange, SuspendFlow, type ActivityChangeBody, type ActivityRole, type RosterPerson,
 } from '@kalantar-bahai/activity-ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -22,6 +23,9 @@ const PARTICIPANTS = participantWords('sc');
 // Changing who is on a circle, on the circle page itself (#59): "+ Add" opens the activity screens' person search in
 // place of the page, a "−" on a roster row takes them off, and the changes still waiting for SRP show above the roster.
 // cluster-notebook decides who may do which (its rosters' canAdd and canRemove); the page is read again after each.
+// An ended circle is edited the same way (#130, cn #764): "+ Add" opens activity-ui's add for a finished activity, a "−"
+// asks once in its row, a tutor's Current is ticked, and "Change dates" opens its dates screen; each only as its kind
+// is in changeKinds (activity-ui's editActions), as nucleus-assistant offers them.
 
 /** What the completion guide shows (#60): the sections of the book each participant has recorded, as the roster card counts them. */
 export type CircleGuide = { people: { key: string; name: string; inSrp: boolean; possibleMatch: boolean; studied: number | null }[]; total: number };
@@ -34,10 +38,21 @@ type Changing = {
   end: (how: 'complete' | 'suspend') => void;
   problem: Problem | null;
   add: (role: ActivityRole) => void;
+  /** The edits cluster-notebook offers (#130): nothing while a delete waits. */
+  edits: ReturnType<typeof editActions>;
   /** Whether cluster-notebook lets the caller take this person off, in this role. */
   canRemove: (m: CircleMember) => boolean;
   remove: (m: CircleMember) => void;
+  /** Whose "−" on an ended circle is asking "Remove …?" in its row (#130), by attendeeKey. */
+  asking: string | null;
+  ask: (m: CircleMember | null) => void;
+  /** Their person on the rosters as shown, for a tutor's Current tick (#130). */
+  person: (m: CircleMember) => RosterPerson | null;
+  markCurrent: (m: CircleMember, current: boolean) => void;
+  editDates: () => void;
 };
+
+const NONE = { endedAdd: false, endedRemove: false, endedCurrent: false, dates: false, endDate: false, itemDates: false, itemFacilitator: false };
 
 const Context = createContext<Changing | null>(null);
 /** Null where the caller may not change who is on the circle: nothing to add or take off is shown. */
@@ -59,6 +74,8 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
   const ui = useMemo(() => ({ ...tutorUi, CompletionGuide: () => <CompletionGuide guide={guide} /> }), [tutorUi, guide]);
   const [adding, setAdding] = useState<ActivityRole | null>(null);
   const [ending, setEnding] = useState<'complete' | 'suspend' | null>(null);
+  const [dating, setDating] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, startTransition] = useTransition();
   // The circle's place, for the person search: a tutor's search is of its whole cluster, and Add person makes someone
@@ -70,6 +87,20 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
     if (!refused) router.refresh();
     return refused;
   };
+  // Sent as the activity screens build it; refused, it stays on the screen in this app's words.
+  const send = async (body: ActivityChangeBody) => {
+    const refused = await sendChange(body);
+    if (refused) return t(`problem.${refused}`);
+    router.refresh();
+    return null;
+  };
+  // An edit from the page itself (#130): refused, it is said under the changes, as a removal's is.
+  const edit = (body: ActivityChangeBody) => startTransition(async () => {
+    setProblem(null);
+    const refused = await sendChange(body);
+    setProblem(refused);
+    if (!refused) router.refresh();
+  });
   // Who has a "−": cluster-notebook's canRemove, and on a waiting add, while it can still be taken back (PENDING, #122).
   const shown = shownRosters(rosters);
   const removable = new Set([
@@ -79,15 +110,33 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
   // While a delete waits for SRP, nothing else (cn #762 refuses it, BEING_DELETED).
   const deleting = rosters.waiting.some(c => c.kind === 'DELETE' && (c.status === 'PENDING' || c.status === 'SENDING'));
   const allowed = deleting ? { add: false, remove: false, complete: false, suspend: false, correct: false } : allowedActions(rosters.ending);
+  const edits = deleting ? NONE : editActions(rosters.ending);
+  const ended = rosters.completed;
+  const rosterOf = (m: CircleMember) => (m.role === 'tutor' ? shown.tutors : shown.participants);
+  const person = (m: CircleMember) => (m.individualId === null ? null : rosterOf(m).people.find(p => p.individualId === m.individualId) ?? null);
   const value: Changing = {
-    rosters, busy, problem, allowed,
+    rosters, busy, problem, allowed, edits, asking, person,
     add: role => { setProblem(null); setAdding(role); },
     end: how => { setProblem(null); setEnding(how); },
-    canRemove: m => allowed.remove && m.individualId !== null && removable.has(`${roleOf(m)}:${m.individualId}`),
+    // On an ended circle, whoever activity-ui's endedRemovable says (cn: canRemove stays false there).
+    canRemove: m => {
+      if (ended) return edits.endedRemove && m.individualId !== null && endedRemovable(person(m) ?? { individualId: null });
+      return allowed.remove && m.individualId !== null && removable.has(`${roleOf(m)}:${m.individualId}`);
+    },
+    ask: m => { setProblem(null); setAsking(m?.attendeeKey ?? null); },
+    markCurrent: (m, current) => edit({ place: placeId, action: 'endedCurrent', activityId: rosters.id, individualId: m.individualId!, role: roleOf(m), current }),
+    editDates: () => { setProblem(null); setDating(true); },
     // A waiting add is taken back (cancelActivityChange); anyone else is taken off. Too late to take back, the page is
     // read again, so the add shows as on its way without its "−" (#122).
     remove: m => startTransition(async () => {
       setProblem(null);
+      setAsking(null);
+      if (ended) {
+        const refused = await sendChange({ place: placeId, action: 'endedRemove', activityId: rosters.id, individualId: m.individualId!, role: roleOf(m) });
+        setProblem(refused);
+        if (!refused) router.refresh();
+        return;
+      }
       const asked = rosterRemoveChange({ id: rosters.id, pendingChanges: rosters.waiting }, m.individualId!, roleOf(m));
       if (asked.action === 'remove') {
         setProblem(await change('remove', m.individualId!, roleOf(m)));
@@ -99,18 +148,32 @@ export function CircleChanging({ rosters, placeId, clusterName, guide, children 
     }),
   };
 
+  if (dating) {
+    return (
+      <ActivityUiProvider value={ui}>
+        <ActivityDatesFlow owner={owner} send={send} onClose={() => setDating(false)}
+          activity={{ id: rosters.id, completed: ended, startDate: rosters.startDate, endDate: rosters.endDate }} />
+      </ActivityUiProvider>
+    );
+  }
   if (ending) {
-    // Sent as the activity screens build it; refused, it stays on the screen in this app's words.
-    const send = async (body: ActivityChangeBody) => {
-      const refused = await sendChange(body);
-      if (refused) return t(`problem.${refused}`);
-      router.refresh();
-      return null;
-    };
     const Flow = ending === 'complete' ? CompleteFlow : SuspendFlow;
     return (
       <ActivityUiProvider value={ui}>
         <Flow owner={owner} activity={rosters.ending} send={send} onClose={() => setEnding(null)} />
+      </ActivityUiProvider>
+    );
+  }
+  if (adding && ended) {
+    // A finished circle (#130): people in SRP only; a participant with the book's Completed mark, a tutor on its book.
+    const current = (adding === 'FACILITATOR' ? shown.tutors : shown.participants).people;
+    return (
+      <ActivityUiProvider value={ui}>
+        <EndedAddFlow owner={owner} role={adding} send={send} onClose={() => setAdding(null)}
+          activity={{
+            id: rosters.id, activityType: 'sc', title: rosters.title, currentIds: current.flatMap(p => (p.individualId ? [p.individualId] : [])),
+            completedStudyItems: rosters.ending.completedStudyItems,
+          }} />
       </ActivityUiProvider>
     );
   }
@@ -165,7 +228,9 @@ export function CircleChangeRows() {
 export function AddPerson({ role }: { role: ActivityRole }) {
   const t = useTranslations('starts');
   const changing = useCircleChanging();
-  if (!changing?.rosters.canAdd || !changing.allowed.add) return null;
+  if (!changing) return null;
+  const offered = changing.rosters.completed ? changing.edits.endedAdd : changing.rosters.canAdd && changing.allowed.add;
+  if (!offered) return null;
   return (
     <button type="button" aria-label={`Add ${(role === 'FACILITATOR' ? TUTORS : PARTICIPANTS).a}`} disabled={changing.busy} onClick={() => changing.add(role)}
       className="flex min-h-11 items-center px-4 text-[13px] font-semibold text-[#2c5282]">
@@ -174,15 +239,60 @@ export function AddPerson({ role }: { role: ActivityRole }) {
   );
 }
 
-/** The "−" beside a roster row, for whoever cluster-notebook lets the caller take off: one tap, then the page is read again. */
+/**
+ * The "−" beside a roster row, for whoever cluster-notebook lets the caller take off: one tap, then the page is read
+ * again. On an ended circle (#130) it asks first, in the row (RowConfirm).
+ */
 export function RowRemove({ member }: { member: CircleMember }) {
   const changing = useCircleChanging();
   if (!changing?.canRemove(member)) return null;
+  const ended = changing.rosters.completed;
   return (
     <span className="shrink-0 pr-2">
       <RemoveButton label={removeLabel(member.displayName, member.role === 'tutor' ? 'facilitator' : 'participant', 'sc')}
-        disabled={changing.busy} onClick={() => changing.remove(member)} />
+        disabled={changing.busy} onClick={() => (ended ? changing.ask(member) : changing.remove(member))} />
     </span>
+  );
+}
+
+/**
+ * A tutor's "Current" tick on an ended circle (#130), where cluster-notebook gives canMarkCurrent: activity-ui's, with its
+ * line that SRP no longer credits them for the book once unticked. A waiting mark is drawn ticked as asked.
+ */
+export function RowCurrent({ member }: { member: CircleMember }) {
+  const changing = useCircleChanging();
+  const p = changing?.person(member);
+  if (!changing?.edits.endedCurrent || !p?.canMarkCurrent) return null;
+  return (
+    // Narrow, so its no-credit line wraps under the tick and the name keeps its room.
+    <span className="max-w-36 shrink-0 pr-2 text-right">
+      <CurrentTick name={member.displayName} current={p.current !== false} noCredit={member.role === 'tutor'}
+        onChange={current => changing.markCurrent(member, current)} />
+    </span>
+  );
+}
+
+/** Under an ended circle's row once its "−" is tapped (#130): activity-ui's one line, Remove or Cancel. */
+export function RowConfirm({ member }: { member: CircleMember }) {
+  const changing = useCircleChanging();
+  if (!changing || changing.asking !== member.attendeeKey) return null;
+  return (
+    <div className="basis-full px-4">
+      <RemoveConfirm text={ENDED_REMOVE_CONFIRM} onRemove={() => changing.remove(member)} onCancel={() => changing.ask(null)} />
+    </div>
+  );
+}
+
+/** "Change dates" by the circle's facts (#130): its start, and its end once ended, as cluster-notebook offers them. */
+export function EditDates() {
+  const t = useTranslations('circle');
+  const changing = useCircleChanging();
+  if (!changing?.edits.dates) return null;
+  return (
+    <button type="button" disabled={changing.busy} onClick={changing.editDates}
+      className="flex min-h-11 items-center self-start text-[14px] font-semibold text-[#2c5282]">
+      {t('editDates')}
+    </button>
   );
 }
 
