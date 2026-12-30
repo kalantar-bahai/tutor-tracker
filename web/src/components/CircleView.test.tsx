@@ -93,6 +93,11 @@ describe('circle page', () => {
     expect(screen.getByText('Nucleus A · Tutor: Tia Tutor')).toBeTruthy();
     expect(screen.queryByText(/of 2 completed|^completed$|not completed/)).toBeNull();
     cleanup();
+    // SRP holds its end only to the month (cn #657): shown so.
+    const monthly = { ...ended, summary: { ...ended.summary, completedOnPrecision: 'MONTH' as const } };
+    show(<CircleCovers circle={monthly} />);
+    expect(screen.getByText('Feb 8, 2026 – ✓ Completed Nov 2026')).toBeTruthy();
+    cleanup();
     // Open: no count, no marks.
     show(<><CircleCovers circle={circle} /><CircleRoster circle={circle} role="participant" /></>);
     expect(screen.queryByText(/completed/)).toBeNull();

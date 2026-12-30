@@ -36,6 +36,7 @@ export function CircleCovers({ circle }: { circle: Circle }) {
     <div className="flex flex-col gap-1">
       <p className="text-[15px] font-semibold">{activityTopLine({
         startDate: circle.summary.startedOn, endDate: circle.summary.completedOn, completed: circle.completed, suspended: circle.suspended,
+        startPrecision: circle.summary.startedOnPrecision, endPrecision: circle.summary.completedOnPrecision,
       })}</p>
       <p className="text-[15px]">{text.covers(circle)} · {t('participantCount', { count: circle.roster.filter(m => m.role === 'participant' && !m.possibleMatch).length })}</p>
       <CircleFacts circle={circle.summary} dates={null} />

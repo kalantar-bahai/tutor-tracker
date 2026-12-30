@@ -74,7 +74,9 @@ const show = (c = circle()) => render(
   </NextIntlClientProvider>,
 );
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
-const boxes = () => screen.queryAllByRole('checkbox').map(b => `${b.getAttribute('aria-label')}${(b as HTMLInputElement).checked ? ' ✓' : ''}`);
+// ✓ ticked; "read only" where it can't be changed (activity-ui's show, #81).
+const boxes = () => screen.queryAllByRole('checkbox').map(b => `${b.getAttribute('aria-label')}${(b as HTMLInputElement).checked ? ' ✓' : ''}${(b as HTMLInputElement).disabled ? ' read only' : ''}`);
+const changeable = () => screen.queryAllByRole('checkbox').filter(b => !(b as HTMLInputElement).disabled);
 const onPage = () => screen.getByRole('heading', { level: 2, name: 'Participants' });
 const TEMPLATE = {
   individual: { id: '', firstName: null, familyName: null, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null, ageCategory: null, household: null },
@@ -268,10 +270,11 @@ describe("changing a circle's people on its page (#59)", () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
-  test('a waiting removal unticks them at once; a refused one is listed, to dismiss', () => {
+  test('a waiting removal unticks them at once, with no box until SRP has it; a refused one is listed, to dismiss', () => {
     show(circle({ waiting: [waiting('w1', 'REMOVE_PERSON', 'ana', 'Ana Example', 'PARTICIPANT'), waiting('w22', 'REMOVE_PERSON', 'lee', 'Lee Example', 'FACILITATOR', 'REFUSED')],
       changes: [{ id: 'w22', status: 'refused', summary: 'Remove Lee Example' }] }));
-    expect(box('Ana Example current').checked).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: 'Ana Example current' })).toBeNull();
+    expect(screen.getByText('Ana Example').closest('[data-unticked]')).toBeTruthy();
     expect(box('Lee Example current').checked).toBe(true);
     expect(screen.getByText('SRP refused “Remove Lee Example”. It was undone.')).toBeTruthy();
   });
@@ -424,7 +427,12 @@ describe('editing an ended circle (#130): only what changeKinds offers, in activ
   test('nothing to edit unless offered', () => {
     show(ended([]));
     expect(screen.queryAllByRole('button', { name: /^Add a |^Delete |Change dates/ })).toEqual([]);
-    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    // Completed still shows, read only (#81).
+    expect(changeable()).toEqual([]);
+    expect(boxes()).toEqual([
+      'Sam Example completed ✓ read only', 'Lee Example completed read only', 'Ana Example completed ✓ read only',
+      'Cara Example completed read only', 'Nia Example completed read only', 'Gus Example completed read only',
+    ]);
   });
 
   test('a bin for whoever is in SRP with a record here; it asks once in the row, then deletes; Cancel sends nothing (#135)', async () => {
@@ -454,13 +462,16 @@ describe('editing an ended circle (#130): only what changeKinds offers, in activ
 
   test("a participant's Completed checkbox corrects their mark on the book, with CORRECT only (#135, Q68)", async () => {
     show(ended());
-    expect(boxes().filter(b => !/^(Sam|Lee)/.test(b))).toEqual(['Ana Example completed ✓', 'Cara Example completed', 'Nia Example completed']);
+    expect(boxes().filter(b => !/^(Sam|Lee)/.test(b))).toEqual(['Ana Example completed ✓', 'Cara Example completed', 'Nia Example completed', 'Gus Example completed read only']);
     expect(box('Cara Example completed').closest('[data-unticked]')).toBeTruthy();
     await act(async () => fireEvent.click(box('Cara Example completed')));
     expect(posted()).toEqual([{ place: 'n1', action: 'correct', activityId: 'c', studyItem: 'Book 1', itemStartDate: '2026-01-01', individualId: 'cara', completed: true }]);
     cleanup();
+    // Without CORRECT, a participant's Completed shows read only (#81).
     show(ended(EDITS.filter(k => k !== 'CORRECT')));
-    expect(boxes()).toEqual(['Sam Example completed ✓', 'Lee Example completed']);
+    expect(boxes().filter(b => !/^(Sam|Lee)/.test(b))).toEqual([
+      'Ana Example completed ✓ read only', 'Cara Example completed read only', 'Nia Example completed read only', 'Gus Example completed read only',
+    ]);
   });
 
   test('a waiting correction is drawn as asked', () => {
@@ -471,12 +482,13 @@ describe('editing an ended circle (#130): only what changeKinds offers, in activ
     expect(box('Cara Example completed').checked).toBe(true);
   });
 
-  test("a waiting add is drawn with the mark sent; its bin takes it back at once, unasked (#132)", async () => {
+  test("a waiting add is drawn, with no Completed box until SRP has them; its bin takes it back at once, unasked (#132)", async () => {
     const waiting = [{ id: 'w', kind: 'ENDED_ADD', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null,
       items: [{ name: 'Book 1', startDate: '2026-01-01', completed: false }],
       people: [{ individualId: 'bo', name: 'Bo Example', role: 'PARTICIPANT' as const, completed: null, continues: null }] }];
     show(ended(EDITS, { waiting }));
-    expect(box('Bo Example completed').checked).toBe(false);
+    expect(screen.getByText('Bo Example')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Bo Example completed' })).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete Bo Example' })));
     expect(screen.queryByRole('group')).toBeNull();
     expect(posted()).toEqual([{ place: 'n1', action: 'cancel', changeId: 'w' }]);
@@ -521,7 +533,12 @@ describe('editing an ended circle (#130): only what changeKinds offers, in activ
     const waiting = [{ id: 'd', kind: 'DELETE', status: 'PENDING', requestedAt: '2026-12-29T10:00:00Z', endDate: null, item: null, next: null, people: [] }];
     show(ended(EDITS, { waiting }));
     expect(screen.queryAllByRole('button', { name: /^Add a |^Delete |Change dates/ })).toEqual([]);
-    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    // Completed still shows, read only (#81).
+    expect(changeable()).toEqual([]);
+    expect(boxes()).toEqual([
+      'Sam Example completed ✓ read only', 'Lee Example completed read only', 'Ana Example completed ✓ read only',
+      'Cara Example completed read only', 'Nia Example completed read only', 'Gus Example completed read only',
+    ]);
   });
 });
 

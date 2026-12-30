@@ -206,7 +206,8 @@ export function AddPerson({ role }: { role: ActivityRole }) {
 
 /**
  * A roster card's people (#135, owner's one roster): activity-ui's rows, each with its checkbox and bin as cluster-notebook
- * offers them; someone unticked stays listed, greyed. In each row, this app's own (activity-ui's row slots, #79): the name
+ * offers them; someone unticked stays listed, greyed. A finished circle's Completed shows, read only, where it can't be
+ * changed (activity-ui's show); no box while a change for that person waits for SRP. In each row, this app's own (activity-ui's row slots, #79): the name
  * links to their progress, and beside it their count of the book's sections, where cluster-notebook gives one (`members`,
  * the circle page's roster). Where the caller may change nothing, this app's own rows (children).
  */
@@ -227,7 +228,7 @@ export function CircleRosterRows({ role, members, total, children }: {
   return (
     <div className="flex flex-col gap-2 px-4 py-2">
       <RosterPeople roster={roster} role={role === 'FACILITATOR' ? 'facilitator' : 'participant'} code="sc"
-        check={check ? { label: check.label, checked: check.checked, can: check.can, onChange: (id, on) => send(check.change(id, on)) } : undefined}
+        check={check ? { label: check.label, checked: check.checked, can: check.can, show: check.show, onChange: (id, on) => send(check.change(id, on)) } : undefined}
         bin={bin ? { can: bin.can, confirm: bin.confirm, onDelete: id => send(bin.change(id)) } : undefined}
         row={{
           // A progress page only for those whose record the caller may read (cluster-notebook gives their count).
