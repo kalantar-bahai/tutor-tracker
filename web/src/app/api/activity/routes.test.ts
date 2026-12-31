@@ -121,14 +121,12 @@ describe('the activity routes', () => {
     expect(waiting[0].id).toBe(body.change.id);
   });
 
-  test("a tutor deletes someone added by mistake from their own open circle (#140); it waits for SRP, drawn on the roster", async () => {
+  test("deleting someone added by mistake (#140) isn't offered until cluster-notebook sends it, and is refused as it refuses it (#144)", async () => {
     const at = { place: NUCLEUS_A, activityId: 'made-up-riverside' };
-    expect((await getCircleRosters('made-up-riverside')).changeKinds).toContain('DELETE_PERSON');
-    expect(await read(await change(post({ ...at, action: 'deletePerson', individualId: 'made-up-eli', role: 'PARTICIPANT' })))).toEqual([200, expect.anything()]);
-    const { changes, waiting } = await getCircleRosters('made-up-riverside');
-    expect(changes.map(c => c.status)).toEqual(['refused']);
-    expect(waiting.map(c => [c.kind, c.people[0].individualId])).toContainEqual(['DELETE_PERSON', 'made-up-eli']);
-    expect(await read(await change(post({ ...at, action: 'deletePerson', individualId: 'made-up-nobody', role: 'PARTICIPANT' })))).toEqual([422, { problem: 'notOn' }]);
+    const r = await getCircleRosters('made-up-riverside');
+    expect(r.changeKinds).not.toContain('DELETE_PERSON');
+    expect([...r.tutors.people, ...r.participants.people].some(p => p.canDelete)).toBe(false);
+    expect(await read(await change(post({ ...at, action: 'deletePerson', individualId: 'made-up-eli', role: 'PARTICIPANT' })))).toEqual([422, { problem: 'notYetAvailable' }]);
   });
 
   test('a waiting add is taken back while PENDING; once SENDING, cluster-notebook refuses it (#122)', async () => {
@@ -266,6 +264,19 @@ describe('the activity routes', () => {
       vi.stubEnv('MADE_UP_VIEWER', 'tutor');
       expect(await read(await edit('made-up-linden', { action: 'endedRemove', ...who('made-up-ben') }))).toEqual([403, { problem: 'forbidden' }]);
       expect(await read(await edit('made-up-linden', { action: 'dates', startDate: '2025-02-03', endDate: null }))).toEqual([403, { problem: 'forbidden' }]);
+    });
+
+    test("as cluster-notebook offers them (#144): an open circle's start date to its own tutor (Q66-4), the Completed marks to a past tutor for 30 days", async () => {
+      vi.stubEnv('MADE_UP_VIEWER', 'tutor');
+      const kinds = async (id: string) => (await getCircleRosters(id)).changeKinds;
+      expect(await kinds('made-up-riverside')).toContain('ACTIVITY_DATES');
+      expect(await kinds('made-up-riverside')).not.toContain('ENDED_ADD');
+      // Taken to cluster-notebook's own checks (here a change already waiting, or a start in the future), not refused as not theirs.
+      expect((await edit('made-up-riverside', { action: 'dates', startDate: '2999-01-01', endDate: null })).status).toBe(422);
+      // Aspen ended ten days ago: its past tutor corrects the marks, and nothing else.
+      expect(await kinds('made-up-aspen')).toEqual(['CORRECT']);
+      expect(await read(await edit('made-up-aspen', { action: 'endedRemove', ...who('made-up-dev') }))).toEqual([403, { problem: 'forbidden' }]);
+      expect(await read(await edit('made-up-aspen', { action: 'dates', startDate: '2024-09-02', endDate: null }))).toEqual([403, { problem: 'forbidden' }]);
     });
 
     test('someone added to an ended circle with the Completed mark waits, drawn; then another change waits for it', async () => {

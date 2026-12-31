@@ -54,6 +54,13 @@ const edits = () => accompanies();
 /** The edits cluster-notebook offers on an ended circle, and on an open one (#130). */
 const ENDED_EDITS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
 const OPEN_EDITS = ['ACTIVITY_DATES'];
+/**
+ * Whether cluster-notebook sends DELETE_PERSON (#782) to SRP yet. Until its first run it offers it only to a cluster
+ * administrator, which no made-up viewer is: it isn't offered, and is refused NOT_YET_AVAILABLE (#144, coordinator).
+ */
+const DELETE_PERSON_SENT = false;
+/** The kind each edit is. */
+const EDIT_KIND = { dates: 'ACTIVITY_DATES', correct: 'CORRECT', endedAdd: 'ENDED_ADD', endedRemove: 'ENDED_REMOVE', endedCurrent: 'ENDED_CURRENT' } as const;
 
 /** The made-up places: Hilltop is a locality in no nucleus, the others are nuclei. */
 const PLACE_KINDS: Record<string, StudyPlaceRef['kind']> = { 'Nucleus A': 'nucleus', Southside: 'nucleus', Eastgate: 'nucleus', Hilltop: 'locality' };
@@ -335,6 +342,18 @@ const myCircles = () => viewer() === 'accompanier' ? [] : CIRCLES.filter(c => !c
 const pastTutored = () => viewer() === 'accompanier' ? [] : CIRCLES.filter(c => c.completed && tutors(c).some(m => m.personId === ME));
 const visibleCircles = () => accompanies() ? CIRCLES : [...myCircles(), ...pastTutored()];
 const isMine = (c: StoredCircle) => myCircles().includes(c);
+/** Within 30 days of its end (#101, cn #701): a past tutor still records its gatherings and corrects its marks. */
+const recent = (c: StoredCircle) => !!c.completedOn && Date.now() - Date.parse(c.completedOn) <= 30 * 86_400_000;
+/**
+ * The edits cluster-notebook offers Sam on a circle (cn 52c5bea, #144): all of them as one who accompanies (#764, Q63);
+ * an open circle's start date to its own tutors (Q66-4); a Completed mark on the book to its past tutor within 30 days
+ * of its end (#701).
+ */
+const editKinds = (c: StoredCircle): string[] => {
+  if (edits()) return c.completed ? ENDED_EDITS : OPEN_EDITS;
+  if (isMine(c)) return OPEN_EDITS;
+  return c.completed && pastTutored().includes(c) && recent(c) ? ['CORRECT'] : [];
+};
 const gatheringsOf = (circleId: string) =>
   store.gatherings.filter(g => g.circleId === circleId).sort((a, b) => b.date.localeCompare(a.date));
 const unique = (ids: string[]) => [...new Set(ids)];
@@ -570,8 +589,7 @@ export const madeUp: TutorData = {
     const gatherings = gatheringsOf(id);
     // An ended circle (cluster-notebook #701): whoever accompanies its area does everything but Complete or Suspend; its
     // past tutor reads what was studied, its people and its notes, and keeps its gatherings for 30 days after.
-    const recent = !!c.completedOn && Date.now() - Date.parse(c.completedOn) <= 30 * 86_400_000;
-    const opens = !c.completed ? true : accompanies() || recent;
+    const opens = !c.completed ? true : accompanies() || recent(c);
     return {
       id, title: c.title, completed: !!c.completed, suspended: !!c.suspended, book: circleBook(c), unitNumber: c.unitNumber, sections: circleSections(c),
       // A circle where notes can't be added, to see that state.
@@ -581,8 +599,9 @@ export const madeUp: TutorData = {
       canChangePeople: isMine(c) && !c.completed,
       // As cluster-notebook offers an Administrator (#762); made-up, on Sam's own open circles, where the activity is read.
       deleteOffered: deletes() && isMine(c) && !c.completed,
-      // As cluster-notebook offers a CSO (#764, Q63): an ended circle's people and dates, an open one's start date.
-      editOffered: edits(), place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
+      // As cluster-notebook offers them (editKinds): a CSO an ended circle's people and dates, an open one's start date;
+      // a tutor their open circle's start date, and a past tutor the Completed marks for 30 days.
+      editOffered: editKinds(c).length > 0, place: { id: placeId(c.place), kind: PLACE_KINDS[c.place] ?? 'other', clusterName: CLUSTER },
       // Progress only for the caller's participants, whose study record a tutor may read.
       roster: rosterOf(c).map(m => ({ ...member(m), studiedCount: studiedIn(c, m), completed: completedMark(c, m) })), rosterOthers: c.others ?? 0,
       summary: summaryOf(c),
@@ -728,9 +747,9 @@ export const madeUp: TutorData = {
   // As cluster-notebook's activity(id): a tutor's own open circle, and (#130) any circle Sam accompanies, to edit. A change
   // waits for SRP, so the roster stays as it was, with the change drawn on it or shown above it.
   getCircleRosters: async id => {
-    const c = find(visibleCircles(), circle => circle.id === id && (isMine(circle) || edits()));
+    const c = find(visibleCircles(), circle => circle.id === id && (isMine(circle) || editKinds(circle).length > 0));
     const ended = !!c.completed;
-    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', ...(ended ? [] : ['DELETE_PERSON'])] : []), ...(edits() ? (ended ? ENDED_EDITS : OPEN_EDITS) : [])];
+    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', ...(ended || !DELETE_PERSON_SENT ? [] : ['DELETE_PERSON'])] : []), ...editKinds(c)];
     // The activity's own lists hold who is on it now; its book's keep whoever stopped coming, current false (#135).
     const roster = (role: Member['role'], members = rosterOf(c)): ActivityRoster => {
       const people = members.filter(m => m.role === role).map(m => {
@@ -741,7 +760,7 @@ export const madeUp: TutorData = {
           // An ended circle's tutors only (cn #764): its participants have no Current mark.
           canMarkCurrent: ended && edits() && role === 'tutor' && m.personId !== null && inSrp(m.personId),
           // Whoever may add people, on an open circle (Q69): its own tutors included.
-          canDelete: !ended && isMine(c) && m.personId !== null,
+          canDelete: DELETE_PERSON_SENT && !ended && isMine(c) && m.personId !== null,
         };
       });
       const others = role === 'participant' ? c.others ?? 0 : 0;
@@ -789,10 +808,10 @@ export const madeUp: TutorData = {
     };
   },
 
-  // An edit of a circle Sam accompanies (#130) waits for SRP, refused as cluster-notebook refuses it.
+  // An edit (#130) of a circle whose editKinds have it waits for SRP, refused as cluster-notebook refuses it.
   editCircle: async edit => {
     const c = visibleCircles().find(circle => circle.id === edit.circleId);
-    if (!c || !edits()) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
+    if (!c || !editKinds(c).includes(EDIT_KIND[edit.action])) throw new ClusterNotebookForbiddenError('made-up: FORBIDDEN');
     const ended = !!c.completed;
     if ((store.changes[c.id] ?? []).some(ch => ch.status === 'waiting')) throw refused('CHANGE_PENDING');
     const requestedAt = new Date().toISOString();
@@ -886,6 +905,7 @@ export const madeUp: TutorData = {
     const on = onRoster(c).some(m => m.personId === individualId && m.role === (role === 'FACILITATOR' ? 'tutor' : 'participant'));
     if (action === 'add' && on) throw refused('ALREADY_ON_ITEM');
     if (action === 'remove' && !on) throw refused('NOT_ON_ITEM');
+    if (action === 'deletePerson' && !DELETE_PERSON_SENT) throw refused('NOT_YET_AVAILABLE');
     if (action === 'deletePerson' && c.completed) throw refused('ACTIVITY_COMPLETED');
     if (action === 'deletePerson' && !rosterOf(c).some(m => m.personId === individualId)) throw refused('NOT_ON_ACTIVITY');
     const name = nameOf(individualId);
