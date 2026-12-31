@@ -54,6 +54,11 @@ const edits = () => accompanies();
 /** The edits cluster-notebook offers on an ended circle, and on an open one (#130). */
 const ENDED_EDITS = ['ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'CORRECT'];
 const OPEN_EDITS = ['ACTIVITY_DATES'];
+/**
+ * Whether cluster-notebook sends DELETE_PERSON (#782) to SRP yet. Until its first run it offers it only to a cluster
+ * administrator, which no made-up viewer is: it isn't offered, and is refused NOT_YET_AVAILABLE (#144, coordinator).
+ */
+const DELETE_PERSON_SENT = false;
 /** The kind each edit is. */
 const EDIT_KIND = { dates: 'ACTIVITY_DATES', correct: 'CORRECT', endedAdd: 'ENDED_ADD', endedRemove: 'ENDED_REMOVE', endedCurrent: 'ENDED_CURRENT' } as const;
 
@@ -744,7 +749,7 @@ export const madeUp: TutorData = {
   getCircleRosters: async id => {
     const c = find(visibleCircles(), circle => circle.id === id && (isMine(circle) || editKinds(circle).length > 0));
     const ended = !!c.completed;
-    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', ...(ended ? [] : ['DELETE_PERSON'])] : []), ...editKinds(c)];
+    const changeKinds = [...(isMine(c) ? ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', ...(ended || !DELETE_PERSON_SENT ? [] : ['DELETE_PERSON'])] : []), ...editKinds(c)];
     // The activity's own lists hold who is on it now; its book's keep whoever stopped coming, current false (#135).
     const roster = (role: Member['role'], members = rosterOf(c)): ActivityRoster => {
       const people = members.filter(m => m.role === role).map(m => {
@@ -755,7 +760,7 @@ export const madeUp: TutorData = {
           // An ended circle's tutors only (cn #764): its participants have no Current mark.
           canMarkCurrent: ended && edits() && role === 'tutor' && m.personId !== null && inSrp(m.personId),
           // Whoever may add people, on an open circle (Q69): its own tutors included.
-          canDelete: !ended && isMine(c) && m.personId !== null,
+          canDelete: DELETE_PERSON_SENT && !ended && isMine(c) && m.personId !== null,
         };
       });
       const others = role === 'participant' ? c.others ?? 0 : 0;
@@ -900,6 +905,7 @@ export const madeUp: TutorData = {
     const on = onRoster(c).some(m => m.personId === individualId && m.role === (role === 'FACILITATOR' ? 'tutor' : 'participant'));
     if (action === 'add' && on) throw refused('ALREADY_ON_ITEM');
     if (action === 'remove' && !on) throw refused('NOT_ON_ITEM');
+    if (action === 'deletePerson' && !DELETE_PERSON_SENT) throw refused('NOT_YET_AVAILABLE');
     if (action === 'deletePerson' && c.completed) throw refused('ACTIVITY_COMPLETED');
     if (action === 'deletePerson' && !rosterOf(c).some(m => m.personId === individualId)) throw refused('NOT_ON_ACTIVITY');
     const name = nameOf(individualId);

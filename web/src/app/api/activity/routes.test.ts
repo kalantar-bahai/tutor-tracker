@@ -121,14 +121,12 @@ describe('the activity routes', () => {
     expect(waiting[0].id).toBe(body.change.id);
   });
 
-  test("a tutor deletes someone added by mistake from their own open circle (#140); it waits for SRP, drawn on the roster", async () => {
+  test("deleting someone added by mistake (#140) isn't offered until cluster-notebook sends it, and is refused as it refuses it (#144)", async () => {
     const at = { place: NUCLEUS_A, activityId: 'made-up-riverside' };
-    expect((await getCircleRosters('made-up-riverside')).changeKinds).toContain('DELETE_PERSON');
-    expect(await read(await change(post({ ...at, action: 'deletePerson', individualId: 'made-up-eli', role: 'PARTICIPANT' })))).toEqual([200, expect.anything()]);
-    const { changes, waiting } = await getCircleRosters('made-up-riverside');
-    expect(changes.map(c => c.status)).toEqual(['refused']);
-    expect(waiting.map(c => [c.kind, c.people[0].individualId])).toContainEqual(['DELETE_PERSON', 'made-up-eli']);
-    expect(await read(await change(post({ ...at, action: 'deletePerson', individualId: 'made-up-nobody', role: 'PARTICIPANT' })))).toEqual([422, { problem: 'notOn' }]);
+    const r = await getCircleRosters('made-up-riverside');
+    expect(r.changeKinds).not.toContain('DELETE_PERSON');
+    expect([...r.tutors.people, ...r.participants.people].some(p => p.canDelete)).toBe(false);
+    expect(await read(await change(post({ ...at, action: 'deletePerson', individualId: 'made-up-eli', role: 'PARTICIPANT' })))).toEqual([422, { problem: 'notYetAvailable' }]);
   });
 
   test('a waiting add is taken back while PENDING; once SENDING, cluster-notebook refuses it (#122)', async () => {
