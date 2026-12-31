@@ -268,6 +268,19 @@ describe('the activity routes', () => {
       expect(await read(await edit('made-up-linden', { action: 'dates', startDate: '2025-02-03', endDate: null }))).toEqual([403, { problem: 'forbidden' }]);
     });
 
+    test("as cluster-notebook offers them (#144): an open circle's start date to its own tutor (Q66-4), the Completed marks to a past tutor for 30 days", async () => {
+      vi.stubEnv('MADE_UP_VIEWER', 'tutor');
+      const kinds = async (id: string) => (await getCircleRosters(id)).changeKinds;
+      expect(await kinds('made-up-riverside')).toContain('ACTIVITY_DATES');
+      expect(await kinds('made-up-riverside')).not.toContain('ENDED_ADD');
+      // Taken to cluster-notebook's own checks (here a change already waiting, or a start in the future), not refused as not theirs.
+      expect((await edit('made-up-riverside', { action: 'dates', startDate: '2999-01-01', endDate: null })).status).toBe(422);
+      // Aspen ended ten days ago: its past tutor corrects the marks, and nothing else.
+      expect(await kinds('made-up-aspen')).toEqual(['CORRECT']);
+      expect(await read(await edit('made-up-aspen', { action: 'endedRemove', ...who('made-up-dev') }))).toEqual([403, { problem: 'forbidden' }]);
+      expect(await read(await edit('made-up-aspen', { action: 'dates', startDate: '2024-09-02', endDate: null }))).toEqual([403, { problem: 'forbidden' }]);
+    });
+
     test('someone added to an ended circle with the Completed mark waits, drawn; then another change waits for it', async () => {
       expect(await read(await edit('made-up-willow', { action: 'endedAdd', ...who('made-up-hal'), coFacilitator: false, items: null, completed: true })))
         .toEqual([422, { problem: 'edit.ALREADY_ON_ACTIVITY' }]);
