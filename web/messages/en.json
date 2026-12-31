@@ -283,7 +283,7 @@
     "notInSrpYet": "This circle isn’t in SRP yet, so it can’t be ended. Try again once it is.",
     "personNotInSrp": "Someone you marked isn’t in SRP yet. Leave them unmarked, or ask your coordinator.",
     "edit": {
-      "PERSON_NOT_IN_SRP": "Add them to SRP first.",
+      "PERSON_NOT_IN_SRP": "Push them to SRP first.",
       "ALREADY_ON_ACTIVITY": "They're already on it.",
       "NOT_ON_ACTIVITY": "They're not on it any more. Reload to see.",
       "NOT_ON_ITEM": "They're not on it any more. Reload to see.",
