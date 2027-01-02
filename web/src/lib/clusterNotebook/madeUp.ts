@@ -688,7 +688,8 @@ export const madeUp: TutorData = {
       const last = theirs.map(lastGatheringOn).filter(d => d !== null).sort().at(-1) ?? null;
       return {
         individualId: id, displayName: NAMES[id], account: account(id), inSrp: inSrp(id), lastGatheringOn: last,
-        openCircles: theirs.filter(c => !c.completed).length, completedCircles: theirs.filter(c => c.completed).length,
+        openCircles: theirs.filter(c => !c.completed).length, completedCircles: theirs.filter(c => c.completed && !c.suspended).length,
+        suspendedCircles: theirs.filter(c => c.suspended).length,
       };
     });
   },

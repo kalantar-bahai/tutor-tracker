@@ -89,8 +89,10 @@ export default function TutorList({ tutors }: { tutors: StudyTutor[] }) {
                     <span className="text-[13px] text-[#4a5568]">
                       {[
                         t('tutorCounts', { open: tutor.openCircles, completed: tutor.completedCircles }),
+                        // Suspended apart from completed (owner's Q71-1, cn #840); none said when none.
+                        tutor.suspendedCircles > 0 ? t('tutorSuspended', { count: tutor.suspendedCircles }) : null,
                         tutor.lastGatheringOn ? t('lastGathering', { date: text.day(tutor.lastGatheringOn) }) : home('noGatherings'),
-                      ].join(' · ')}
+                      ].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>

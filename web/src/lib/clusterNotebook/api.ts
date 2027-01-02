@@ -48,7 +48,7 @@ const STUDY_CIRCLES = gql('StudyCircles', `query StudyCircles($includeCompleted:
 }`);
 
 const STUDY_TUTORS = gql('StudyTutors', `query StudyTutors {
-  studyTutors { id name accountState inSrp openCircles completedCircles lastGatheringOn }
+  studyTutors { id name accountState inSrp openCircles completedCircles suspendedCircles lastGatheringOn }
 }`);
 
 // Starting a study circle (cluster-notebook #625).
@@ -606,10 +606,10 @@ export const api: TutorData = {
   getAreaCircles: includeCompleted => studyCircles(includeCompleted, null),
   getTutorCircles: individualId => studyCircles(true, individualId),
   getStudyTutors: async () => (await request<{ studyTutors: {
-    id: string; name: string; accountState: ApiAccountState; inSrp: boolean; openCircles: number; completedCircles: number; lastGatheringOn: string | null;
+    id: string; name: string; accountState: ApiAccountState; inSrp: boolean; openCircles: number; completedCircles: number; suspendedCircles: number; lastGatheringOn: string | null;
   }[] }>(STUDY_TUTORS)).studyTutors.map(t => ({
     individualId: t.id, displayName: t.name, account: accountState(t.accountState), inSrp: t.inSrp,
-    openCircles: t.openCircles, completedCircles: t.completedCircles, lastGatheringOn: t.lastGatheringOn,
+    openCircles: t.openCircles, completedCircles: t.completedCircles, suspendedCircles: t.suspendedCircles, lastGatheringOn: t.lastGatheringOn,
   })),
 
   /** Null when the Clerk user isn't linked to a person in cluster-notebook. */
