@@ -19,7 +19,7 @@ const circle = (id: string, more: Partial<CircleOverview> = {}): CircleOverview 
   participantCount: 3, sectionsDone: 4, sectionTotal: 33, lastGatheringOn: '2026-12-15', ...more,
 });
 const tutor = (id: string, displayName: string, more: Partial<StudyTutor> = {}): StudyTutor => ({
-  individualId: id, displayName, account: 'none', inSrp: true, openCircles: 1, completedCircles: 0, lastGatheringOn: '2026-12-15', ...more,
+  individualId: id, displayName, account: 'none', inSrp: true, openCircles: 1, completedCircles: 0, suspendedCircles: 0, lastGatheringOn: '2026-12-15', ...more,
 });
 const show = (ui: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">{ui}</NextIntlClientProvider>);
 const TODAY = '2026-12-23';
@@ -168,16 +168,16 @@ describe('circles in your areas', () => {
 
 describe('tutors', () => {
   const tutors = [
-    tutor('b', 'Ben Invited', { account: 'invited', openCircles: 2, completedCircles: 1 }),
+    tutor('b', 'Ben Invited', { account: 'invited', openCircles: 2, completedCircles: 1, suspendedCircles: 1 }),
     tutor('a', 'Ana Example', { account: 'hasAccount', lastGatheringOn: null }),
   ];
 
-  test('by name, with icons, counts and the last gathering', () => {
+  test('by name, with icons, counts and the last gathering; suspended apart from completed, and only when there are some (Q71-1)', () => {
     show(<TutorList tutors={tutors} />);
     const rows = screen.getAllByRole('button');
     expect(rows.map(r => r.textContent)).toEqual([
       '▶Ana Example1 active · 0 completed · No gatherings recorded yet',
-      '▶Ben Invited2 active · 1 completed · Last gathering Tue, Dec 15, 2026',
+      '▶Ben Invited2 active · 1 completed · 1 suspended · Last gathering Tue, Dec 15, 2026',
     ]);
     expect(within(rows[1]).getByRole('img', { name: 'Invited, not yet signed in' })).toBeTruthy();
   });

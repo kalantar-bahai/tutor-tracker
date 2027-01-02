@@ -353,7 +353,10 @@ export interface StudyTutor {
   account: AccountState;
   inSrp: boolean;
   openCircles: number;
+  /** Completed, suspended ones left out (cn #840, owner's Q71-1): SRP gives a suspended circle's tutors no mark. */
   completedCircles: number;
+  /** Ended by Suspend (cn #840). */
+  suspendedCircles: number;
   lastGatheringOn: string | null;
 }
 

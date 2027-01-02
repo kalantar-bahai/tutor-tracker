@@ -63,6 +63,7 @@
     "find": "Find a tutor",
     "foundCount": "{count, plural, =0 {No tutor matches that name.} one {# tutor} other {# tutors}}",
     "tutorCounts": "{open} active · {completed} completed",
+    "tutorSuspended": "{count} suspended",
     "noTutorCircles": "No circles to show.",
     "tutorCirclesFailed": "Couldn’t load these circles. Close and open the row to try again.",
     "canSignIn": "Can sign in",

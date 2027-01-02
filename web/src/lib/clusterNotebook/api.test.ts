@@ -228,12 +228,12 @@ describe('accompanying', () => {
 
   test('tutors: counts, last gathering, and an invitation; an unknown state shows no icon', async () => {
     request.mockResolvedValue({ studyTutors: [
-      { id: 't', name: 'Tia', accountState: 'INVITED', openCircles: 2, completedCircles: 1, lastGatheringOn: null },
-      { id: 'u', name: 'Uma', accountState: 'SOMETHING_NEW', openCircles: 0, completedCircles: 0, lastGatheringOn: null },
+      { id: 't', name: 'Tia', accountState: 'INVITED', openCircles: 2, completedCircles: 1, suspendedCircles: 1, lastGatheringOn: null },
+      { id: 'u', name: 'Uma', accountState: 'SOMETHING_NEW', openCircles: 0, completedCircles: 0, suspendedCircles: 0, lastGatheringOn: null },
     ] });
     expect(await api.getStudyTutors()).toEqual([
-      { individualId: 't', displayName: 'Tia', account: 'invited', openCircles: 2, completedCircles: 1, lastGatheringOn: null },
-      { individualId: 'u', displayName: 'Uma', account: 'none', openCircles: 0, completedCircles: 0, lastGatheringOn: null },
+      { individualId: 't', displayName: 'Tia', account: 'invited', openCircles: 2, completedCircles: 1, suspendedCircles: 1, lastGatheringOn: null },
+      { individualId: 'u', displayName: 'Uma', account: 'none', openCircles: 0, completedCircles: 0, suspendedCircles: 0, lastGatheringOn: null },
     ]);
   });
 
